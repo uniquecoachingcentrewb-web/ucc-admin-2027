@@ -1499,7 +1499,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v36_bday_banner_festival_popup';
+    const UI_BUILD = 'ucc_student_v39_signup_sheet_sync_fix';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -1508,7 +1508,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=5').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=37').catch(() => {});
       }
     } catch (e) {}
   })();
@@ -1607,6 +1607,26 @@
   const BN_MONTH_NAMES = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
   const CLASSES_BN = { Nursery:'নার্সারি', KG:'কেজি', 'Class 1':'ক্লাস 1', 'Class 2':'ক্লাস 2', 'Class 3':'ক্লাস 3', 'Class 4':'ক্লাস 4', 'Class 5':'ক্লাস 5', 'Class 6':'ক্লাস 6', 'Class 7':'ক্লাস 7', 'Class 8':'ক্লাস 8', 'Class 9':'ক্লাস 9', 'Class 10':'ক্লাস 10', 'Class 11':'ক্লাস 11', 'Class 12':'ক্লাস 12' };
 
+  function getClassMonthlyFee(cls) {
+    const c = String(cls || '').trim().toLowerCase();
+    if (c === 'nursery' || c === 'kg' || c === 'class 1' || c === 'class 2' || c === 'class 3' || c === 'class 4') return 250;
+    if (c === 'class 5' || c === 'class 6' || c === 'class 7' || c === 'class 8') return 300;
+    if (c === 'class 9' || c === 'class 10' || c === 'class 11' || c === 'class 12') return 400;
+    return 300;
+  }
+  function calcStudentDueLocal(s) {
+    if (!s || !s.admissionDate) return Number(s && s.totalDue) || 0;
+    const now = new Date();
+    if (now < new Date(2027, 0, 1)) return 0;
+    const end = now > new Date(2027, 11, 31) ? new Date(2027, 11, 31) : now;
+    const adm = new Date(s.admissionDate + 'T00:00:00');
+    if (isNaN(adm.getTime())) return Number(s.totalDue) || 0;
+    const start = adm < new Date(2027, 0, 1) ? new Date(2027, 0, 1) : new Date(adm.getFullYear(), adm.getMonth(), 1);
+    const monthsPassed = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+    let totalPaid = 0;
+    MONTHS.forEach(([k]) => { totalPaid += Number(s.months?.[k]) || 0; });
+    return Math.max(0, monthsPassed * getClassMonthlyFee(s.studentClass) - totalPaid);
+  }
   function bnClass(c) { return CLASSES_BN[c] || c; }
   function bnMonth(k) { const f = MONTHS.find(x => x[0] === k); return f ? f[2] : k; }
   function bnCollector(c) { const s = String(c||''); if (s.includes('Pralay')) return 'প্রলয় ষন্নিগ্রহী'; if (s.includes('Chiranjit')) return 'চিরঞ্জিত ষন্নিগ্রহী'; if (s.includes('Saikat')) return 'সৈকত ষন্নিগ্রহী'; return s || 'অ্যাডমিন'; }
@@ -2312,7 +2332,10 @@
   function renderAllStudentUI() {
     if (!stData || !stData.student) return;
     const s = stData.student;
+    s.totalDue = calcStudentDueLocal(s);
     const due = Number(s.totalDue) || 0;
+    const stPayAmtEl = document.getElementById('stPayAmt');
+    if (stPayAmtEl && !stPayAmtEl.dataset.userEdited) { stPayAmtEl.value = getClassMonthlyFee(s.studentClass); }
     const isLocked = (stData.dueLock !== 'OFF') && due > 0;
     const presentDays = Number(stData.presentDays) || 0;
     const absentDays = Number(stData.absentDays) || 0;
@@ -2796,7 +2819,7 @@
       studentName: s.name,
       studentClass: s.studentClass,
       month: monthKey,
-      amount: Number(s.months?.[monthKey]) || 300,
+      amount: Number(s.months?.[monthKey]) || getClassMonthlyFee(s.studentClass),
       collector: 'U.C.C Institute',
       mode: 'Cash'
     });
@@ -2878,97 +2901,159 @@
     }
   }
 
-  // ===== SMART ID CARD PNG & PDF DOWNLOAD =====
+  // ===== SMART ID CARD PNG & PDF DOWNLOAD (FULL-SIZE HIGH-RES WHITE CARD) =====
   function buildSmartIdCanvas(cb) {
     if (!stData || !stData.student) return;
     const s = stData.student;
-    // Compact landscape ID card (ink-friendly white background, dark text, large QR)
+    // High-resolution landscape ID card (1200 x 740) — crisp white background, full-bleed layout
+    const W = 1200, H = 740;
     const c = document.createElement('canvas');
-    c.width = 860; c.height = 520;
+    c.width = W; c.height = H;
     const ctx = c.getContext('2d');
 
+    // Pure white background
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 860, 520);
+    ctx.fillRect(0, 0, W, H);
 
-    // Clean thin border
+    // Outer double border
     ctx.strokeStyle = '#0f766e';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(10, 10, 840, 500);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
 
-    // Compact header bar (minimal dark ink)
+    // Top Header Bar
     ctx.fillStyle = '#0f766e';
-    ctx.fillRect(12, 12, 836, 66);
+    ctx.fillRect(26, 26, W - 52, 118);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(26, 140, W - 52, 6);
+
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('U.C.C INSTITUTE • 2027', 28, 53);
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('U.C.C INSTITUTE', 52, 86);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura • Session 2027', 52, 122);
+
     ctx.textAlign = 'right';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText('Penchakola, Raipur, Bankura', 832, 51);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('STUDENT IDENTITY CARD', W - 52, 84);
+    ctx.fillStyle = '#ccfbf1';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('Ph: 8016972121 / 8159980707', W - 52, 120);
 
     const drawCardBody = (photoImg) => {
-      // Student photo box on left
+      // Student photo box on left (large & clear)
+      const px = 52, py = 186, pw = 230, ph = 275;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(28, 102, 132, 148);
+      ctx.rect(px, py, pw, ph);
       ctx.clip();
       if (photoImg && photoImg.width && photoImg.height) {
-        const boxW = 132, boxH = 148;
-        const scale = Math.max(boxW / photoImg.width, boxH / photoImg.height);
-        const sw = boxW / scale, sh = boxH / scale;
+        const scale = Math.max(pw / photoImg.width, ph / photoImg.height);
+        const sw = pw / scale, sh = ph / scale;
         const sx = (photoImg.width - sw) / 2;
         const sy = Math.max(0, (photoImg.height - sh) * 0.25);
-        ctx.drawImage(photoImg, sx, sy, sw, sh, 28, 102, boxW, boxH);
+        ctx.drawImage(photoImg, sx, sy, sw, sh, px, py, pw, ph);
       } else {
         ctx.fillStyle = '#f1f5f9';
-        ctx.fillRect(28, 102, 132, 148);
+        ctx.fillRect(px, py, pw, ph);
         const init = String(s.name || 'ST').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'ST';
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 42px sans-serif';
+        ctx.font = 'bold 72px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(init, 94, 188);
+        ctx.fillText(init, px + pw / 2, py + ph / 2 + 24);
       }
       ctx.restore();
       ctx.strokeStyle = '#0f766e';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(28, 102, 132, 148);
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px, py, pw, ph);
+
+      // Student ID badge under photo
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(px, py + ph + 14, pw, 48);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(String(s.id || 'UCC'), px + pw / 2, py + ph + 47);
 
       // Student details in center column
-      const lx = 180;
+      const lx = 316;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.fillText(String(s.name || 'Student').slice(0, 24), lx, 134);
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText(String(s.name || 'Student').slice(0, 22), lx, 232);
 
       ctx.fillStyle = '#0f766e';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText(`${s.id}  •  ${s.studentClass}`, lx, 166);
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(`Class: ${s.studentClass || '-'}`, lx, 278);
 
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '18px sans-serif';
-      ctx.fillText(`Father: ${String(s.fatherName || '-').slice(0, 24)}`, lx, 204);
-      ctx.fillText(`Mobile: ${String(s.mobile || '-').slice(0, 16)}`, lx, 236);
-      ctx.fillText(`Address: ${String(s.address || 'Bankura').slice(0, 24)}`, lx, 268);
-      ctx.fillStyle = '#475569';
-      ctx.font = '16px sans-serif';
-      ctx.fillText(`Admission: ${s.admissionDate || '-'}`, lx, 298);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, 298);
+      ctx.lineTo(815, 298);
+      ctx.stroke();
+
+      const infoRows = [
+        ['Father:', String(s.fatherName || '-').slice(0, 22)],
+        ['Mobile:', String(s.mobile || '-').slice(0, 16)],
+        ['Address:', String(s.address || 'Bankura').slice(0, 22)],
+        ['Admission:', String(s.admissionDate || '-')]
+      ];
+      let ry = 346;
+      infoRows.forEach(([lbl, val]) => {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(lbl, lx, ry);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 25px sans-serif';
+        ctx.fillText(val, lx + 145, ry);
+        ry += 50;
+      });
+
+      // Bottom subtle footer strip
+      ctx.fillStyle = '#f0fdfa';
+      ctx.fillRect(26, H - 96, W - 52, 70);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(26, H - 96);
+      ctx.lineTo(W - 26, H - 96);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f766e';
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 21px sans-serif';
+      ctx.fillText('Learn • Grow • Succeed  |  Bring ID Card Daily for QR Attendance', 52, H - 53);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('Authorized Signatory', W - 52, H - 53);
 
       // Large clear QR code on right side
       const qrImg = new Image();
       qrImg.crossOrigin = 'anonymous';
       qrImg.onload = () => {
+        const qx = 842, qy = 186, qs = 304;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(qx, qy, qs, qs);
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(616, 102, 214, 214);
-        ctx.drawImage(qrImg, 624, 110, 198, 198);
+        ctx.lineWidth = 4;
+        ctx.strokeRect(qx, qy, qs, qs);
+        ctx.drawImage(qrImg, qx + 12, qy + 12, qs - 24, qs - 24);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 15px sans-serif';
-        ctx.fillText('SCAN QR FOR ATTENDANCE', 723, 338);
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText('SCAN FOR ATTENDANCE', qx + qs / 2, qy + qs + 36);
         cb(c);
       };
       qrImg.onerror = () => cb(c);
-      qrImg.src = 'https://quickchart.io/qr?size=240&text=' + encodeURIComponent(s.id);
+      qrImg.src = 'https://quickchart.io/qr?size=320&text=' + encodeURIComponent(s.id);
     };
 
     const pUrl = getStudentPhotoUrl(s);
@@ -2984,7 +3069,7 @@
   }
 
   function downloadSmartIdPng() {
-    toast('🪪 ID Card তৈরি হচ্ছে...');
+    toast('🪪 Full-Size ID Card তৈরি হচ্ছে...');
     buildSmartIdCanvas(c => {
       const a = document.createElement('a');
       a.download = `UCC_ID_Card_${stData.student.id}.png`;
@@ -2995,14 +3080,22 @@
   }
 
   function downloadSmartIdPdf() {
-    toast('📥 ID Card PDF তৈরি হচ্ছে...');
+    toast('📥 Full-Size ID Card PDF তৈরি হচ্ছে...');
     buildSmartIdCanvas(c => {
       if (window.jspdf && window.jspdf.jsPDF) {
-        const doc = new window.jspdf.jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+        const doc = new window.jspdf.jsPDF({ orientation: 'l', unit: 'pt', format: 'a4' });
         const pdfW = doc.internal.pageSize.getWidth();
-        const cardW = 310;
-        const cardH = cardW * (1040 / 680);
-        doc.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', (pdfW - cardW) / 2, 60, cardW, cardH);
+        const pdfH = doc.internal.pageSize.getHeight();
+        const margin = 42;
+        let cardW = pdfW - margin * 2;
+        let cardH = cardW * (c.height / c.width);
+        if (cardH > pdfH - margin * 2) {
+          cardH = pdfH - margin * 2;
+          cardW = cardH * (c.width / c.height);
+        }
+        const x = (pdfW - cardW) / 2;
+        const y = (pdfH - cardH) / 2;
+        doc.addImage(c.toDataURL('image/jpeg', 0.96), 'JPEG', x, y, cardW, cardH);
         doc.save(`UCC_ID_Card_${stData.student.id}.pdf`);
         toast('✅ Smart ID Card (PDF) ডাউনলোড হয়েছে!');
       } else {
@@ -4179,29 +4272,44 @@
     localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData));
     localStorage.setItem('ucc_st_active_view_track', selectedAuthTrack);
 
-    // Send to server in background
+    // Send to Google Sheet using the exact queue format that Apps Script doPost expects
+    let sheetSaved = false;
     if (navigator.onLine) {
-      fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'addStudent',
-          id: newId,
-          name: name,
-          studentClass: clsVal,
-          track: selectedAuthTrack,
-          mobile: mob,
-          fatherName: guardian || '-',
-          address: freshStudent.address,
-          admissionDate: freshStudent.admissionDate,
-          collector: 'Self SignUp'
-        })
-      }).catch(() => {});
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            queue: [{
+              type: 'addStudent',
+              data: {
+                id: newId,
+                name: name,
+                studentClass: clsVal,
+                mobile: mob,
+                fatherName: guardian || '-',
+                dob: '',
+                address: freshStudent.address,
+                admissionDate: freshStudent.admissionDate,
+                firstPayment: '',
+                months: {},
+                totalDue: 0,
+                firstFeeMonth: '',
+                firstFeeAmount: 0,
+                collector: 'Self SignUp',
+                mode: 'Cash'
+              }
+            }]
+          })
+        });
+        const resp = await res.json();
+        if (resp && resp.status === 'ok') sheetSaved = true;
+      } catch (err) {}
     }
 
     document.getElementById('loginScreen').style.display = 'none';
     openPage(selectedAuthTrack === 'COMPETITIVE' ? 'comp_hub' : 'home');
-    toast(`🎉 অ্যাকাউন্ট তৈরি হয়েছে! তোমার ID: ${newId}`);
+    toast(sheetSaved ? `🎉 অ্যাকাউন্ট তৈরি ও Google Sheet-এ সেভ হয়েছে! ID: ${newId}` : `🎉 অ্যাকাউন্ট তৈরি হয়েছে! ID: ${newId}`);
     btn.disabled = false; btn.textContent = 'Create Account & Continue';
 
     // Pull latest class videos/notices from server without overwriting this new student's profile
