@@ -800,8 +800,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v37)</span>
-      <span class="side-pill">v37</span>
+      <span class="side-left">🔄 Force Refresh App (v38)</span>
+      <span class="side-pill">v38</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -909,7 +909,7 @@
       <form id="entryForm" onsubmit="saveNewStudent(event)">
         <div class="form-group"><label>Student Name *</label><input type="text" id="fName" required placeholder="Enter full name"></div>
         <div class="row-2">
-          <div class="form-group"><label>Class *</label><select id="fClass" required></select></div>
+          <div class="form-group"><label>Class *</label><select id="fClass" required onchange="const f=getClassMonthlyFee(this.value); const a=document.getElementById('fAmt'); if(a) a.placeholder=String(f);"></select></div>
           <div class="form-group"><label>Mobile Number *</label><input type="tel" id="fMobile" required maxlength="10" placeholder="10-digit number"></div>
         </div>
         <div class="row-2">
@@ -1644,7 +1644,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v37_video_upload_fix_sw_network_first';
+    const UI_BUILD = 'ucc_teacher_v38_classwise_fee_due';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1667,6 +1667,13 @@
   const API_URL = 'https://script.google.com/macros/s/AKfycbwAuSfDoikCc998pVuwz0HySky1fChn-Tj8p7OeuUAr_WPG7IFZkfGB5LUO6NlvkiKO/exec';
   // Teacher & Super Admin accounts are managed dynamically via Google Sheet (Teachers tab)
   const MONTHLY_FEE = 300;
+  function getClassMonthlyFee(cls) {
+    const c = String(cls || '').trim().toLowerCase();
+    if (c === 'nursery' || c === 'kg' || c === 'class 1' || c === 'class 2' || c === 'class 3' || c === 'class 4') return 250;
+    if (c === 'class 5' || c === 'class 6' || c === 'class 7' || c === 'class 8') return 300;
+    if (c === 'class 9' || c === 'class 10' || c === 'class 11' || c === 'class 12') return 400;
+    return MONTHLY_FEE;
+  }
   const CLASSES = ['Nursery','KG','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7','Class 8','Class 9','Class 10','Class 11','Class 12'];
   const MONTHS = [
     ['Jan_2027','Jan','জানুয়ারি 2027'], ['Feb_2027','Feb','ফেব্রুয়ারি 2027'], ['Mar_2027','Mar','মার্চ 2027'], ['Apr_2027','Apr','এপ্রিল 2027'],
@@ -2324,7 +2331,7 @@
     document.getElementById('fMonth').innerHTML = '<option value="">None</option>' + MONTHS.map(([k]) => `<option value="${k}">${k}</option>`).join('');
     document.getElementById('hisabMonthSel').innerHTML = '<option value="">Month-wise...</option>' + MONTHS.map(([k, lbl]) => `<option value="${k}">${lbl} 2027</option>`).join('');
     document.getElementById('fAdmDate').value = todayStr();
-    updateNetUI(); applyAdminUI(); renderAll();
+    students = (students || []).map(s => ({ ...s, totalDue: calcDueLocal(s) })); updateNetUI(); applyAdminUI(); renderAll();
     if (getCurrentAdmin()) { document.getElementById('loginScreen').style.display = 'none'; openDefaultAllowedPage(); if (navigator.onLine) syncNow(true); }
     else document.getElementById('loginScreen').style.display = 'flex';
     if (isAppAlreadyInstalled()) hideAllInstallPrompts();
@@ -2364,7 +2371,7 @@
     const start = adm < new Date(2027, 0, 1) ? new Date(2027, 0, 1) : new Date(adm.getFullYear(), adm.getMonth(), 1);
     const monthsPassed = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
     let totalPaid = 0; MONTHS.forEach(([k]) => { totalPaid += Number(s.months?.[k]) || 0; });
-    return Math.max(0, monthsPassed * MONTHLY_FEE - totalPaid);
+    return Math.max(0, monthsPassed * getClassMonthlyFee(s.studentClass) - totalPaid);
   }
   function getNextStudentId() {
     let maxNum = 0; students.forEach(s => { const m = String(s.id).match(/^UCC(\d+)$/i); if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10)); });
@@ -2404,7 +2411,7 @@
     }
     lastPayloadSig = newSig;
 
-    students = data.students || []; attendance = data.attendance || []; paymentLog = data.paymentLog || [];
+    students = (data.students || []).map(s => ({ ...s, totalDue: calcDueLocal(s) })); attendance = data.attendance || []; paymentLog = data.paymentLog || [];
     onlineRequests = data.onlineRequests || []; absentLog = data.absentLog || [];
     notices = data.notices || []; classesContent = data.classesContent || []; dueLock = data.dueLock || 'ON';
     if (Array.isArray(data.teachers)) {
@@ -3642,7 +3649,7 @@
     }).join('');
     const paySelect = document.getElementById('payMonth'), saveBtn = document.getElementById('paySaveBtn');
     paySelect.innerHTML = selectHtml;
-    if (firstUnpaidKey) { paySelect.value = firstUnpaidKey; paySelect.disabled = false; saveBtn.disabled = false; saveBtn.textContent = 'Save Payment'; }
+    if (firstUnpaidKey) { paySelect.value = firstUnpaidKey; paySelect.disabled = false; saveBtn.disabled = false; saveBtn.textContent = 'Save Payment'; document.getElementById('payAmount').value = getClassMonthlyFee(s.studentClass); }
     else { paySelect.disabled = true; saveBtn.disabled = true; saveBtn.textContent = 'All 12 Months Paid ✓'; }
 
     if (selectedMonthKey) renderMonthDetailCard(s, selectedMonthKey); else document.getElementById('monthDetailBox').style.display = 'none';
@@ -3660,13 +3667,13 @@
   function onMonthCellClick(monthKey) {
     const s = students.find(x => x.id === activeStudentId); if (!s) return;
     selectedMonthKey = monthKey;
-    if ((Number(s.months?.[monthKey]) || 0) === 0 && !document.getElementById('payMonth').disabled) { document.getElementById('payMonth').value = monthKey; document.getElementById('payAmount').value = 300; }
+    if ((Number(s.months?.[monthKey]) || 0) === 0 && !document.getElementById('payMonth').disabled) { document.getElementById('payMonth').value = monthKey; document.getElementById('payAmount').value = getClassMonthlyFee(s.studentClass); }
     openProfile(s.id, document.getElementById('receiptBar').style.display === 'block');
   }
   function openReceiptByMonth(sid, monthKey) {
     const s = students.find(x => x.id === sid); if (!s) return;
     const logEntry = paymentLog.slice().reverse().find(p => p.studentId === sid && p.month === monthKey);
-    openReceiptModal(logEntry || { receiptNo: 'UCC-R27', date: s.firstPayment || todayStr(), time: '', studentId: s.id, studentName: s.name, studentClass: s.studentClass, month: monthKey, amount: Number(s.months?.[monthKey]) || 300, collector: 'Pralay Sannigrahi', mode: 'Cash' });
+    openReceiptModal(logEntry || { receiptNo: 'UCC-R27', date: s.firstPayment || todayStr(), time: '', studentId: s.id, studentName: s.name, studentClass: s.studentClass, month: monthKey, amount: Number(s.months?.[monthKey]) || getClassMonthlyFee(s.studentClass), collector: 'Pralay Sannigrahi', mode: 'Cash' });
   }
   function renderMonthDetailCard(s, monthKey) {
     const box = document.getElementById('monthDetailBox');
@@ -3683,7 +3690,7 @@
       document.getElementById('mdActions').innerHTML = `<button type="button" class="btn btn-accent" style="padding:9px;font-size:12.5px;margin-bottom:7px;" onclick="openReceiptByMonth('${s.id}','${monthKey}')">রসিদ দেখুন / ডাউনলোড (PDF/PNG)</button><div class="row-2"><a href="${mob?`https://wa.me/91${mob}?text=${encodeURIComponent(rcptMsg)}`:'#'}" target="_blank" class="act-link" style="background:#059669;">WhatsApp</a><a href="${mob?`sms:${mob}?body=${encodeURIComponent(rcptMsg)}`:'#'}" class="act-link" style="background:#2563eb;">SMS</a></div>`;
     } else {
       document.getElementById('mdStatusBadge').className = 'badge-due'; document.getElementById('mdStatusBadge').textContent = 'Due';
-      document.getElementById('mdBody').innerHTML = `<div style="color:var(--danger);font-weight:700;">এই মাসের টাকা এখনো জমা হয়নি (বাকি: 300 টাকা)।</div>`;
+      document.getElementById('mdBody').innerHTML = `<div style="color:var(--danger);font-weight:700;">এই মাসের টাকা এখনো জমা হয়নি (বাকি: ${getClassMonthlyFee(s.studentClass)} টাকা)।</div>`;
       document.getElementById('mdActions').innerHTML = '';
     }
     box.style.display = 'block';
@@ -4534,7 +4541,7 @@
       metaRight: `By: ${getCurrentAdmin()}`,
       kpis: [
         { label: 'Unpaid Students', value: String(unpaid.length), sub: target === 'ALL' ? 'Across All Classes' : target, color: '#b45309', border: '#fde68a', bg: '#fffbeb' },
-        { label: 'Total Pending Due', value: 'Rs. ' + grandDue, sub: 'Monthly Fee @ Rs. 300', color: '#dc2626', border: '#fecaca', bg: '#fef2f2' }
+        { label: 'Total Pending Due', value: 'Rs. ' + grandDue, sub: 'Class 1-4: ₹250 | 5-8: ₹300 | 9-12: ₹400', color: '#dc2626', border: '#fecaca', bg: '#fef2f2' }
       ],
       sections: [{
         heading: `Unpaid Students List (${target === 'ALL' ? 'All Classes' : target})`,
