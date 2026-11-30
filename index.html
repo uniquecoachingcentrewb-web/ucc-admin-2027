@@ -800,8 +800,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v38)</span>
-      <span class="side-pill">v38</span>
+      <span class="side-left">🔄 Force Refresh App (v40)</span>
+      <span class="side-pill">v40</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -861,6 +861,11 @@
 
   <!-- IN-APP SALARY NOTIFICATION BANNER (ACCEPT / গ্রহণ) -->
   <div id="salaryNotifBanner"></div>
+  <!-- SUPER ADMIN MASTER EDIT MODE INDICATOR -->
+  <div id="saEditModeBanner" style="display:none;background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border:1.5px solid #fde047;border-radius:14px;padding:9px 13px;margin-bottom:12px;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;">
+    <span>🛠️ SUPER ADMIN EDIT &amp; DELETE MODE: ON</span>
+    <button type="button" onclick="toggleSuperEditMode()" style="border:none;background:#fde047;color:#061121;padding:5px 11px;border-radius:9px;font-size:11px;font-weight:800;cursor:pointer;">Turn OFF</button>
+  </div>
 
   <!-- HOME ANIMATED ICON DASHBOARD -->
   <div id="page-home" class="page active">
@@ -1243,6 +1248,15 @@
 
   <!-- SIDEBAR PAGE E: SUPER ADMIN & SALARY -->
   <div id="page-superadmin" class="page">
+    <div class="card" style="border:2px solid #dc2626;background:linear-gradient(135deg,rgba(220,38,38,0.10),rgba(212,175,55,0.10));">
+      <div class="toggle-row" style="background:transparent;border:none;padding:2px 0;">
+        <div>
+          <div style="font-weight:800;font-size:14.5px;color:var(--accent-light);">🛠️ Master Edit &amp; Delete Mode</div>
+          <div style="font-size:11.5px;color:var(--text-2);margin-top:3px;line-height:1.4;">শুধু Super Admin-এর জন্য: চালু করলে যেকোনো স্টুডেন্ট, ফি, পেমেন্ট, অ্যাটেনডেন্স ও স্যালারি এডিট/ডিলিট করতে পারবেন (Google Sheet-এও আপডেট হবে)।</div>
+        </div>
+        <button type="button" id="saEditModeBtn" class="toggle-btn off" onclick="toggleSuperEditMode()">OFF</button>
+      </div>
+    </div>
     <div class="hisab-hero">
       <div style="font-size:12px;opacity:0.85;font-weight:600;">Net Institute Balance (After Salary)</div>
       <div id="saNetBal" style="font-size:28px;font-weight:800;margin-top:3px;">Rs. 0</div>
@@ -1419,6 +1433,28 @@
         <button class="btn" onclick="saveEditedDetails()">Update Details</button>
       </div>
     </details>
+    <div id="saStudentMasterBox" style="display:none;margin-top:12px;background:rgba(220,38,38,0.08);border:1.5px solid #dc2626;border-radius:14px;padding:13px;">
+      <div style="font-size:13.5px;font-weight:800;color:var(--danger);margin-bottom:9px;">👑 Super Admin Master Edit &amp; Delete</div>
+      <div class="row-2">
+        <div class="form-group"><label>Student Name</label><input type="text" id="saEdName"></div>
+        <div class="form-group"><label>Class</label><select id="saEdClass"></select></div>
+      </div>
+      <div class="row-2">
+        <div class="form-group"><label>Father's Name</label><input type="text" id="saEdFather"></div>
+        <div class="form-group"><label>Mobile</label><input type="tel" id="saEdMobile" maxlength="10"></div>
+      </div>
+      <div class="row-2">
+        <div class="form-group"><label>Admission Date</label><input type="date" id="saEdAdm"></div>
+        <div class="form-group"><label>Birthday</label><input type="date" id="saEdDob"></div>
+      </div>
+      <div class="form-group"><label>Address</label><input type="text" id="saEdAddr"></div>
+      <div style="font-size:11.5px;font-weight:800;color:var(--accent-light);margin:6px 0;">2027 Monthly Fees Edit (0 বা খালি করলে Unpaid হবে):</div>
+      <div id="saEdMonthsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;"></div>
+      <div class="row-2">
+        <button type="button" id="saSaveStBtn" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="superSaveStudentFull()">💾 Save to Sheet</button>
+        <button type="button" id="saDelStBtn" class="btn btn-red" style="padding:10px;font-size:12.5px;" onclick="superDeleteStudentFull()">🗑️ Delete Student</button>
+      </div>
+    </div>
     <div style="text-align:center;margin-top:14px;">
       <img id="pQr" src="" alt="QR" style="width:118px;height:118px;background:#fff;border:2px solid var(--accent);border-radius:10px;padding:5px;" onerror="this.style.display='none'">
       <div id="pQrText" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
@@ -1644,7 +1680,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v38_classwise_fee_due';
+    const UI_BUILD = 'ucc_teacher_v40_teacher_qr_salary_proxy';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -4351,7 +4387,312 @@
           if (win) {
             win.document.write('<html><head><title>' + fileName + '</title><style>body{margin:0;background:#111;text-align:center;}img{max-width:100%;margin:8px auto;display:block;box-shadow:0 4px 20px #000;}@media print{body{background:#fff;}img{margin:0;box-shadow:none;page-break-after:always;}}</style></head><body>' +
               pages.map(p => `<img src="${p.canvas.toDataURL('image/png')}">`).join('') +
-              '<script>window.onload=function(){window.print();};<\/script></body></html>');
+              '<script>window.onload=function(){window.print();};<\/script>
+<script>
+// ===== V40: TEACHER QR ID CARD, SCHEDULED ATTENDANCE, PROXY PERMISSION & DATE-RANGE AUTO SALARY =====
+(function () {
+  const DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+
+  function getTchSchedules() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}'); } catch (e) { return {}; }
+  }
+  function saveTchSchedules(obj) {
+    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(obj));
+  }
+  function getTchAttendance() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]'); } catch (e) { return []; }
+  }
+  function saveTchAttendance(arr) {
+    localStorage.setItem('ucc_tch_attendance_v40', JSON.stringify(arr));
+  }
+  function getTchProxies() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]'); } catch (e) { return []; }
+  }
+  function saveTchProxies(arr) {
+    localStorage.setItem('ucc_tch_proxies_v40', JSON.stringify(arr));
+  }
+
+  function countScheduledDaysInRange(teacherId, fromDate, toDate) {
+    const sched = getTchSchedules()[String(teacherId).toUpperCase()] || [1, 3, 5];
+    if (!fromDate || !toDate || !sched.length) return 0;
+    let count = 0;
+    const cur = new Date(fromDate + 'T00:00:00');
+    const end = new Date(toDate + 'T00:00:00');
+    while (cur <= end) {
+      if (sched.includes(cur.getDay())) count++;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  }
+
+  window.calcTeacherAutoSalary = function (teacherId, fromDate, toDate) {
+    const tid = String(teacherId).toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tid);
+    const fixedSalary = tObj ? (Number(tObj.salary) || 0) : 0;
+    const totalSchedDays = countScheduledDaysInRange(tid, fromDate, toDate);
+    const perDayRate = totalSchedDays > 0 ? Math.round(fixedSalary / totalSchedDays) : 0;
+
+    const logs = getTchAttendance().filter(a =>
+      String(a.teacherId).toUpperCase() === tid &&
+      a.date >= fromDate && a.date <= toDate
+    );
+    const regularDays = logs.filter(a => a.mode === 'REGULAR').length;
+    const proxyDays = logs.filter(a => a.mode === 'PROXY').length;
+    const totalPresent = regularDays + proxyDays;
+    const earnedSalary = Math.min(fixedSalary + (proxyDays * perDayRate), totalPresent * perDayRate);
+
+    return { fixedSalary, totalSchedDays, perDayRate, regularDays, proxyDays, totalPresent, earnedSalary };
+  };
+
+  const _origOnQrScannedV40 = window.onQrScanned;
+  window.onQrScanned = function (txt) {
+    const raw = String(txt || '').trim().toUpperCase();
+    const cleanId = raw.replace(/^TCH:/, '');
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === cleanId);
+
+    if (!tObj) {
+      return _origOnQrScannedV40(txt);
+    }
+
+    if (scanCooldown) return;
+    scanCooldown = true;
+    setTimeout(() => { scanCooldown = false; }, 2200);
+
+    const today = todayStr();
+    const dayIdx = new Date(today + 'T00:00:00').getDay();
+    const tid = String(tObj.id).toUpperCase();
+    const att = getTchAttendance();
+
+    if (att.some(a => a.date === today && String(a.teacherId).toUpperCase() === tid)) {
+      playBeep(380, 200);
+      showScanPopup('warn', 'Already Present!', tObj.name, `${tid} • আজকের হাজিরা আগেই হয়েছে`);
+      return;
+    }
+
+    const sched = getTchSchedules()[tid] || [1, 3, 5];
+    const isScheduledToday = sched.includes(dayIdx);
+
+    const proxyPass = getTchProxies().find(p =>
+      p.date === today && String(p.proxyTeacherId).toUpperCase() === tid
+    );
+
+    if (!isScheduledToday && !proxyPass) {
+      playBeep(220, 350);
+      showScanPopup('err', '⛔ শিডিউল ডে নয়!', tObj.name, `${tid} • আজ (${DAYS_BN[dayIdx]}) ক্লাস নেই। Proxy পারমিশন ছাড়া স্যালারি হবে না।`);
+      return;
+    }
+
+    const mode = isScheduledToday ? 'REGULAR' : 'PROXY';
+    const note = proxyPass ? `Proxy for ${proxyPass.forTeacherId}` : 'Scheduled Day';
+    const rec = {
+      date: today,
+      time: bnNowTime(),
+      teacherId: tid,
+      teacherName: tObj.name,
+      mode: mode,
+      note: note
+    };
+
+    att.push(rec);
+    saveTchAttendance(att);
+    playBeep(950, 160);
+    showScanPopup('ok', mode === 'PROXY' ? '✓ Proxy Present Marked' : '✓ Teacher Present', tObj.name, `${tid} • ${note}`);
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'markTeacherAttendance', record: rec })
+      }).catch(() => {});
+    }
+
+    if (typeof renderTeacherAttendanceAdminBox === 'function') renderTeacherAttendanceAdminBox();
+  };
+
+  window.downloadTeacherQrIdCard = function (teacherId) {
+    const tid = String(teacherId).toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid);
+    if (!t) return;
+    toast('🪪 Teacher QR ID Card তৈরি হচ্ছে...');
+
+    const c = document.createElement('canvas');
+    c.width = 1000; c.height = 600;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1000, 600);
+    ctx.strokeStyle = '#0f766e';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, 972, 572);
+
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(18, 18, 964, 115);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(18, 130, 964, 6);
+
+    ctx.fillStyle = '#fae094';
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillText('U.C.C INSTITUTE — TEACHER ID', 45, 78);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura • Official Staff Attendance Card', 45, 114);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText(t.name || tid, 48, 220);
+
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(`Teacher ID: ${tid}`, 48, 268);
+
+    const sched = (getTchSchedules()[tid] || [1, 3, 5]).map(d => DAYS_BN[d]).join(', ');
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 23px sans-serif';
+    ctx.fillText(`Subject: ${t.subjects || 'All Subjects'}`, 48, 322);
+    ctx.fillText(`Mobile: ${t.mobile || '-'}`, 48, 366);
+    ctx.fillText(`Fixed Days: ${sched || 'Not Set'}`, 48, 410);
+
+    ctx.fillStyle = '#f0fdfa';
+    ctx.fillRect(18, 505, 964, 75);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Scan this QR Code daily for Teacher Attendance & Auto Salary', 48, 550);
+
+    const qrImg = new Image();
+    qrImg.crossOrigin = 'anonymous';
+    qrImg.onload = function () {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(670, 175, 280, 280);
+      ctx.drawImage(qrImg, 682, 187, 256, 256);
+      const a = document.createElement('a');
+      a.download = `UCC_Teacher_ID_${tid}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      toast('✅ Teacher QR ID Card ডাউনলোড হয়েছে!');
+    };
+    qrImg.src = 'https://quickchart.io/qr?size=280&text=' + encodeURIComponent('TCH:' + tid);
+  };
+
+  window.saveTeacherScheduleV40 = function (tid) {
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cb = document.getElementById(`tsch_${tid}_${d}`);
+      if (cb && cb.checked) days.push(d);
+    }
+    const all = getTchSchedules();
+    all[String(tid).toUpperCase()] = days;
+    saveTchSchedules(all);
+    renderTeacherAttendanceAdminBox();
+    toast(`✅ ${tid}-এর ফিক্সড দিন সেভ হয়েছে!`);
+  };
+
+  window.grantProxyPermissionV40 = function (e) {
+    e.preventDefault();
+    const date = document.getElementById('pxDate').value;
+    const forT = document.getElementById('pxForTeacher').value;
+    const byT = document.getElementById('pxByTeacher').value;
+    if (!date || !forT || !byT || forT === byT) {
+      toast('সঠিক তারিখ এবং আলাদা দুজন টিচার বেছে নিন!');
+      return;
+    }
+    const list = getTchProxies();
+    list.push({ id: 'PX' + Date.now(), date, forTeacherId: forT, proxyTeacherId: byT, grantedBy: getCurrentAdmin() });
+    saveTchProxies(list);
+    renderTeacherAttendanceAdminBox();
+    toast(`✅ Proxy Pass দেওয়া হয়েছে (${date}: ${forT}-এর বদলে ${byT})`);
+  };
+
+  window.deleteProxyPassV40 = function (id) {
+    saveTchProxies(getTchProxies().filter(x => x.id !== id));
+    renderTeacherAttendanceAdminBox();
+  };
+
+  window.renderTeacherAttendanceAdminBox = function () {
+    const saPage = document.getElementById('page-superadmin');
+    if (!saPage || !isSuperAdmin()) return;
+
+    let wrap = document.getElementById('saTeacherQrSalaryCard');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'saTeacherQrSalaryCard';
+      saPage.insertBefore(wrap, saPage.children[2] || null);
+    }
+
+    const today = todayStr();
+    const firstOfMonth = today.slice(0, 8) + '01';
+    const fromVal = (document.getElementById('saSalFrom') && document.getElementById('saSalFrom').value) || firstOfMonth;
+    const toVal = (document.getElementById('saSalTo') && document.getElementById('saSalTo').value) || today;
+    const schedules = getTchSchedules();
+    const proxies = getTchProxies().filter(p => p.date >= today);
+
+    const tOpts = (teachersList || []).map(t => `<option value="${t.id}">${t.name} (${t.id})</option>`).join('');
+
+    wrap.innerHTML = `
+      <div class="card" style="border:1.5px solid var(--accent);">
+        <div class="card-title">🪪 Teacher QR ID, Fixed Days &amp; Auto Salary</div>
+        <div class="row-2" style="margin-bottom:10px;">
+          <div><label style="font-size:11px;">From Date</label><input type="date" id="saSalFrom" value="${fromVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
+          <div><label style="font-size:11px;">To Date</label><input type="date" id="saSalTo" value="${toVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
+        </div>
+        ${(teachersList || []).map(t => {
+          const tid = String(t.id).toUpperCase();
+          const sc = schedules[tid] || [1, 3, 5];
+          const calc = calcTeacherAutoSalary(tid, fromVal, toVal);
+          return `
+            <div class="req-card" style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="color:var(--accent-light);font-size:13.5px;">${t.name} (${tid})</strong>
+                <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="downloadTeacherQrIdCard('${tid}')">🪪 QR ID Card</button>
+              </div>
+              <div style="font-size:11.5px;margin:6px 0;color:var(--text-2);">
+                Fixed: <strong>₹${calc.fixedSalary}</strong> • রেঞ্জে নির্ধারিত দিন: <strong>${calc.totalSchedDays}</strong> • প্রতিদিন: <strong>₹${calc.perDayRate}</strong><br>
+                উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong> + Proxy: <strong>${calc.proxyDays} দিন</strong> ⇒
+                মোট প্রাপ্য: <strong style="color:var(--accent-light);font-size:13px;">₹${calc.earnedSalary}</strong>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:11px;">
+                ${DAYS_BN.map((dBn, idx) => `
+                  <label style="display:inline-flex;align-items:center;gap:3px;margin:0;background:var(--bg-subcard);padding:3px 6px;border-radius:7px;border:1px solid var(--border);cursor:pointer;">
+                    <input type="checkbox" id="tsch_${tid}_${idx}" ${sc.includes(idx) ? 'checked' : ''} style="width:13px;height:13px;"> ${dBn}
+                  </label>
+                `).join('')}
+              </div>
+              <button type="button" class="btn-sm" style="background:var(--success);color:#061121;margin-top:4px;" onclick="saveTeacherScheduleV40('${tid}')">💾 Save Fixed Days</button>
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div class="card" style="border:1.5px solid #0284c7;">
+        <div class="card-title">🔑 Proxy / Special Permission Pass (বদলি টিচার)</div>
+        <form onsubmit="grantProxyPermissionV40(event)">
+          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDate" value="${today}" required></div>
+          <div class="row-2">
+            <div class="form-group"><label>কার বদলে (Absent Teacher)</label><select id="pxForTeacher">${tOpts}</select></div>
+            <div class="form-group"><label>কে আসবে (Proxy Teacher)</label><select id="pxByTeacher">${tOpts}</select></div>
+          </div>
+          <button type="submit" class="btn btn-accent">✓ Grant Proxy Permission</button>
+        </form>
+        <div style="margin-top:10px;">
+          ${proxies.length ? proxies.map(p => `
+            <div class="info-item" style="font-size:12px;">
+              <span>📅 <strong>${p.date}</strong> • ${p.forTeacherId}-এর বদলে <strong>${p.proxyTeacherId}</strong></span>
+              <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteProxyPassV40('${p.id}')">✕</button>
+            </div>
+          `).join('') : '<div style="font-size:11.5px;color:var(--muted);">কোনো অ্যাক্টিভ Proxy Pass নেই।</div>'}
+        </div>
+      </div>
+    `;
+  };
+
+  const _origRenderSuperV40 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSuperV40) _origRenderSuperV40();
+    renderTeacherAttendanceAdminBox();
+  };
+})();
+</script>
+
+</body></html>');
             win.document.close();
           } else {
             toast('PDF লাইব্রেরি লোড করতে একবার অনলাইন হয়ে Refresh করুন।');
@@ -5943,6 +6284,258 @@
       renderTeacherBirthdayBanner();
       checkFestivalPopupV36();
     }, 650);
+  };
+
+
+  // ===== V39: SUPER ADMIN MASTER EDIT & DELETE MODE (SYNCED TO GOOGLE SHEET) =====
+  let superEditModeOn = localStorage.getItem('ucc_sa_edit_mode') === 'ON';
+
+  function isSuperEditMode() {
+    return isSuperAdmin() && superEditModeOn;
+  }
+
+  function updateSuperEditModeUI() {
+    const active = isSuperEditMode();
+    const btn = document.getElementById('saEditModeBtn');
+    if (btn) {
+      btn.textContent = active ? 'ON' : 'OFF';
+      btn.className = 'toggle-btn ' + (active ? 'on' : 'off');
+    }
+    const banner = document.getElementById('saEditModeBanner');
+    if (banner) banner.style.display = active ? 'flex' : 'none';
+  }
+
+  function toggleSuperEditMode() {
+    if (!isSuperAdmin()) {
+      toast('এই পাওয়ার শুধুমাত্র Super Admin-এর জন্য!');
+      return;
+    }
+    superEditModeOn = !superEditModeOn;
+    localStorage.setItem('ucc_sa_edit_mode', superEditModeOn ? 'ON' : 'OFF');
+    updateSuperEditModeUI();
+    renderAll(true);
+    toast(superEditModeOn ? '🛠️ Master Edit & Delete Mode: ON' : '🔒 Master Edit & Delete Mode: OFF');
+  }
+
+  // Hook openProfile to populate Super Admin Master Edit box
+  const _origOpenProfileV39 = openProfile;
+  openProfile = function(id, keepReceipt = false) {
+    _origOpenProfileV39(id, keepReceipt);
+    const box = document.getElementById('saStudentMasterBox');
+    if (!box) return;
+    if (!isSuperEditMode()) {
+      box.style.display = 'none';
+      return;
+    }
+    const s = students.find(x => x.id === id);
+    if (!s) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    document.getElementById('saEdName').value = s.name || '';
+    const clsSel = document.getElementById('saEdClass');
+    clsSel.innerHTML = CLASSES.map(c => `<option value="${c}" ${c === s.studentClass ? 'selected' : ''}>${c}</option>`).join('');
+    document.getElementById('saEdFather').value = s.fatherName || '';
+    document.getElementById('saEdMobile').value = s.mobile || '';
+    document.getElementById('saEdAdm').value = s.admissionDate || '';
+    document.getElementById('saEdDob').value = s.dob || localStorage.getItem('ucc_st_dob_' + String(s.id).toUpperCase()) || '';
+    document.getElementById('saEdAddr').value = s.address || '';
+
+    const mg = document.getElementById('saEdMonthsGrid');
+    mg.innerHTML = MONTHS.map(([k, lbl]) => {
+      const val = Number(s.months?.[k]) || '';
+      return `<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:9px;padding:5px;">
+        <div style="font-size:10px;font-weight:800;color:var(--muted);margin-bottom:3px;">${lbl}</div>
+        <input type="number" id="saM_${k}" value="${val}" min="0" placeholder="0" style="padding:5px 6px;font-size:12px;">
+      </div>`;
+    }).join('');
+  };
+
+  async function superSaveStudentFull() {
+    if (!isSuperEditMode() || !activeStudentId) return;
+    const s = students.find(x => x.id === activeStudentId);
+    if (!s) return;
+    if (!confirm(`${s.id}-এর সমস্ত পরিবর্তন সেভ করে Google Sheet-এ আপডেট করবেন?`)) return;
+
+    const updatedMonths = {};
+    MONTHS.forEach(([k]) => {
+      const el = document.getElementById('saM_' + k);
+      const v = el ? (Number(el.value) || 0) : 0;
+      updatedMonths[k] = v > 0 ? v : '';
+    });
+
+    s.name = document.getElementById('saEdName').value.trim() || s.name;
+    s.studentClass = document.getElementById('saEdClass').value || s.studentClass;
+    s.fatherName = document.getElementById('saEdFather').value.trim();
+    s.mobile = document.getElementById('saEdMobile').value.trim();
+    s.admissionDate = document.getElementById('saEdAdm').value || s.admissionDate;
+    s.dob = document.getElementById('saEdDob').value || '';
+    s.address = document.getElementById('saEdAddr').value.trim();
+    s.months = updatedMonths;
+    s.totalDue = calcDueLocal(s);
+
+    if (s.dob) localStorage.setItem('ucc_st_dob_' + String(s.id).toUpperCase(), s.dob);
+    else localStorage.removeItem('ucc_st_dob_' + String(s.id).toUpperCase());
+
+    saveLocal();
+    renderAll(true);
+
+    const btn = document.getElementById('saSaveStBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    try {
+      if (navigator.onLine) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'superEditStudent',
+            student: s
+          })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      }
+      toast(`✅ ${s.name} (${s.id}) Google Sheet-এ আপডেট হয়েছে!`);
+    } catch (err) {
+      toast('Locally updated! ইন্টারনেট চেক করে Sync করুন।');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 Save to Sheet'; }
+    }
+  }
+
+  async function superDeleteStudentFull() {
+    if (!isSuperEditMode() || !activeStudentId) return;
+    const s = students.find(x => x.id === activeStudentId);
+    if (!s) return;
+    if (!confirm(`⚠️ WARNING: ${s.name} (${s.id})-কে স্থায়ীভাবে Google Sheet থেকেও ডিলিট করবেন?`)) return;
+
+    const delId = s.id;
+    students = students.filter(x => x.id !== delId);
+    saveLocal();
+    closeProfile();
+    renderAll();
+
+    try {
+      if (navigator.onLine) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superDeleteStudent', studentId: delId })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      }
+      toast(`🗑️ ${delId} স্থায়ীভাবে ডিলিট হয়েছে!`);
+    } catch (err) {
+      toast('Locally deleted! ইন্টারনেট এলে Sync করুন।');
+    }
+  }
+
+  async function superDeletePaymentEntry(idx) {
+    if (!isSuperEditMode()) return;
+    const p = paymentLog[idx];
+    if (!p) return;
+    if (!confirm(`পেমেন্ট এন্ট্রি (${p.studentName} • ${p.month} • ₹${p.amount}) ডিলিট করবেন?`)) return;
+    paymentLog.splice(idx, 1);
+    saveLocal();
+    renderHisab();
+    try {
+      if (navigator.onLine) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superDeletePayment', receiptNo: p.receiptNo || '', studentId: p.studentId, month: p.month, amount: p.amount, date: p.date })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      }
+      toast('🗑️ Payment ডিলিট হয়েছে!');
+    } catch (err) {}
+  }
+
+  async function superDeleteAttendanceEntry(date, sid) {
+    if (!isSuperEditMode()) return;
+    if (!confirm(`${sid}-এর ${date} তারিখের হাজিরা ডিলিট করবেন?`)) return;
+    attendance = attendance.filter(a => !(a.date === date && String(a.studentId).toUpperCase() === String(sid).toUpperCase()));
+    saveLocal();
+    renderTodayAttendance();
+    try {
+      if (navigator.onLine) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superDeleteAttendance', date, studentId: sid })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      }
+      toast('🗑️ হাজিরা ডিলিট হয়েছে!');
+    } catch (err) {}
+  }
+
+  async function superDeleteSalaryEntry(salaryId) {
+    if (!isSuperEditMode()) return;
+    if (!confirm(`স্যালারি রেকর্ড (${salaryId}) ডিলিট করবেন?`)) return;
+    salaryLog = salaryLog.filter(l => l.salaryId !== salaryId);
+    localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+    renderSuperAdmin();
+    try {
+      if (navigator.onLine) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superDeleteSalary', salaryId })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      }
+      toast('🗑️ Salary রেকর্ড ডিলিট হয়েছে!');
+    } catch (err) {}
+  }
+
+  // Inject Delete buttons into Payment History, Attendance Log, and Salary History when Master Edit Mode is ON
+  const _origRenderHisabV39 = renderHisab;
+  renderHisab = function() {
+    _origRenderHisabV39();
+    if (!isSuperEditMode()) return;
+    const today = todayStr(), indexed = paymentLog.map((p, i) => ({ ...p, _idx: i }));
+    let list = indexed;
+    if (hisabFilter === 'today') list = indexed.filter(p => p.date === today);
+    else if (hisabFilter === 'month' && hisabMonthKey) list = indexed.filter(p => p.month === hisabMonthKey);
+    list = list.slice().reverse();
+    const box = document.getElementById('paymentLogList');
+    if (box && list.length) {
+      box.innerHTML = list.map(p => `<div class="info-item" style="font-size:12.5px;"><div><strong>${p.studentName}</strong> <span style="color:var(--muted);">(${p.studentId})</span><br><span style="color:var(--muted);font-size:11.5px;">${p.date} • ${p.month.replace('_',' ')} • ${p.collector}</span></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;"><div style="font-weight:800;color:var(--accent-light);">₹${p.amount}</div><div style="display:flex;gap:5px;"><button class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openReceiptByIndex(${p._idx})">Receipt</button><button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="superDeletePaymentEntry(${p._idx})">🗑️</button></div></div></div>`).join('');
+    }
+  };
+
+  const _origRenderAttV39 = renderTodayAttendance;
+  renderTodayAttendance = function() {
+    _origRenderAttV39();
+    if (!isSuperEditMode()) return;
+    const today = todayStr(), list = attendance.filter(a => a.date === today).reverse();
+    const box = document.getElementById('todayLog');
+    if (box && list.length) {
+      box.innerHTML = list.map(a => `<div class="info-item" style="font-size:13px;"><span><strong>${a.name}</strong> <span style="color:var(--muted);">(${a.studentId} • ${a.studentClass})</span></span><span style="display:flex;align-items:center;gap:6px;"><span style="color:var(--success);font-weight:700;">${a.time}</span><button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="superDeleteAttendanceEntry('${a.date}','${a.studentId}')">🗑️</button></span></div>`).join('');
+    }
+  };
+
+  const _origRenderSaV39 = renderSuperAdmin;
+  renderSuperAdmin = function() {
+    _origRenderSaV39();
+    updateSuperEditModeUI();
+    if (!isSuperEditMode()) return;
+    const logBox = document.getElementById('saSalaryLogList');
+    if (logBox && salaryLog.length) {
+      logBox.innerHTML = salaryLog.slice().reverse().slice(0, 30).map(l => {
+        const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+        return `<div class="info-item" style="font-size:12.5px;"><div><strong>${l.teacherName}</strong> <span style="color:var(--muted);">(${l.teacherId})</span><br><span style="color:var(--muted);font-size:11px;">${bnSalMonth(l.month)} • ${l.date} ${l.time || ''}${l.remarks ? ' • ' + l.remarks : ''}</span><br><span class="${acc ? 'badge-ok' : 'badge-due'}" style="display:inline-block;margin-top:4px;font-size:10px;padding:2px 8px;">${acc ? '✅ Accepted' : '⏳ Pending'}</span></div><div style="display:flex;align-items:center;gap:6px;"><span style="font-weight:800;color:var(--danger);">- ₹${l.amount}</span><button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="superDeleteSalaryEntry('${l.salaryId}')">🗑️</button></div></div>`;
+      }).join('');
+    }
+  };
+
+  const _origRenderAllV39 = renderAll;
+  renderAll = function(keepReceipt = false) {
+    _origRenderAllV39(keepReceipt);
+    updateSuperEditModeUI();
   };
 
 </script>
