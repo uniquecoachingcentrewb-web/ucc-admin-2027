@@ -800,8 +800,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v40)</span>
-      <span class="side-pill">v40</span>
+      <span class="side-left">🔄 Force Refresh App (v41)</span>
+      <span class="side-pill">v41</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1680,7 +1680,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v40_teacher_qr_salary_proxy';
+    const UI_BUILD = 'ucc_teacher_v41_teacher_qr_salary_proxy_fixed';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -4387,312 +4387,7 @@
           if (win) {
             win.document.write('<html><head><title>' + fileName + '</title><style>body{margin:0;background:#111;text-align:center;}img{max-width:100%;margin:8px auto;display:block;box-shadow:0 4px 20px #000;}@media print{body{background:#fff;}img{margin:0;box-shadow:none;page-break-after:always;}}</style></head><body>' +
               pages.map(p => `<img src="${p.canvas.toDataURL('image/png')}">`).join('') +
-              '<script>window.onload=function(){window.print();};<\/script>
-<script>
-// ===== V40: TEACHER QR ID CARD, SCHEDULED ATTENDANCE, PROXY PERMISSION & DATE-RANGE AUTO SALARY =====
-(function () {
-  const DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
-
-  function getTchSchedules() {
-    try { return JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}'); } catch (e) { return {}; }
-  }
-  function saveTchSchedules(obj) {
-    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(obj));
-  }
-  function getTchAttendance() {
-    try { return JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]'); } catch (e) { return []; }
-  }
-  function saveTchAttendance(arr) {
-    localStorage.setItem('ucc_tch_attendance_v40', JSON.stringify(arr));
-  }
-  function getTchProxies() {
-    try { return JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]'); } catch (e) { return []; }
-  }
-  function saveTchProxies(arr) {
-    localStorage.setItem('ucc_tch_proxies_v40', JSON.stringify(arr));
-  }
-
-  function countScheduledDaysInRange(teacherId, fromDate, toDate) {
-    const sched = getTchSchedules()[String(teacherId).toUpperCase()] || [1, 3, 5];
-    if (!fromDate || !toDate || !sched.length) return 0;
-    let count = 0;
-    const cur = new Date(fromDate + 'T00:00:00');
-    const end = new Date(toDate + 'T00:00:00');
-    while (cur <= end) {
-      if (sched.includes(cur.getDay())) count++;
-      cur.setDate(cur.getDate() + 1);
-    }
-    return count;
-  }
-
-  window.calcTeacherAutoSalary = function (teacherId, fromDate, toDate) {
-    const tid = String(teacherId).toUpperCase();
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tid);
-    const fixedSalary = tObj ? (Number(tObj.salary) || 0) : 0;
-    const totalSchedDays = countScheduledDaysInRange(tid, fromDate, toDate);
-    const perDayRate = totalSchedDays > 0 ? Math.round(fixedSalary / totalSchedDays) : 0;
-
-    const logs = getTchAttendance().filter(a =>
-      String(a.teacherId).toUpperCase() === tid &&
-      a.date >= fromDate && a.date <= toDate
-    );
-    const regularDays = logs.filter(a => a.mode === 'REGULAR').length;
-    const proxyDays = logs.filter(a => a.mode === 'PROXY').length;
-    const totalPresent = regularDays + proxyDays;
-    const earnedSalary = Math.min(fixedSalary + (proxyDays * perDayRate), totalPresent * perDayRate);
-
-    return { fixedSalary, totalSchedDays, perDayRate, regularDays, proxyDays, totalPresent, earnedSalary };
-  };
-
-  const _origOnQrScannedV40 = window.onQrScanned;
-  window.onQrScanned = function (txt) {
-    const raw = String(txt || '').trim().toUpperCase();
-    const cleanId = raw.replace(/^TCH:/, '');
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === cleanId);
-
-    if (!tObj) {
-      return _origOnQrScannedV40(txt);
-    }
-
-    if (scanCooldown) return;
-    scanCooldown = true;
-    setTimeout(() => { scanCooldown = false; }, 2200);
-
-    const today = todayStr();
-    const dayIdx = new Date(today + 'T00:00:00').getDay();
-    const tid = String(tObj.id).toUpperCase();
-    const att = getTchAttendance();
-
-    if (att.some(a => a.date === today && String(a.teacherId).toUpperCase() === tid)) {
-      playBeep(380, 200);
-      showScanPopup('warn', 'Already Present!', tObj.name, `${tid} • আজকের হাজিরা আগেই হয়েছে`);
-      return;
-    }
-
-    const sched = getTchSchedules()[tid] || [1, 3, 5];
-    const isScheduledToday = sched.includes(dayIdx);
-
-    const proxyPass = getTchProxies().find(p =>
-      p.date === today && String(p.proxyTeacherId).toUpperCase() === tid
-    );
-
-    if (!isScheduledToday && !proxyPass) {
-      playBeep(220, 350);
-      showScanPopup('err', '⛔ শিডিউল ডে নয়!', tObj.name, `${tid} • আজ (${DAYS_BN[dayIdx]}) ক্লাস নেই। Proxy পারমিশন ছাড়া স্যালারি হবে না।`);
-      return;
-    }
-
-    const mode = isScheduledToday ? 'REGULAR' : 'PROXY';
-    const note = proxyPass ? `Proxy for ${proxyPass.forTeacherId}` : 'Scheduled Day';
-    const rec = {
-      date: today,
-      time: bnNowTime(),
-      teacherId: tid,
-      teacherName: tObj.name,
-      mode: mode,
-      note: note
-    };
-
-    att.push(rec);
-    saveTchAttendance(att);
-    playBeep(950, 160);
-    showScanPopup('ok', mode === 'PROXY' ? '✓ Proxy Present Marked' : '✓ Teacher Present', tObj.name, `${tid} • ${note}`);
-
-    if (navigator.onLine) {
-      fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'markTeacherAttendance', record: rec })
-      }).catch(() => {});
-    }
-
-    if (typeof renderTeacherAttendanceAdminBox === 'function') renderTeacherAttendanceAdminBox();
-  };
-
-  window.downloadTeacherQrIdCard = function (teacherId) {
-    const tid = String(teacherId).toUpperCase();
-    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid);
-    if (!t) return;
-    toast('🪪 Teacher QR ID Card তৈরি হচ্ছে...');
-
-    const c = document.createElement('canvas');
-    c.width = 1000; c.height = 600;
-    const ctx = c.getContext('2d');
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 1000, 600);
-    ctx.strokeStyle = '#0f766e';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(14, 14, 972, 572);
-
-    ctx.fillStyle = '#061121';
-    ctx.fillRect(18, 18, 964, 115);
-    ctx.fillStyle = '#d4af37';
-    ctx.fillRect(18, 130, 964, 6);
-
-    ctx.fillStyle = '#fae094';
-    ctx.font = 'bold 38px sans-serif';
-    ctx.fillText('U.C.C INSTITUTE — TEACHER ID', 45, 78);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Penchakola, Raipur, Bankura • Official Staff Attendance Card', 45, 114);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(t.name || tid, 48, 220);
-
-    ctx.fillStyle = '#0f766e';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(`Teacher ID: ${tid}`, 48, 268);
-
-    const sched = (getTchSchedules()[tid] || [1, 3, 5]).map(d => DAYS_BN[d]).join(', ');
-    ctx.fillStyle = '#334155';
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(`Subject: ${t.subjects || 'All Subjects'}`, 48, 322);
-    ctx.fillText(`Mobile: ${t.mobile || '-'}`, 48, 366);
-    ctx.fillText(`Fixed Days: ${sched || 'Not Set'}`, 48, 410);
-
-    ctx.fillStyle = '#f0fdfa';
-    ctx.fillRect(18, 505, 964, 75);
-    ctx.fillStyle = '#0f766e';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Scan this QR Code daily for Teacher Attendance & Auto Salary', 48, 550);
-
-    const qrImg = new Image();
-    qrImg.crossOrigin = 'anonymous';
-    qrImg.onload = function () {
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(670, 175, 280, 280);
-      ctx.drawImage(qrImg, 682, 187, 256, 256);
-      const a = document.createElement('a');
-      a.download = `UCC_Teacher_ID_${tid}.png`;
-      a.href = c.toDataURL('image/png');
-      a.click();
-      toast('✅ Teacher QR ID Card ডাউনলোড হয়েছে!');
-    };
-    qrImg.src = 'https://quickchart.io/qr?size=280&text=' + encodeURIComponent('TCH:' + tid);
-  };
-
-  window.saveTeacherScheduleV40 = function (tid) {
-    const days = [];
-    for (let d = 0; d < 7; d++) {
-      const cb = document.getElementById(`tsch_${tid}_${d}`);
-      if (cb && cb.checked) days.push(d);
-    }
-    const all = getTchSchedules();
-    all[String(tid).toUpperCase()] = days;
-    saveTchSchedules(all);
-    renderTeacherAttendanceAdminBox();
-    toast(`✅ ${tid}-এর ফিক্সড দিন সেভ হয়েছে!`);
-  };
-
-  window.grantProxyPermissionV40 = function (e) {
-    e.preventDefault();
-    const date = document.getElementById('pxDate').value;
-    const forT = document.getElementById('pxForTeacher').value;
-    const byT = document.getElementById('pxByTeacher').value;
-    if (!date || !forT || !byT || forT === byT) {
-      toast('সঠিক তারিখ এবং আলাদা দুজন টিচার বেছে নিন!');
-      return;
-    }
-    const list = getTchProxies();
-    list.push({ id: 'PX' + Date.now(), date, forTeacherId: forT, proxyTeacherId: byT, grantedBy: getCurrentAdmin() });
-    saveTchProxies(list);
-    renderTeacherAttendanceAdminBox();
-    toast(`✅ Proxy Pass দেওয়া হয়েছে (${date}: ${forT}-এর বদলে ${byT})`);
-  };
-
-  window.deleteProxyPassV40 = function (id) {
-    saveTchProxies(getTchProxies().filter(x => x.id !== id));
-    renderTeacherAttendanceAdminBox();
-  };
-
-  window.renderTeacherAttendanceAdminBox = function () {
-    const saPage = document.getElementById('page-superadmin');
-    if (!saPage || !isSuperAdmin()) return;
-
-    let wrap = document.getElementById('saTeacherQrSalaryCard');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = 'saTeacherQrSalaryCard';
-      saPage.insertBefore(wrap, saPage.children[2] || null);
-    }
-
-    const today = todayStr();
-    const firstOfMonth = today.slice(0, 8) + '01';
-    const fromVal = (document.getElementById('saSalFrom') && document.getElementById('saSalFrom').value) || firstOfMonth;
-    const toVal = (document.getElementById('saSalTo') && document.getElementById('saSalTo').value) || today;
-    const schedules = getTchSchedules();
-    const proxies = getTchProxies().filter(p => p.date >= today);
-
-    const tOpts = (teachersList || []).map(t => `<option value="${t.id}">${t.name} (${t.id})</option>`).join('');
-
-    wrap.innerHTML = `
-      <div class="card" style="border:1.5px solid var(--accent);">
-        <div class="card-title">🪪 Teacher QR ID, Fixed Days &amp; Auto Salary</div>
-        <div class="row-2" style="margin-bottom:10px;">
-          <div><label style="font-size:11px;">From Date</label><input type="date" id="saSalFrom" value="${fromVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
-          <div><label style="font-size:11px;">To Date</label><input type="date" id="saSalTo" value="${toVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
-        </div>
-        ${(teachersList || []).map(t => {
-          const tid = String(t.id).toUpperCase();
-          const sc = schedules[tid] || [1, 3, 5];
-          const calc = calcTeacherAutoSalary(tid, fromVal, toVal);
-          return `
-            <div class="req-card" style="margin-bottom:10px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong style="color:var(--accent-light);font-size:13.5px;">${t.name} (${tid})</strong>
-                <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="downloadTeacherQrIdCard('${tid}')">🪪 QR ID Card</button>
-              </div>
-              <div style="font-size:11.5px;margin:6px 0;color:var(--text-2);">
-                Fixed: <strong>₹${calc.fixedSalary}</strong> • রেঞ্জে নির্ধারিত দিন: <strong>${calc.totalSchedDays}</strong> • প্রতিদিন: <strong>₹${calc.perDayRate}</strong><br>
-                উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong> + Proxy: <strong>${calc.proxyDays} দিন</strong> ⇒
-                মোট প্রাপ্য: <strong style="color:var(--accent-light);font-size:13px;">₹${calc.earnedSalary}</strong>
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:11px;">
-                ${DAYS_BN.map((dBn, idx) => `
-                  <label style="display:inline-flex;align-items:center;gap:3px;margin:0;background:var(--bg-subcard);padding:3px 6px;border-radius:7px;border:1px solid var(--border);cursor:pointer;">
-                    <input type="checkbox" id="tsch_${tid}_${idx}" ${sc.includes(idx) ? 'checked' : ''} style="width:13px;height:13px;"> ${dBn}
-                  </label>
-                `).join('')}
-              </div>
-              <button type="button" class="btn-sm" style="background:var(--success);color:#061121;margin-top:4px;" onclick="saveTeacherScheduleV40('${tid}')">💾 Save Fixed Days</button>
-            </div>`;
-        }).join('')}
-      </div>
-
-      <div class="card" style="border:1.5px solid #0284c7;">
-        <div class="card-title">🔑 Proxy / Special Permission Pass (বদলি টিচার)</div>
-        <form onsubmit="grantProxyPermissionV40(event)">
-          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDate" value="${today}" required></div>
-          <div class="row-2">
-            <div class="form-group"><label>কার বদলে (Absent Teacher)</label><select id="pxForTeacher">${tOpts}</select></div>
-            <div class="form-group"><label>কে আসবে (Proxy Teacher)</label><select id="pxByTeacher">${tOpts}</select></div>
-          </div>
-          <button type="submit" class="btn btn-accent">✓ Grant Proxy Permission</button>
-        </form>
-        <div style="margin-top:10px;">
-          ${proxies.length ? proxies.map(p => `
-            <div class="info-item" style="font-size:12px;">
-              <span>📅 <strong>${p.date}</strong> • ${p.forTeacherId}-এর বদলে <strong>${p.proxyTeacherId}</strong></span>
-              <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteProxyPassV40('${p.id}')">✕</button>
-            </div>
-          `).join('') : '<div style="font-size:11.5px;color:var(--muted);">কোনো অ্যাক্টিভ Proxy Pass নেই।</div>'}
-        </div>
-      </div>
-    `;
-  };
-
-  const _origRenderSuperV40 = window.renderSuperAdmin;
-  window.renderSuperAdmin = function () {
-    if (_origRenderSuperV40) _origRenderSuperV40();
-    renderTeacherAttendanceAdminBox();
-  };
-})();
-</script>
-
-</body></html>');
+              '<script>window.onload=function(){window.print();};<\/script></body></html>');
             win.document.close();
           } else {
             toast('PDF লাইব্রেরি লোড করতে একবার অনলাইন হয়ে Refresh করুন।');
@@ -6539,5 +6234,310 @@
   };
 
 </script>
+
+<script>
+// ===== V40/V41: TEACHER QR ID CARD, SCHEDULED ATTENDANCE, PROXY PERMISSION & DATE-RANGE AUTO SALARY =====
+(function () {
+  const DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+
+  function getTchSchedules() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}'); } catch (e) { return {}; }
+  }
+  function saveTchSchedules(obj) {
+    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(obj));
+  }
+  function getTchAttendance() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]'); } catch (e) { return []; }
+  }
+  function saveTchAttendance(arr) {
+    localStorage.setItem('ucc_tch_attendance_v40', JSON.stringify(arr));
+  }
+  function getTchProxies() {
+    try { return JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]'); } catch (e) { return []; }
+  }
+  function saveTchProxies(arr) {
+    localStorage.setItem('ucc_tch_proxies_v40', JSON.stringify(arr));
+  }
+
+  function countScheduledDaysInRange(teacherId, fromDate, toDate) {
+    const sched = getTchSchedules()[String(teacherId).toUpperCase()] || [1, 3, 5];
+    if (!fromDate || !toDate || !sched.length) return 0;
+    let count = 0;
+    const cur = new Date(fromDate + 'T00:00:00');
+    const end = new Date(toDate + 'T00:00:00');
+    while (cur <= end) {
+      if (sched.includes(cur.getDay())) count++;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  }
+
+  window.calcTeacherAutoSalary = function (teacherId, fromDate, toDate) {
+    const tid = String(teacherId).toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tid);
+    const fixedSalary = tObj ? (Number(tObj.salary) || 0) : 0;
+    const totalSchedDays = countScheduledDaysInRange(tid, fromDate, toDate);
+    const perDayRate = totalSchedDays > 0 ? Math.round(fixedSalary / totalSchedDays) : 0;
+
+    const logs = getTchAttendance().filter(a =>
+      String(a.teacherId).toUpperCase() === tid &&
+      a.date >= fromDate && a.date <= toDate
+    );
+    const regularDays = logs.filter(a => a.mode === 'REGULAR').length;
+    const proxyDays = logs.filter(a => a.mode === 'PROXY').length;
+    const totalPresent = regularDays + proxyDays;
+    const earnedSalary = Math.min(fixedSalary + (proxyDays * perDayRate), totalPresent * perDayRate);
+
+    return { fixedSalary, totalSchedDays, perDayRate, regularDays, proxyDays, totalPresent, earnedSalary };
+  };
+
+  const _origOnQrScannedV40 = window.onQrScanned;
+  window.onQrScanned = function (txt) {
+    const raw = String(txt || '').trim().toUpperCase();
+    const cleanId = raw.replace(/^TCH:/, '');
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === cleanId);
+
+    if (!tObj) {
+      return _origOnQrScannedV40(txt);
+    }
+
+    if (scanCooldown) return;
+    scanCooldown = true;
+    setTimeout(() => { scanCooldown = false; }, 2200);
+
+    const today = todayStr();
+    const dayIdx = new Date(today + 'T00:00:00').getDay();
+    const tid = String(tObj.id).toUpperCase();
+    const att = getTchAttendance();
+
+    if (att.some(a => a.date === today && String(a.teacherId).toUpperCase() === tid)) {
+      playBeep(380, 200);
+      showScanPopup('warn', 'Already Present!', tObj.name, `${tid} • আজকের হাজিরা আগেই হয়েছে`);
+      return;
+    }
+
+    const sched = getTchSchedules()[tid] || [1, 3, 5];
+    const isScheduledToday = sched.includes(dayIdx);
+
+    const proxyPass = getTchProxies().find(p =>
+      p.date === today && String(p.proxyTeacherId).toUpperCase() === tid
+    );
+
+    if (!isScheduledToday && !proxyPass) {
+      playBeep(220, 350);
+      showScanPopup('err', '⛔ শিডিউল ডে নয়!', tObj.name, `${tid} • আজ (${DAYS_BN[dayIdx]}) ক্লাস নেই। Proxy পারমিশন ছাড়া স্যালারি হবে না।`);
+      return;
+    }
+
+    const mode = isScheduledToday ? 'REGULAR' : 'PROXY';
+    const note = proxyPass ? `Proxy for ${proxyPass.forTeacherId}` : 'Scheduled Day';
+    const rec = {
+      date: today,
+      time: bnNowTime(),
+      teacherId: tid,
+      teacherName: tObj.name,
+      mode: mode,
+      note: note
+    };
+
+    att.push(rec);
+    saveTchAttendance(att);
+    playBeep(950, 160);
+    showScanPopup('ok', mode === 'PROXY' ? '✓ Proxy Present Marked' : '✓ Teacher Present', tObj.name, `${tid} • ${note}`);
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'markTeacherAttendance', record: rec })
+      }).catch(() => {});
+    }
+
+    if (typeof renderTeacherAttendanceAdminBox === 'function') renderTeacherAttendanceAdminBox();
+  };
+
+  window.downloadTeacherQrIdCard = function (teacherId) {
+    const tid = String(teacherId).toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid);
+    if (!t) return;
+    toast('🪪 Teacher QR ID Card তৈরি হচ্ছে...');
+
+    const c = document.createElement('canvas');
+    c.width = 1000; c.height = 600;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1000, 600);
+    ctx.strokeStyle = '#0f766e';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, 972, 572);
+
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(18, 18, 964, 115);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(18, 130, 964, 6);
+
+    ctx.fillStyle = '#fae094';
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillText('U.C.C INSTITUTE — TEACHER ID', 45, 78);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura • Official Staff Attendance Card', 45, 114);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText(t.name || tid, 48, 220);
+
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(`Teacher ID: ${tid}`, 48, 268);
+
+    const sched = (getTchSchedules()[tid] || [1, 3, 5]).map(d => DAYS_BN[d]).join(', ');
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 23px sans-serif';
+    ctx.fillText(`Subject: ${t.subjects || 'All Subjects'}`, 48, 322);
+    ctx.fillText(`Mobile: ${t.mobile || '-'}`, 48, 366);
+    ctx.fillText(`Fixed Days: ${sched || 'Not Set'}`, 48, 410);
+
+    ctx.fillStyle = '#f0fdfa';
+    ctx.fillRect(18, 505, 964, 75);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Scan this QR Code daily for Teacher Attendance & Auto Salary', 48, 550);
+
+    const qrImg = new Image();
+    qrImg.crossOrigin = 'anonymous';
+    qrImg.onload = function () {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(670, 175, 280, 280);
+      ctx.drawImage(qrImg, 682, 187, 256, 256);
+      const a = document.createElement('a');
+      a.download = `UCC_Teacher_ID_${tid}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      toast('✅ Teacher QR ID Card ডাউনলোড হয়েছে!');
+    };
+    qrImg.src = 'https://quickchart.io/qr?size=280&text=' + encodeURIComponent('TCH:' + tid);
+  };
+
+  window.saveTeacherScheduleV40 = function (tid) {
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cb = document.getElementById(`tsch_${tid}_${d}`);
+      if (cb && cb.checked) days.push(d);
+    }
+    const all = getTchSchedules();
+    all[String(tid).toUpperCase()] = days;
+    saveTchSchedules(all);
+    renderTeacherAttendanceAdminBox();
+    toast(`✅ ${tid}-এর ফিক্সড দিন সেভ হয়েছে!`);
+  };
+
+  window.grantProxyPermissionV40 = function (e) {
+    e.preventDefault();
+    const date = document.getElementById('pxDate').value;
+    const forT = document.getElementById('pxForTeacher').value;
+    const byT = document.getElementById('pxByTeacher').value;
+    if (!date || !forT || !byT || forT === byT) {
+      toast('সঠিক তারিখ এবং আলাদা দুজন টিচার বেছে নিন!');
+      return;
+    }
+    const list = getTchProxies();
+    list.push({ id: 'PX' + Date.now(), date, forTeacherId: forT, proxyTeacherId: byT, grantedBy: getCurrentAdmin() });
+    saveTchProxies(list);
+    renderTeacherAttendanceAdminBox();
+    toast(`✅ Proxy Pass দেওয়া হয়েছে (${date}: ${forT}-এর বদলে ${byT})`);
+  };
+
+  window.deleteProxyPassV40 = function (id) {
+    saveTchProxies(getTchProxies().filter(x => x.id !== id));
+    renderTeacherAttendanceAdminBox();
+  };
+
+  window.renderTeacherAttendanceAdminBox = function () {
+    const saPage = document.getElementById('page-superadmin');
+    if (!saPage || !isSuperAdmin()) return;
+
+    let wrap = document.getElementById('saTeacherQrSalaryCard');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'saTeacherQrSalaryCard';
+      saPage.insertBefore(wrap, saPage.children[2] || null);
+    }
+
+    const today = todayStr();
+    const firstOfMonth = today.slice(0, 8) + '01';
+    const fromVal = (document.getElementById('saSalFrom') && document.getElementById('saSalFrom').value) || firstOfMonth;
+    const toVal = (document.getElementById('saSalTo') && document.getElementById('saSalTo').value) || today;
+    const schedules = getTchSchedules();
+    const proxies = getTchProxies().filter(p => p.date >= today);
+
+    const tOpts = (teachersList || []).map(t => `<option value="${t.id}">${t.name} (${t.id})</option>`).join('');
+
+    wrap.innerHTML = `
+      <div class="card" style="border:1.5px solid var(--accent);">
+        <div class="card-title">🪪 Teacher QR ID, Fixed Days &amp; Auto Salary</div>
+        <div class="row-2" style="margin-bottom:10px;">
+          <div><label style="font-size:11px;">From Date</label><input type="date" id="saSalFrom" value="${fromVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
+          <div><label style="font-size:11px;">To Date</label><input type="date" id="saSalTo" value="${toVal}" onchange="renderTeacherAttendanceAdminBox()"></div>
+        </div>
+        ${(teachersList || []).map(t => {
+          const tid = String(t.id).toUpperCase();
+          const sc = schedules[tid] || [1, 3, 5];
+          const calc = calcTeacherAutoSalary(tid, fromVal, toVal);
+          return `
+            <div class="req-card" style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="color:var(--accent-light);font-size:13.5px;">${t.name} (${tid})</strong>
+                <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="downloadTeacherQrIdCard('${tid}')">🪪 QR ID Card</button>
+              </div>
+              <div style="font-size:11.5px;margin:6px 0;color:var(--text-2);">
+                Fixed: <strong>₹${calc.fixedSalary}</strong> • রেঞ্জে নির্ধারিত দিন: <strong>${calc.totalSchedDays}</strong> • প্রতিদিন: <strong>₹${calc.perDayRate}</strong><br>
+                উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong> + Proxy: <strong>${calc.proxyDays} দিন</strong> ⇒
+                মোট প্রাপ্য: <strong style="color:var(--accent-light);font-size:13px;">₹${calc.earnedSalary}</strong>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:11px;">
+                ${DAYS_BN.map((dBn, idx) => `
+                  <label style="display:inline-flex;align-items:center;gap:3px;margin:0;background:var(--bg-subcard);padding:3px 6px;border-radius:7px;border:1px solid var(--border);cursor:pointer;">
+                    <input type="checkbox" id="tsch_${tid}_${idx}" ${sc.includes(idx) ? 'checked' : ''} style="width:13px;height:13px;"> ${dBn}
+                  </label>
+                `).join('')}
+              </div>
+              <button type="button" class="btn-sm" style="background:var(--success);color:#061121;margin-top:4px;" onclick="saveTeacherScheduleV40('${tid}')">💾 Save Fixed Days</button>
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div class="card" style="border:1.5px solid #0284c7;">
+        <div class="card-title">🔑 Proxy / Special Permission Pass (বদলি টিচার)</div>
+        <form onsubmit="grantProxyPermissionV40(event)">
+          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDate" value="${today}" required></div>
+          <div class="row-2">
+            <div class="form-group"><label>কার বদলে (Absent Teacher)</label><select id="pxForTeacher">${tOpts}</select></div>
+            <div class="form-group"><label>কে আসবে (Proxy Teacher)</label><select id="pxByTeacher">${tOpts}</select></div>
+          </div>
+          <button type="submit" class="btn btn-accent">✓ Grant Proxy Permission</button>
+        </form>
+        <div style="margin-top:10px;">
+          ${proxies.length ? proxies.map(p => `
+            <div class="info-item" style="font-size:12px;">
+              <span>📅 <strong>${p.date}</strong> • ${p.forTeacherId}-এর বদলে <strong>${p.proxyTeacherId}</strong></span>
+              <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteProxyPassV40('${p.id}')">✕</button>
+            </div>
+          `).join('') : '<div style="font-size:11.5px;color:var(--muted);">কোনো অ্যাক্টিভ Proxy Pass নেই।</div>'}
+        </div>
+      </div>
+    `;
+  };
+
+  const _origRenderSuperV40 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSuperV40) _origRenderSuperV40();
+    renderTeacherAttendanceAdminBox();
+  };
+})();
+</script>
+
 </body>
 </html>
