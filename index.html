@@ -800,8 +800,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v42)</span>
-      <span class="side-pill">v42</span>
+      <span class="side-left">🔄 Force Refresh App (v44)</span>
+      <span class="side-pill">v44</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1680,7 +1680,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v42_teacher_self_qr_id_and_sync';
+    const UI_BUILD = 'ucc_teacher_v44_superadmin_4folders_popup_ui';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -6721,6 +6721,338 @@
   window.renderSuperAdmin = function () {
     if (_origRenderSuperV42) _origRenderSuperV42();
     renderTeacherAttendanceAdminBox();
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V44: EXECUTIVE SUPER ADMIN 4-FOLDER POPUP HUB ===== */
+  .sa-folder-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 13px;
+    margin-top: 6px;
+  }
+  .sa-folder-card {
+    position: relative;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 22px;
+    padding: 20px 14px 18px;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+    animation: tilePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sa-folder-card:active {
+    transform: scale(0.95);
+    border-color: var(--accent);
+  }
+  .sa-folder-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.10);
+  }
+  .sa-folder-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.2px;
+    line-height: 1.25;
+  }
+  .sa-folder-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.3;
+    margin-top: -4px;
+  }
+  .sa-folder-modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 115;
+    background: rgba(2, 8, 18, 0.78);
+    justify-content: center;
+    align-items: flex-end;
+    padding: 0;
+  }
+  .sa-folder-modal-bg.open {
+    display: flex;
+  }
+  .sa-folder-sheet {
+    background: var(--bg-solid);
+    border-top: 2.5px solid var(--accent);
+    width: 100%;
+    max-width: 580px;
+    max-height: 91vh;
+    border-radius: 26px 26px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.45);
+    animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sa-folder-sheet-head {
+    padding: 15px 16px;
+    background: var(--bg-hero);
+    color: var(--hero-fg, #ffffff);
+    border-bottom: 1.5px solid var(--accent-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .sa-folder-sheet-body {
+    padding: 14px 14px 28px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .sa-subtabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: var(--bg-subcard);
+    border: 1px solid var(--border);
+    padding: 5px;
+    border-radius: 14px;
+    margin-bottom: 13px;
+  }
+  .sa-subtab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 9px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .sa-subtab-btn.active {
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  }
+</style>
+
+<script>
+// ===== V44: EXECUTIVE 4-FOLDER POPUP HUB FOR SUPER ADMIN =====
+(function () {
+  let activeSaFolder = null;
+  let activePayrollTab = 'staff';
+
+  const SA_FOLDERS = [
+    {
+      id: 'control',
+      title: 'Control Panel',
+      sub: 'Edit Mode & PDF Export',
+      bg: 'linear-gradient(135deg, rgba(220,38,38,0.16), rgba(245,158,11,0.16))',
+      col: '#dc2626',
+      svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>'
+    },
+    {
+      id: 'qr',
+      title: 'QR & Auto Salary',
+      sub: 'ID Cards, Days & Proxy',
+      bg: 'linear-gradient(135deg, rgba(13,148,136,0.18), rgba(6,182,212,0.16))',
+      col: '#0f766e',
+      svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-6"/></svg>'
+    },
+    {
+      id: 'festival',
+      title: 'Festival & Popup',
+      sub: 'Greetings & Alerts',
+      bg: 'linear-gradient(135deg, rgba(245,158,11,0.20), rgba(234,88,12,0.16))',
+      col: '#d97706',
+      svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><line x1="12" y1="2" x2="12" y2="4"/></svg>'
+    },
+    {
+      id: 'payroll',
+      title: 'Teachers & Pay',
+      sub: 'Staff, Add New & History',
+      bg: 'linear-gradient(135deg, rgba(37,99,235,0.18), rgba(124,58,237,0.16))',
+      col: '#2563eb',
+      svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+    }
+  ];
+
+  function setupSuperAdminFolders() {
+    const saPage = document.getElementById('page-superadmin');
+    if (!saPage || saPage.dataset.foldersV44 === '1') return;
+    saPage.dataset.foldersV44 = '1';
+
+    const editCard   = document.getElementById('saEditModeBtn') && document.getElementById('saEditModeBtn').closest('.card');
+    const heroBox    = saPage.querySelector('.hisab-hero');
+    const festCard   = document.getElementById('festivalForm') && document.getElementById('festivalForm').closest('.card');
+    const addTchCard = document.getElementById('addTeacherForm') && document.getElementById('addTeacherForm').closest('.card');
+    const staffCard  = document.getElementById('saTeacherList') && document.getElementById('saTeacherList').closest('.card');
+    const histCard   = document.getElementById('saSalaryLogList') && document.getElementById('saSalaryLogList').closest('.card');
+
+    if (heroBox) heroBox.id = 'saTopHeroSummary';
+
+    // 1. Build 2x2 Executive Folder Grid on #page-superadmin
+    const grid = document.createElement('div');
+    grid.id = 'saFolderGrid';
+    grid.className = 'sa-folder-grid';
+    grid.innerHTML = SA_FOLDERS.map((f, idx) => `
+      <div class="sa-folder-card" style="animation-delay:${(idx * 0.04).toFixed(2)}s;" onclick="openSaFolder('${f.id}')">
+        <div class="sa-folder-icon" style="background:${f.bg};color:${f.col};">${f.svg}</div>
+        <div class="sa-folder-title">${f.title}</div>
+        <div class="sa-folder-sub">${f.sub}</div>
+      </div>
+    `).join('');
+    saPage.appendChild(grid);
+
+    // 2. Build Smooth Animated Popup Modal for Folder Contents
+    const modal = document.createElement('div');
+    modal.id = 'saFolderModal';
+    modal.className = 'sa-folder-modal-bg';
+    modal.onclick = function (e) { if (e.target === modal) closeSaFolder(); };
+    modal.innerHTML = `
+      <div class="sa-folder-sheet">
+        <div class="sa-folder-sheet-head">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div id="saModalHeadIcon" style="width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center;flex-shrink:0;"></div>
+            <div style="min-width:0;">
+              <div id="saModalHeadTitle" style="font-size:16px;font-weight:800;line-height:1.2;">Folder</div>
+              <div id="saModalHeadSub" style="font-size:11px;opacity:0.85;margin-top:2px;">Super Admin Panel</div>
+            </div>
+          </div>
+          <button type="button" onclick="closeSaFolder()" style="border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.14);color:#fff;width:34px;height:34px;border-radius:50%;font-weight:800;font-size:15px;cursor:pointer;flex-shrink:0;">✕</button>
+        </div>
+        <div class="sa-folder-sheet-body" id="saFolderModalBody">
+          <div id="saFolderView_control" style="display:none;"></div>
+          <div id="saFolderView_qr" style="display:none;"></div>
+          <div id="saFolderView_festival" style="display:none;"></div>
+          <div id="saFolderView_payroll" style="display:none;">
+            <div class="sa-subtabs">
+              <button type="button" id="saPayTab_staff" class="sa-subtab-btn active" onclick="switchSaPayrollTab('staff')">Teachers</button>
+              <button type="button" id="saPayTab_add" class="sa-subtab-btn" onclick="switchSaPayrollTab('add')">+ Add New</button>
+              <button type="button" id="saPayTab_history" class="sa-subtab-btn" onclick="switchSaPayrollTab('history')">History</button>
+            </div>
+            <div id="saPayPane_staff"></div>
+            <div id="saPayPane_add" style="display:none;"></div>
+            <div id="saPayPane_history" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    // 3. Move existing cards cleanly into their popup containers
+    const vCtrl = document.getElementById('saFolderView_control');
+    const vFest = document.getElementById('saFolderView_festival');
+    const pStaff = document.getElementById('saPayPane_staff');
+    const pAdd = document.getElementById('saPayPane_add');
+    const pHist = document.getElementById('saPayPane_history');
+
+    if (editCard && vCtrl) vCtrl.appendChild(editCard);
+    if (vCtrl) {
+      const pdfBox = document.createElement('div');
+      pdfBox.className = 'card';
+      pdfBox.innerHTML = `
+        <div class="card-title">📥 Institute PDF Reports</div>
+        <div style="font-size:12px;color:var(--text-2);margin-bottom:10px;">স্যালারি, হিসাব, অ্যাবসেন্ট ও বাকি ফি-র অফিশিয়াল A4 PDF ডাউনলোড করুন।</div>
+        <div class="row-2">
+          <button type="button" class="btn btn-accent" style="padding:10px;font-size:12px;" onclick="downloadSalaryPdf()">📥 Salary PDF</button>
+          <button type="button" class="btn" style="padding:10px;font-size:12px;" onclick="closeSaFolder();openPdfCenter();">📊 All PDF Center</button>
+        </div>
+      `;
+      vCtrl.appendChild(pdfBox);
+    }
+
+    if (festCard && vFest) vFest.appendChild(festCard);
+    if (staffCard && pStaff) pStaff.appendChild(staffCard);
+    if (addTchCard && pAdd) pAdd.appendChild(addTchCard);
+    if (histCard && pHist) pHist.appendChild(histCard);
+
+    moveQrBoxIntoFolder();
+  }
+
+  function moveQrBoxIntoFolder() {
+    const qrWrap = document.getElementById('saTeacherQrSalaryCard');
+    const qrCont = document.getElementById('saFolderView_qr');
+    if (qrWrap && qrCont && qrWrap.parentElement !== qrCont) {
+      qrCont.appendChild(qrWrap);
+    }
+  }
+
+  window.switchSaPayrollTab = function (tab) {
+    activePayrollTab = tab;
+    ['staff', 'add', 'history'].forEach(k => {
+      const btn = document.getElementById('saPayTab_' + k);
+      const pane = document.getElementById('saPayPane_' + k);
+      if (btn) btn.classList.toggle('active', k === tab);
+      if (pane) pane.style.display = (k === tab) ? 'block' : 'none';
+    });
+  };
+
+  window.openSaFolder = function (folderId) {
+    setupSuperAdminFolders();
+    moveQrBoxIntoFolder();
+    activeSaFolder = folderId;
+
+    const fObj = SA_FOLDERS.find(x => x.id === folderId);
+    if (fObj) {
+      document.getElementById('saModalHeadIcon').innerHTML = fObj.svg;
+      document.getElementById('saModalHeadTitle').textContent = fObj.title;
+      document.getElementById('saModalHeadSub').textContent = fObj.sub;
+    }
+
+    SA_FOLDERS.forEach(f => {
+      const el = document.getElementById('saFolderView_' + f.id);
+      if (el) el.style.display = (f.id === folderId) ? 'block' : 'none';
+    });
+
+    if (folderId === 'payroll') switchSaPayrollTab(activePayrollTab || 'staff');
+
+    const body = document.getElementById('saFolderModalBody');
+    if (body) body.scrollTop = 0;
+    document.getElementById('saFolderModal').classList.add('open');
+  };
+
+  window.closeSaFolder = function () {
+    activeSaFolder = null;
+    const m = document.getElementById('saFolderModal');
+    if (m) m.classList.remove('open');
+  };
+
+  // Close popup on Android hardware back button
+  window.addEventListener('popstate', function () {
+    const m = document.getElementById('saFolderModal');
+    if (m && m.classList.contains('open')) {
+      closeSaFolder();
+      window.history.pushState({ app: true }, '');
+    }
+  });
+
+  // Hook renderSuperAdmin so folders are always ready and QR card stays in its folder
+  const _origRenderSuperV44 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSuperV44) _origRenderSuperV44();
+    setupSuperAdminFolders();
+    moveQrBoxIntoFolder();
+  };
+
+  // Close folder popup if user navigates away from Super Admin
+  const _origOpenPageV44 = window.openPage;
+  window.openPage = function (name, btn) {
+    if (name !== 'superadmin') closeSaFolder();
+    if (_origOpenPageV44) _origOpenPageV44(name, btn);
   };
 })();
 </script>
