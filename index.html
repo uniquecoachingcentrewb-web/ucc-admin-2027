@@ -800,8 +800,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v49)</span>
-      <span class="side-pill">v49</span>
+      <span class="side-left">🔄 Force Refresh App (v50)</span>
+      <span class="side-pill">v50</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1680,7 +1680,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v49_offline_teacher_attendance_autosync';
+    const UI_BUILD = 'ucc_teacher_v50_folder_video_pdf_live_notice_hub';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -3463,9 +3463,9 @@
       reader.readAsDataURL(file);
     } else {
       let rawLink = document.getElementById('cLink').value.trim();
-      const urlMatch = rawLink.match(/https?:\/\/[^\s]+/i);
+      const urlMatch = rawLink.match(new RegExp('https?://[^\\s]+', 'i'));
       let link = urlMatch ? urlMatch[0] : rawLink;
-      if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+      if (link && !(link.startsWith('http://') || link.startsWith('https://'))) link = 'https://' + link;
       if (!link || link === 'https://') { toast('YouTube বা Google Drive-এর লিংক পেস্ট করুন!'); return; }
       btn.disabled = true; btn.textContent = 'Publishing...';
       try {
@@ -8028,6 +8028,691 @@
     updateOfflineTchBadgeV49();
     if (navigator.onLine && getCurrentAdmin()) flushTeacherOfflineQueueV49();
   }, 1500);
+})();
+</script>
+
+
+<style>
+  /* ===== V50: BIG-ICON 4-HUB + DRILL-DOWN FOLDER SYSTEM FOR VIDEO / PDF / LIVE / NOTICE ===== */
+  .v50-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .v50-hub-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 22px;
+    padding: 20px 12px 16px;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease;
+  }
+  .v50-hub-card:active {
+    transform: scale(0.95);
+    border-color: var(--accent);
+  }
+  .v50-hub-ic {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+  }
+  .v50-hub-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .v50-hub-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: -4px;
+  }
+  .v50-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .v50-crumb {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--accent-light);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 6px 10px;
+    border-radius: 10px;
+    flex: 1;
+    min-width: 140px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .v50-folder-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .v50-folder-card {
+    background: var(--bg-subcard);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 10px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .v50-folder-card:active {
+    transform: scale(0.95);
+    border-color: var(--accent);
+  }
+  .v50-folder-ic {
+    font-size: 32px;
+    line-height: 1;
+  }
+  .v50-folder-name {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text);
+    word-break: break-word;
+  }
+  .v50-folder-meta {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .v50-mini-actions {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .v50-item-card {
+    background: var(--bg-subcard);
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--accent);
+    border-radius: 13px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+  }
+</style>
+
+<script>
+// ===== V50: REDESIGNED VIDEO / PDF / LIVE / NOTICE FOLDER HUB =====
+(function () {
+  const CUSTOM_SUBS_KEY = 'ucc_v50_custom_subjects';
+  const CUSTOM_FOLDERS_KEY = 'ucc_v50_custom_topic_folders';
+
+  let v50State = {
+    view: 'hub',          // 'hub' | 'video' | 'pdf' | 'live' | 'notice'
+    targetClass: 'ALL',
+    subject: null,        // selected subject string
+    path: [],             // e.g. ['ত্রিকোণমিতি'] or ['ত্রিকোণমিতি', 'Important Sums']
+    showAddForm: false
+  };
+
+  function getCustomSubjects() {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_SUBS_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveCustomSubjects(arr) {
+    localStorage.setItem(CUSTOM_SUBS_KEY, JSON.stringify(arr));
+  }
+  function getCustomTopicFolders() {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_FOLDERS_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveCustomTopicFolders(arr) {
+    localStorage.setItem(CUSTOM_FOLDERS_KEY, JSON.stringify(arr));
+  }
+
+  function isPdfItem(c) {
+    return String(c.type || '').toLowerCase().includes('pdf');
+  }
+  function isLiveItem(c) {
+    return String(c.type || '').toLowerCase().includes('live');
+  }
+  function isVideoItem(c) {
+    const t = String(c.type || '').toLowerCase();
+    return t.includes('video') || (!t.includes('pdf') && !t.includes('live') && !t.includes('test'));
+  }
+
+  function matchClassFilter(itemClass, filterClass) {
+    if (!filterClass || filterClass === 'ALL') return true;
+    return String(itemClass || 'ALL') === filterClass || String(itemClass || 'ALL') === 'ALL';
+  }
+
+  function parseChapterPath(chStr) {
+    return String(chStr || 'General').split('/').map(x => x.trim()).filter(Boolean);
+  }
+
+  function ensureV50Container() {
+    const pg = document.getElementById('page-content');
+    if (!pg) return null;
+
+    // Wrap old legacy cards into a collapsible "More / Advanced Tools" details block so the screen stays super clean
+    if (!document.getElementById('v50LegacyDetails')) {
+      const legacyWrap = document.createElement('details');
+      legacyWrap.id = 'v50LegacyDetails';
+      legacyWrap.className = 'card';
+      legacyWrap.style.marginTop = '10px';
+      legacyWrap.innerHTML = '<summary style="font-size:13px;font-weight:800;color:var(--accent-light);cursor:pointer;">⚙️ Advanced Tools (Competitive Batches, Usage Time, All Materials)</summary><div id="v50LegacyInner" style="margin-top:12px;"></div>';
+
+      const inner = legacyWrap.querySelector('#v50LegacyInner');
+      const idsToMove = ['uploadContentCard', 'customFolderAdminCard', 'studentUsageTrackerCard', 'compBatchAdminCard'];
+      idsToMove.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) inner.appendChild(el);
+      });
+      // Also move the last card ("Uploaded Classes & Materials")
+      const adminListEl = document.getElementById('adminContentList');
+      if (adminListEl && adminListEl.parentElement && adminListEl.parentElement.classList.contains('card')) {
+        inner.appendChild(adminListEl.parentElement);
+      }
+
+      const hubDiv = document.createElement('div');
+      hubDiv.id = 'v50HubRoot';
+      pg.insertBefore(hubDiv, pg.firstChild);
+      pg.appendChild(legacyWrap);
+    }
+    return document.getElementById('v50HubRoot');
+  }
+
+  window.v50OpenView = function (viewName) {
+    v50State.view = viewName;
+    v50State.subject = null;
+    v50State.path = [];
+    v50State.showAddForm = false;
+    renderV50Hub();
+  };
+
+  window.v50SetClass = function (cls) {
+    v50State.targetClass = cls || 'ALL';
+    renderV50Hub();
+  };
+
+  window.v50OpenSubject = function (sub) {
+    v50State.subject = sub;
+    v50State.path = [];
+    v50State.showAddForm = false;
+    renderV50Hub();
+  };
+
+  window.v50OpenFolder = function (folderName) {
+    v50State.path.push(folderName);
+    v50State.showAddForm = false;
+    renderV50Hub();
+  };
+
+  window.v50GoBack = function () {
+    v50State.showAddForm = false;
+    if (v50State.path.length > 0) {
+      v50State.path.pop();
+    } else if (v50State.subject) {
+      v50State.subject = null;
+    } else {
+      v50State.view = 'hub';
+    }
+    renderV50Hub();
+  };
+
+  window.v50AddSubjectPrompt = function () {
+    const sub = prompt('নতুন Subject-এর নাম লিখুন (যেমন: Mathematics, English, Geography):');
+    if (!sub || !sub.trim()) return;
+    const clean = sub.trim();
+    const list = getCustomSubjects();
+    if (!list.some(x => x.toLowerCase() === clean.toLowerCase())) {
+      list.push(clean);
+      saveCustomSubjects(list);
+    }
+    v50State.subject = clean;
+    v50State.path = [];
+    renderV50Hub();
+    toast(`✅ Subject "${clean}" যুক্ত হয়েছে!`);
+  };
+
+  window.v50AddFolderPrompt = function () {
+    const isSub = v50State.path.length > 0;
+    const label = isSub ? 'নতুন Sub-Folder-এর নাম লিখুন (যেমন: Important Sums / Revision):' : 'নতুন Topic / Chapter Folder-এর নাম লিখুন (যেমন: ত্রিকোণমিতি):';
+    const name = prompt(label);
+    if (!name || !name.trim()) return;
+    const clean = name.trim().split('/').join('-');
+    const fullPath = [...v50State.path, clean].join(' / ');
+    const folders = getCustomTopicFolders();
+    const keyObj = {
+      kind: v50State.view, // 'video' or 'pdf'
+      targetClass: v50State.targetClass,
+      subject: v50State.subject,
+      chapter: fullPath
+    };
+    if (!folders.some(f => f.kind === keyObj.kind && f.subject === keyObj.subject && f.chapter === keyObj.chapter)) {
+      folders.push(keyObj);
+      saveCustomTopicFolders(folders);
+    }
+    v50State.path.push(clean);
+    renderV50Hub();
+    toast(`📂 Folder "${clean}" তৈরি হয়েছে!`);
+  };
+
+  window.v50ToggleAddForm = function () {
+    v50State.showAddForm = !v50State.showAddForm;
+    renderV50Hub();
+  };
+
+  window.v50SubmitContent = async function (e) {
+    e.preventDefault();
+    if (!navigator.onLine) { toast('আপলোড করতে ইন্টারনেট চালু রাখুন।'); return; }
+    const isPdf = v50State.view === 'pdf';
+    const isLive = v50State.view === 'live';
+    const type = isLive ? 'Live' : (isPdf ? 'PDF' : 'Video');
+    const targetClass = (document.getElementById('v50AddCls') && document.getElementById('v50AddCls').value) || v50State.targetClass || 'ALL';
+    const subject = isLive
+      ? ((document.getElementById('v50LiveSub') && document.getElementById('v50LiveSub').value.trim()) || 'General')
+      : (v50State.subject || 'General');
+    const chapter = isLive
+      ? ((document.getElementById('v50LiveChap') && document.getElementById('v50LiveChap').value.trim()) || 'Live Class')
+      : (v50State.path.length ? v50State.path.join(' / ') : 'General');
+    let title = (document.getElementById('v50AddTitle') && document.getElementById('v50AddTitle').value.trim()) || '';
+    const access = (document.getElementById('v50AddAccess') && document.getElementById('v50AddAccess').value) || 'FREE';
+    if (access === 'PREMIUM' && title && !title.toLowerCase().includes('premium')) {
+      title += ' [Premium]';
+    }
+    const modeEl = document.getElementById('v50AddMode');
+    const mode = modeEl ? modeEl.value : 'link';
+    const btn = document.getElementById('v50AddSubmitBtn');
+    if (!title) { toast('Title লিখুন!'); return; }
+
+    if (mode === 'file') {
+      const fileInp = document.getElementById('v50AddFile');
+      const file = fileInp && fileInp.files && fileInp.files[0];
+      if (!file) { toast('ফাইল সিলেক্ট করুন!'); return; }
+      if (file.size > 15 * 1024 * 1024) {
+        toast('15 MB-এর বড় ফাইল সরাসরি আপলোড হবে না — YouTube/Drive লিংক দিন।');
+        return;
+      }
+      btn.disabled = true; btn.textContent = 'Uploading...';
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'uploadContentFile',
+              targetClass, type, subject, chapter, title,
+              fileName: file.name,
+              mimeType: file.type || (isPdf ? 'application/pdf' : 'video/mp4'),
+              base64Data: ev.target.result
+            })
+          });
+          const data = await res.json();
+          if (data && data.status === 'ok') {
+            applyServerPayload(data, true);
+            v50State.showAddForm = false;
+            renderV50Hub();
+            toast(`✅ ${type} সফলভাবে আপলোড হয়েছে!`);
+          } else {
+            toast('❌ Upload ব্যর্থ: ' + ((data && data.message) || 'Error'));
+          }
+        } catch (err) {
+          toast('❌ নেটওয়ার্ক সমস্যা! আবার চেষ্টা করুন।');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Publish Now'; }
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      let rawLink = (document.getElementById('v50AddLink') && document.getElementById('v50AddLink').value.trim()) || '';
+      const m = rawLink.match(new RegExp('https?://[^\\s]+', 'i'));
+      let link = m ? m[0] : rawLink;
+      if (link && !(link.startsWith('http://') || link.startsWith('https://'))) link = 'https://' + link;
+      if (!link || link === 'https://') { toast('লিংক পেস্ট করুন!'); return; }
+      btn.disabled = true; btn.textContent = 'Publishing...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'addContent', targetClass, type, subject, chapter, title, link })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          applyServerPayload(data, true);
+          v50State.showAddForm = false;
+          renderV50Hub();
+          toast(`✅ ${type} পাবলিশ হয়েছে!`);
+        } else {
+          toast('❌ Publish ব্যর্থ: ' + ((data && data.message) || 'Error'));
+        }
+      } catch (err) {
+        toast('❌ নেটওয়ার্ক সমস্যা!');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Publish Now'; }
+      }
+    }
+  };
+
+  window.v50SubmitSubjectNotice = async function (e) {
+    e.preventDefault();
+    if (!navigator.onLine) { toast('ইন্টারনেট চালু রাখুন।'); return; }
+    const targetClass = document.getElementById('v50NotCls').value || 'ALL';
+    const subject = document.getElementById('v50NotSub').value.trim() || 'General';
+    const rawTitle = document.getElementById('v50NotTitle').value.trim();
+    const rawMsg = document.getElementById('v50NotMsg').value.trim();
+    const link = document.getElementById('v50NotLink').value.trim();
+    if (!rawTitle || !rawMsg) return;
+
+    const btn = document.getElementById('v50NotBtn');
+    btn.disabled = true; btn.textContent = 'Publishing...';
+    const author = getCurrentAdmin() || 'Teacher';
+    const title = `📘 [${subject}] ${rawTitle}`;
+    const message = `${rawMsg}\n— Posted by: ${author}`;
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'addNotice', targetClass, title, message, link })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok') {
+        applyServerPayload(data, true);
+        e.target.reset();
+        renderV50Hub();
+        toast(`📢 [${subject}] নোটিশ পাবলিশ হয়েছে!`);
+      }
+    } catch (err) {
+      toast('Network error!');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '📢 Publish Subject Notice'; }
+    }
+  };
+
+  window.renderV50Hub = function () {
+    const root = ensureV50Container();
+    if (!root) return;
+
+    const canUpload = isSuperAdmin() || hasPerm('video');
+    const canQa = hasPerm('qa');
+    const allItems = classesContent || [];
+    const videosCount = allItems.filter(isVideoItem).length;
+    const pdfsCount = allItems.filter(isPdfItem).length;
+    const livesCount = allItems.filter(isLiveItem).length;
+    const normalNotices = (notices || []).filter(n => {
+      const t = String(n.title || '');
+      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_');
+    });
+
+    const clsOptionsHtml = '<option value="ALL">All Classes</option>' + CLASSES.map(c => `<option value="${c}" ${v50State.targetClass === c ? 'selected' : ''}>${c}</option>`).join('');
+
+    // === VIEW 0: MAIN 4 BIG-ICON HUB ===
+    if (v50State.view === 'hub') {
+      root.innerHTML = `
+        <div class="v50-hub-grid">
+          <div class="v50-hub-card" onclick="v50OpenView('video')">
+            <div class="v50-hub-ic" style="background:rgba(147,51,234,0.14);color:#9333ea;">🎬</div>
+            <div class="v50-hub-title">Add Video</div>
+            <div class="v50-hub-sub">${videosCount} Videos • Subject Folders</div>
+          </div>
+          <div class="v50-hub-card" onclick="v50OpenView('live')">
+            <div class="v50-hub-ic" style="background:rgba(220,38,38,0.14);color:#dc2626;">🔴</div>
+            <div class="v50-hub-title">Live Streaming</div>
+            <div class="v50-hub-sub">${livesCount} Live Classes</div>
+          </div>
+          <div class="v50-hub-card" onclick="v50OpenView('pdf')">
+            <div class="v50-hub-ic" style="background:rgba(2,132,199,0.14);color:#0284c7;">📄</div>
+            <div class="v50-hub-title">PDF Notes</div>
+            <div class="v50-hub-sub">${pdfsCount} PDFs • Subject Folders</div>
+          </div>
+          <div class="v50-hub-card" onclick="v50OpenView('notice')">
+            <div class="v50-hub-ic" style="background:rgba(245,158,11,0.16);color:#d97706;">📢</div>
+            <div class="v50-hub-title">Notice</div>
+            <div class="v50-hub-sub">${normalNotices.length} Subject Notices</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // === VIEW 1 & 3: VIDEO OR PDF FOLDER EXPLORER ===
+    if (v50State.view === 'video' || v50State.view === 'pdf') {
+      const isPdf = v50State.view === 'pdf';
+      const filteredItems = allItems.filter(c => (isPdf ? isPdfItem(c) : isVideoItem(c)) && matchClassFilter(c.targetClass, v50State.targetClass));
+
+      // Step 1: Subject Grid
+      if (!v50State.subject) {
+        const subSet = new Set(['Mathematics', 'English', 'Bengali', 'Science', 'Geography', 'History', ...getCustomSubjects()]);
+        filteredItems.forEach(c => { if (c.subject) subSet.add(String(c.subject).trim()); });
+        const subjects = Array.from(subSet);
+
+        root.innerHTML = `
+          <div class="card">
+            <div class="v50-topbar">
+              <button type="button" class="back-btn" onclick="v50GoBack()">← Back</button>
+              <div class="v50-crumb">${isPdf ? '📄 PDF Notes' : '🎬 Add Video'} → Subjects</div>
+              ${canUpload ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:7px 10px;" onclick="v50AddSubjectPrompt()">+ Add Subject</button>` : ''}
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <select onchange="v50SetClass(this.value)" style="padding:8px 10px;font-size:12.5px;font-weight:700;">${clsOptionsHtml}</select>
+            </div>
+            <div class="v50-folder-grid">
+              ${subjects.map(sub => {
+                const cnt = filteredItems.filter(c => String(c.subject || '').trim().toLowerCase() === sub.toLowerCase()).length;
+                const safeSub = sub.split("'").join("\\'");
+                return `
+                  <div class="v50-folder-card" onclick="v50OpenSubject('${safeSub}')">
+                    <div class="v50-folder-ic">${isPdf ? '📕' : '📁'}</div>
+                    <div class="v50-folder-name">${sub}</div>
+                    <div class="v50-folder-meta">${cnt} ${isPdf ? 'PDFs' : 'Videos'}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Step 2 & 3: Inside Subject -> Topic Folders / Sub-Folders / Videos or PDFs
+      const subItems = filteredItems.filter(c => String(c.subject || '').trim().toLowerCase() === v50State.subject.toLowerCase());
+      const curDepth = v50State.path.length;
+      const curPrefix = v50State.path.map(x => x.toLowerCase());
+
+      // Discover child folders at current depth (from existing items + custom created folders)
+      const childFolderCounts = {};
+      subItems.forEach(c => {
+        const parts = parseChapterPath(c.chapter);
+        const matchesPrefix = curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+        if (matchesPrefix && parts.length > curDepth) {
+          const nextName = parts[curDepth];
+          childFolderCounts[nextName] = (childFolderCounts[nextName] || 0) + 1;
+        }
+      });
+      getCustomTopicFolders().forEach(f => {
+        if (f.kind !== v50State.view) return;
+        if (String(f.subject || '').toLowerCase() !== v50State.subject.toLowerCase()) return;
+        const parts = parseChapterPath(f.chapter);
+        const matchesPrefix = curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+        if (matchesPrefix && parts.length > curDepth) {
+          const nextName = parts[curDepth];
+          if (childFolderCounts[nextName] === undefined) childFolderCounts[nextName] = 0;
+        }
+      });
+      const childFolders = Object.keys(childFolderCounts);
+
+      // Direct items inside this exact folder path
+      const directItems = subItems.filter(c => {
+        const parts = parseChapterPath(c.chapter);
+        return parts.length === curDepth && curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+      });
+
+      const crumbText = [v50State.subject, ...v50State.path].join(' › ');
+
+      const addFormHtml = (canUpload && v50State.showAddForm) ? `
+        <form onsubmit="v50SubmitContent(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);margin-bottom:8px;">➕ Add ${isPdf ? 'PDF' : 'Video'} in "${crumbText}"</div>
+          <div class="row-2">
+            <div class="form-group"><label>Class *</label><select id="v50AddCls">${clsOptionsHtml}</select></div>
+            <div class="form-group"><label>Access</label><select id="v50AddAccess"><option value="FREE">🆓 Free</option><option value="PREMIUM">👑 Premium</option></select></div>
+          </div>
+          <div class="form-group"><label>Title (যেমন: Part 1) *</label><input type="text" id="v50AddTitle" required placeholder="e.g. Part 1 Explanation"></div>
+          <div class="form-group"><label>Method</label><select id="v50AddMode" onchange="document.getElementById('v50LinkBox').style.display=this.value==='link'?'block':'none';document.getElementById('v50FileBox').style.display=this.value==='file'?'block':'none';"><option value="link">Paste Link (YouTube / Drive)</option><option value="file">Direct File Upload (Max 15 MB)</option></select></div>
+          <div class="form-group" id="v50LinkBox"><label>Link *</label><input type="text" id="v50AddLink" placeholder="https://..."></div>
+          <div class="form-group" id="v50FileBox" style="display:none;"><label>File *</label><input type="file" id="v50AddFile" accept="${isPdf ? '.pdf,image/*' : 'video/*,.pdf'}"></div>
+          <button type="submit" id="v50AddSubmitBtn" class="btn btn-accent">Publish Now</button>
+        </form>
+      ` : '';
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v50GoBack()">← Back</button>
+            <div class="v50-crumb">${crumbText}</div>
+          </div>
+          ${canUpload ? `
+            <div class="v50-mini-actions">
+              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:8px 12px;font-size:12px;" onclick="v50ToggleAddForm()">${v50State.showAddForm ? '✕ Close Form' : (isPdf ? '+ Add PDF' : '+ Add Video')}</button>
+              <button type="button" class="btn-sm" style="background:var(--bg-subcard);color:var(--accent-light);border:1.5px solid var(--accent-border);padding:8px 12px;font-size:12px;" onclick="v50AddFolderPrompt()">${curDepth === 0 ? '+ Add Topic Folder' : '+ Add Sub-Folder'}</button>
+            </div>
+          ` : ''}
+          ${addFormHtml}
+
+          ${childFolders.length ? `
+            <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:4px;">📂 ${curDepth === 0 ? 'Topics / Chapters' : 'Sub-Folders'}</div>
+            <div class="v50-folder-grid" style="margin-bottom:12px;">
+              ${childFolders.map(fn => {
+                const safeFn = fn.split("'").join("\\'");
+                return `
+                  <div class="v50-folder-card" onclick="v50OpenFolder('${safeFn}')">
+                    <div class="v50-folder-ic">📂</div>
+                    <div class="v50-folder-name">${fn}</div>
+                    <div class="v50-folder-meta">${childFolderCounts[fn]} ${isPdf ? 'PDFs' : 'Videos'}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${curDepth > 0 ? `
+            <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:6px;">${isPdf ? '📄 PDFs in this folder' : '🎬 Videos in this folder'} (${directItems.length})</div>
+            ${directItems.length ? directItems.map((c, idx) => `
+              <div class="v50-item-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div style="min-width:0;flex:1;">
+                    <strong style="font-size:13.5px;color:var(--text);">${idx + 1}. ${c.title}</strong>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${c.targetClass} • ${c.date || ''}</div>
+                    <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
+                      ${c.link ? `<a href="${c.link}" target="_blank" class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none;">▶ Open</a>` : ''}
+                      ${canQa ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openAdminChat('${c.id}')">💬 Q&amp;A</button>` : ''}
+                    </div>
+                  </div>
+                  ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteContent('${c.id}')">Del</button>` : ''}
+                </div>
+              </div>
+            `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px 0;">এই ফোল্ডারে এখনো কিছু আপলোড হয়নি। ওপরের বাটনে চাপুন।</div>'}
+          ` : (!childFolders.length ? '<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px 0;">কোনো Topic Folder নেই। "+ Add Topic Folder" চেপে তৈরি করুন।</div>' : '')}
+        </div>
+      `;
+      return;
+    }
+
+    // === VIEW 2: LIVE STREAMING ===
+    if (v50State.view === 'live') {
+      const liveItems = allItems.filter(isLiveItem).slice().reverse();
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v50GoBack()">← Back</button>
+            <div class="v50-crumb">🔴 Live Streaming (${liveItems.length})</div>
+          </div>
+          ${canUpload ? `
+            <form onsubmit="v50SubmitContent(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+              <div class="row-2">
+                <div class="form-group"><label>Class *</label><select id="v50AddCls">${clsOptionsHtml}</select></div>
+                <div class="form-group"><label>Subject *</label><input type="text" id="v50LiveSub" required placeholder="e.g. Mathematics"></div>
+              </div>
+              <div class="row-2">
+                <div class="form-group"><label>Topic / Chapter *</label><input type="text" id="v50LiveChap" required placeholder="e.g. ত্রিকোণমিতি"></div>
+                <div class="form-group"><label>Live Title *</label><input type="text" id="v50AddTitle" required placeholder="e.g. Live Class 1"></div>
+              </div>
+              <div class="form-group"><label>YouTube Live / Meet Link *</label><input type="text" id="v50AddLink" required placeholder="https://..."></div>
+              <button type="submit" id="v50AddSubmitBtn" class="btn btn-accent">🔴 Go Live / Publish</button>
+            </form>
+          ` : ''}
+          ${liveItems.length ? liveItems.map(c => `
+            <div class="v50-item-card" style="border-left-color:var(--danger);">
+              <strong style="color:var(--danger);">🔴 ${c.title}</strong>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${c.targetClass} • ${c.subject} → ${c.chapter || 'Live'}</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
+                ${c.link ? `<a href="${c.link}" target="_blank" class="btn-sm" style="background:#dc2626;color:#fff;text-decoration:none;">▶ Join Live</a>` : ''}
+                <button type="button" class="btn-sm" style="background:var(--success);color:#061121;" onclick="moveLiveToRecorded('${c.id}')">Save Recorded</button>
+                ${canQa ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openAdminChat('${c.id}')">💬 Q&amp;A</button>` : ''}
+                ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteContent('${c.id}')">Del</button>` : ''}
+              </div>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px 0;">কোনো লাইভ ক্লাস চলছে না।</div>'}
+        </div>
+      `;
+      return;
+    }
+
+    // === VIEW 4: SUBJECT-WISE NOTICE ===
+    if (v50State.view === 'notice') {
+      const subList = Array.from(new Set(['General', 'Mathematics', 'English', 'Bengali', 'Science', 'Geography', 'History', ...getCustomSubjects()]));
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v50GoBack()">← Back</button>
+            <div class="v50-crumb">📢 Subject-wise Notice (${normalNotices.length})</div>
+          </div>
+          <form onsubmit="v50SubmitSubjectNotice(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+            <div class="row-2">
+              <div class="form-group"><label>Target Class</label><select id="v50NotCls">${clsOptionsHtml}</select></div>
+              <div class="form-group"><label>Subject *</label><input type="text" id="v50NotSub" list="v50NotSubList" required value="General" placeholder="e.g. Mathematics"><datalist id="v50NotSubList">${subList.map(s => `<option value="${s}"></option>`).join('')}</datalist></div>
+            </div>
+            <div class="form-group"><label>Notice Title *</label><input type="text" id="v50NotTitle" required placeholder="e.g. Tomorrow Class Timing"></div>
+            <div class="form-group"><label>Message *</label><textarea id="v50NotMsg" rows="2" required placeholder="নোটিশ লিখুন..."></textarea></div>
+            <div class="form-group"><label>Optional Link</label><input type="url" id="v50NotLink" placeholder="https://..."></div>
+            <button type="submit" id="v50NotBtn" class="btn btn-accent">📢 Publish Subject Notice</button>
+          </form>
+          <div>
+            ${normalNotices.length ? normalNotices.slice().reverse().map(n => `
+              <div class="v50-item-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div style="font-size:12.5px;">
+                    <strong>${n.title}</strong> <span class="badge-ok" style="font-size:10px;padding:1px 6px;">${n.targetClass}</span><br>
+                    <span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br>
+                    <span style="color:var(--muted);font-size:10.5px;">${n.date || ''}</span>
+                  </div>
+                  ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Del</button>` : ''}
+                </div>
+              </div>
+            `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;">কোনো নোটিশ নেই।</div>'}
+          </div>
+        </div>
+      `;
+    }
+  };
+
+  const _origRenderContentV50 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (_origRenderContentV50) _origRenderContentV50();
+    renderV50Hub();
+  };
 })();
 </script>
 
