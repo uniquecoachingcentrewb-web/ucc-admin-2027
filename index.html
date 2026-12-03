@@ -13,7 +13,8 @@
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js">
+  <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
   async function forceClearAppCache() {
     toast('ক্যাশ পরিষ্কার করে নতুন ভার্সন লোড হচ্ছে...');
     try {
@@ -28,9 +29,20 @@
     } catch (e) {}
     window.location.href = window.location.pathname + '?v=' + Date.now();
   }
-
-</script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  let _jsPdfPromise = null;
+  function ensureJsPdfLoaded() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+    if (_jsPdfPromise) return _jsPdfPromise;
+    _jsPdfPromise = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+    return _jsPdfPromise;
+  }
+  </script>
   <style>
     :root {
       --bg-page: radial-gradient(circle at 85% 0%, #12294d 0%, #061121 48%, #040b16 100%);
@@ -800,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v50)</span>
-      <span class="side-pill">v50</span>
+      <span class="side-left">🔄 Force Refresh App (v51)</span>
+      <span class="side-pill">v51</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1680,7 +1692,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v50_folder_video_pdf_live_notice_hub';
+    const UI_BUILD = 'ucc_teacher_v51_fast_offline_qr_board_comp_folder_edit';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1987,7 +1999,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=37').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=51').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -8713,6 +8725,675 @@
     if (_origRenderContentV50) _origRenderContentV50();
     renderV50Hub();
   };
+})();
+</script>
+
+
+<script>
+// ===== V51: SUPER-FAST BOOT + LAZY PDF + UNIFIED BOARD/COMPETITIVE VIDEO HUB WITH FOLDER EDIT =====
+document.addEventListener('DOMContentLoaded', function () {
+  const sp = document.getElementById('splashScreen');
+  if (sp) {
+    setTimeout(() => {
+      sp.classList.add('hide');
+      setTimeout(() => { sp.style.display = 'none'; }, 140);
+    }, 180);
+  }
+});
+
+// Wrap PDF generator to lazy-load jsPDF only when needed
+(function () {
+  const _origRenderPdfV51 = window.renderUccA4Pdf;
+  if (_origRenderPdfV51) {
+    window.renderUccA4Pdf = async function (opts) {
+      if (!(window.jspdf && window.jspdf.jsPDF) && navigator.onLine) {
+        toast('📄 PDF Engine লোড হচ্ছে...');
+        await ensureJsPdfLoaded();
+      }
+      return _origRenderPdfV51(opts);
+    };
+  }
+})();
+
+(function () {
+  const CUSTOM_SUBS_KEY = 'ucc_v51_custom_subjects';
+  const CUSTOM_FOLDERS_KEY = 'ucc_v51_custom_topic_folders';
+  const RENAME_SUB_KEY = 'ucc_v51_renamed_subjects';
+  const RENAME_CHAP_KEY = 'ucc_v51_renamed_chapters';
+
+  let v51 = {
+    track: null,          // null | 'BOARD' | 'COMPETITIVE'
+    view: 'hub',          // 'hub' | 'video' | 'pdf' | 'live' | 'notice'
+    targetClass: 'ALL',
+    subject: null,
+    path: [],
+    showAddForm: false
+  };
+
+  function getJson(k, fb) {
+    try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fb)); } catch (e) { return fb; }
+  }
+  function setJson(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+
+  function isCompItem(c) {
+    return String(c.targetClass || '').toUpperCase() === 'COMPETITIVE';
+  }
+  function matchesTrack(c, track) {
+    return track === 'COMPETITIVE' ? isCompItem(c) : !isCompItem(c);
+  }
+  function isPdfItem(c) { return String(c.type || '').toLowerCase().includes('pdf'); }
+  function isLiveItem(c) { return String(c.type || '').toLowerCase().includes('live'); }
+  function isVideoItem(c) {
+    const t = String(c.type || '').toLowerCase();
+    return t.includes('video') || (!t.includes('pdf') && !t.includes('live') && !t.includes('test'));
+  }
+
+  function getDisplaySubject(c) {
+    const map = getJson(RENAME_SUB_KEY, {});
+    const raw = String(c.subject || 'General').trim();
+    const key = (isCompItem(c) ? 'COMPETITIVE' : 'BOARD') + '::' + raw.toLowerCase();
+    return map[key] || raw;
+  }
+  function getDisplayChapter(c) {
+    const map = getJson(RENAME_CHAP_KEY, {});
+    const raw = String(c.chapter || 'General').trim();
+    const key = (isCompItem(c) ? 'COMPETITIVE' : 'BOARD') + '::' + getDisplaySubject(c).toLowerCase() + '::' + raw.toLowerCase();
+    return map[key] || raw;
+  }
+  function parsePath(chStr) {
+    return String(chStr || 'General').split('/').map(x => x.trim()).filter(Boolean);
+  }
+
+  function ensureCleanContainer() {
+    const pg = document.getElementById('page-content');
+    if (!pg) return null;
+    // Hide all old legacy clutter cards so only ONE clean unified style exists
+    const legacy = document.getElementById('v50LegacyDetails');
+    if (legacy) legacy.style.display = 'none';
+    ['uploadContentCard', 'customFolderAdminCard', 'studentUsageTrackerCard', 'compBatchAdminCard', 'qaInboxCard'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    const adminListEl = document.getElementById('adminContentList');
+    if (adminListEl && adminListEl.parentElement && adminListEl.parentElement.classList.contains('card')) {
+      adminListEl.parentElement.style.display = 'none';
+    }
+    let root = document.getElementById('v50HubRoot');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'v50HubRoot';
+      pg.insertBefore(root, pg.firstChild);
+    }
+    return root;
+  }
+
+  window.v51SelectTrack = function (tr) {
+    v51.track = tr;
+    v51.view = 'hub';
+    v51.targetClass = tr === 'COMPETITIVE' ? 'COMPETITIVE' : 'ALL';
+    v51.subject = null;
+    v51.path = [];
+    v51.showAddForm = false;
+    renderV51Hub();
+  };
+  window.v51OpenView = function (viewName) {
+    v51.view = viewName;
+    v51.subject = null;
+    v51.path = [];
+    v51.showAddForm = false;
+    renderV51Hub();
+  };
+  window.v51SetClass = function (cls) {
+    v51.targetClass = cls || 'ALL';
+    renderV51Hub();
+  };
+  window.v51OpenSubject = function (sub) {
+    v51.subject = sub;
+    v51.path = [];
+    v51.showAddForm = false;
+    renderV51Hub();
+  };
+  window.v51OpenFolder = function (fn) {
+    v51.path.push(fn);
+    v51.showAddForm = false;
+    renderV51Hub();
+  };
+  window.v51GoBack = function () {
+    v51.showAddForm = false;
+    if (v51.path.length > 0) v51.path.pop();
+    else if (v51.subject) v51.subject = null;
+    else if (v51.view !== 'hub') v51.view = 'hub';
+    else v51.track = null;
+    renderV51Hub();
+  };
+
+  window.v51AddSubject = function () {
+    const name = prompt('নতুন Subject Folder-এর নাম লিখুন:');
+    if (!name || !name.trim()) return;
+    const clean = name.trim();
+    const subs = getJson(CUSTOM_SUBS_KEY, []);
+    if (!subs.some(s => s.track === v51.track && s.name.toLowerCase() === clean.toLowerCase())) {
+      subs.push({ track: v51.track, name: clean });
+      setJson(CUSTOM_SUBS_KEY, subs);
+    }
+    v51.subject = clean;
+    v51.path = [];
+    renderV51Hub();
+    toast('✅ Subject Folder তৈরি হয়েছে!');
+  };
+
+  window.v51EditSubject = function (ev, oldName) {
+    ev.stopPropagation();
+    const next = prompt(`"${oldName}" ফোল্ডারের নতুন নাম লিখুন:`, oldName);
+    if (!next || !next.trim() || next.trim() === oldName) return;
+    const clean = next.trim();
+    // Update custom subjects
+    const subs = getJson(CUSTOM_SUBS_KEY, []);
+    let found = false;
+    subs.forEach(s => {
+      if (s.track === v51.track && s.name.toLowerCase() === oldName.toLowerCase()) {
+        s.name = clean;
+        found = true;
+      }
+    });
+    if (!found) subs.push({ track: v51.track, name: clean });
+    setJson(CUSTOM_SUBS_KEY, subs);
+    // Update custom topic folders under this subject
+    const flds = getJson(CUSTOM_FOLDERS_KEY, []);
+    flds.forEach(f => {
+      if (f.track === v51.track && String(f.subject || '').toLowerCase() === oldName.toLowerCase()) {
+        f.subject = clean;
+      }
+    });
+    setJson(CUSTOM_FOLDERS_KEY, flds);
+    // Save rename mapping for existing server items
+    const rMap = getJson(RENAME_SUB_KEY, {});
+    rMap[v51.track + '::' + oldName.toLowerCase()] = clean;
+    setJson(RENAME_SUB_KEY, rMap);
+    renderV51Hub();
+    toast(`✏️ Folder নাম বদলে "${clean}" করা হয়েছে!`);
+  };
+
+  window.v51AddFolder = function () {
+    const isSub = v51.path.length > 0;
+    const name = prompt(isSub ? 'নতুন Sub-Folder-এর নাম লিখুন:' : 'নতুন Topic / Chapter Folder-এর নাম লিখুন:');
+    if (!name || !name.trim()) return;
+    const clean = name.trim().split('/').join('-');
+    const fullPath = [...v51.path, clean].join(' / ');
+    const flds = getJson(CUSTOM_FOLDERS_KEY, []);
+    if (!flds.some(f => f.track === v51.track && f.kind === v51.view && f.subject.toLowerCase() === v51.subject.toLowerCase() && f.chapter.toLowerCase() === fullPath.toLowerCase())) {
+      flds.push({ track: v51.track, kind: v51.view, subject: v51.subject, chapter: fullPath });
+      setJson(CUSTOM_FOLDERS_KEY, flds);
+    }
+    v51.path.push(clean);
+    renderV51Hub();
+    toast(`📂 Folder "${clean}" তৈরি হয়েছে!`);
+  };
+
+  window.v51EditFolder = function (ev, oldFolderName) {
+    ev.stopPropagation();
+    const next = prompt(`"${oldFolderName}" ফোল্ডারের নতুন নাম লিখুন:`, oldFolderName);
+    if (!next || !next.trim() || next.trim() === oldFolderName) return;
+    const clean = next.trim().split('/').join('-');
+    const oldPrefixArr = [...v51.path, oldFolderName];
+    const newPrefixArr = [...v51.path, clean];
+    const oldPrefixStr = oldPrefixArr.join(' / ');
+    const newPrefixStr = newPrefixArr.join(' / ');
+
+    // Update custom topic folders
+    const flds = getJson(CUSTOM_FOLDERS_KEY, []);
+    flds.forEach(f => {
+      if (f.track !== v51.track || f.kind !== v51.view || f.subject.toLowerCase() !== v51.subject.toLowerCase()) return;
+      if (f.chapter.toLowerCase() === oldPrefixStr.toLowerCase()) {
+        f.chapter = newPrefixStr;
+      } else if (f.chapter.toLowerCase().startsWith(oldPrefixStr.toLowerCase() + ' / ')) {
+        f.chapter = newPrefixStr + f.chapter.slice(oldPrefixStr.length);
+      }
+    });
+    setJson(CUSTOM_FOLDERS_KEY, flds);
+
+    // Update rename map for existing server items
+    const rMap = getJson(RENAME_CHAP_KEY, {});
+    (classesContent || []).forEach(c => {
+      if (!matchesTrack(c, v51.track)) return;
+      if (getDisplaySubject(c).toLowerCase() !== v51.subject.toLowerCase()) return;
+      const curCh = getDisplayChapter(c);
+      if (curCh.toLowerCase() === oldPrefixStr.toLowerCase()) {
+        const key = v51.track + '::' + v51.subject.toLowerCase() + '::' + String(c.chapter || 'General').trim().toLowerCase();
+        rMap[key] = newPrefixStr;
+      } else if (curCh.toLowerCase().startsWith(oldPrefixStr.toLowerCase() + ' / ')) {
+        const key = v51.track + '::' + v51.subject.toLowerCase() + '::' + String(c.chapter || 'General').trim().toLowerCase();
+        rMap[key] = newPrefixStr + curCh.slice(oldPrefixStr.length);
+      }
+    });
+    setJson(RENAME_CHAP_KEY, rMap);
+    renderV51Hub();
+    toast(`✏️ Folder নাম বদলে "${clean}" করা হয়েছে!`);
+  };
+
+  window.v51ToggleAddForm = function () {
+    v51.showAddForm = !v51.showAddForm;
+    renderV51Hub();
+  };
+
+  window.v51SubmitContent = async function (e) {
+    e.preventDefault();
+    if (!navigator.onLine) { toast('আপলোড করতে ইন্টারনেট চালু রাখুন।'); return; }
+    const isPdf = v51.view === 'pdf';
+    const isLive = v51.view === 'live';
+    const type = isLive ? 'Live' : (isPdf ? 'PDF' : 'Video');
+    const targetClass = v51.track === 'COMPETITIVE'
+      ? 'COMPETITIVE'
+      : ((document.getElementById('v51AddCls') && document.getElementById('v51AddCls').value) || v51.targetClass || 'ALL');
+    const subject = isLive
+      ? ((document.getElementById('v51LiveSub') && document.getElementById('v51LiveSub').value.trim()) || 'General')
+      : (v51.subject || 'General');
+    const chapter = isLive
+      ? ((document.getElementById('v51LiveChap') && document.getElementById('v51LiveChap').value.trim()) || 'Live Class')
+      : (v51.path.length ? v51.path.join(' / ') : 'General');
+    let title = (document.getElementById('v51AddTitle') && document.getElementById('v51AddTitle').value.trim()) || '';
+    const access = (document.getElementById('v51AddAccess') && document.getElementById('v51AddAccess').value) || 'FREE';
+    if (access === 'PREMIUM' && title && !title.toLowerCase().includes('premium')) title += ' [Premium]';
+    const modeEl = document.getElementById('v51AddMode');
+    const mode = modeEl ? modeEl.value : 'link';
+    const btn = document.getElementById('v51AddSubmitBtn');
+    if (!title) { toast('Title লিখুন!'); return; }
+
+    if (mode === 'file') {
+      const fileInp = document.getElementById('v51AddFile');
+      const file = fileInp && fileInp.files && fileInp.files[0];
+      if (!file) { toast('ফাইল সিলেক্ট করুন!'); return; }
+      if (file.size > 15 * 1024 * 1024) { toast('15 MB-এর বড় ফাইল সরাসরি আপলোড হবে না — লিংক দিন।'); return; }
+      btn.disabled = true; btn.textContent = 'Uploading...';
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'uploadContentFile',
+              targetClass, type, subject, chapter, title,
+              fileName: file.name,
+              mimeType: file.type || (isPdf ? 'application/pdf' : 'video/mp4'),
+              base64Data: ev.target.result
+            })
+          });
+          const data = await res.json();
+          if (data && data.status === 'ok') {
+            applyServerPayload(data, true);
+            v51.showAddForm = false;
+            renderV51Hub();
+            toast(`✅ ${type} আপলোড হয়েছে!`);
+          } else toast('❌ Upload ব্যর্থ!');
+        } catch (err) { toast('❌ নেটওয়ার্ক সমস্যা!'); }
+        finally { if (btn) { btn.disabled = false; btn.textContent = 'Publish Now'; } }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      let rawLink = (document.getElementById('v51AddLink') && document.getElementById('v51AddLink').value.trim()) || '';
+      const m = rawLink.match(new RegExp('https?://[^\s]+', 'i'));
+      let link = m ? m[0] : rawLink;
+      if (link && !(link.startsWith('http://') || link.startsWith('https://'))) link = 'https://' + link;
+      if (!link || link === 'https://') { toast('লিংক পেস্ট করুন!'); return; }
+      btn.disabled = true; btn.textContent = 'Publishing...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'addContent', targetClass, type, subject, chapter, title, link })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          applyServerPayload(data, true);
+          v51.showAddForm = false;
+          renderV51Hub();
+          toast(`✅ ${type} পাবলিশ হয়েছে!`);
+        } else toast('❌ Publish ব্যর্থ!');
+      } catch (err) { toast('❌ নেটওয়ার্ক সমস্যা!'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = 'Publish Now'; } }
+    }
+  };
+
+  window.v51SubmitNotice = async function (e) {
+    e.preventDefault();
+    if (!navigator.onLine) { toast('ইন্টারনেট চালু রাখুন।'); return; }
+    const targetClass = v51.track === 'COMPETITIVE'
+      ? 'COMPETITIVE'
+      : ((document.getElementById('v51NotCls') && document.getElementById('v51NotCls').value) || 'ALL');
+    const subject = document.getElementById('v51NotSub').value.trim() || 'General';
+    const rawTitle = document.getElementById('v51NotTitle').value.trim();
+    const rawMsg = document.getElementById('v51NotMsg').value.trim();
+    const link = document.getElementById('v51NotLink').value.trim();
+    if (!rawTitle || !rawMsg) return;
+    const btn = document.getElementById('v51NotBtn');
+    btn.disabled = true; btn.textContent = 'Publishing...';
+    const author = getCurrentAdmin() || 'Teacher';
+    const tagPrefix = v51.track === 'COMPETITIVE' ? '🎯' : '📘';
+    const title = `${tagPrefix} [${subject}] ${rawTitle}`;
+    const message = `${rawMsg}
+— Posted by: ${author}`;
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'addNotice', targetClass, title, message, link })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok') {
+        applyServerPayload(data, true);
+        e.target.reset();
+        renderV51Hub();
+        toast(`📢 [${subject}] নোটিশ পাবলিশ হয়েছে!`);
+      }
+    } catch (err) { toast('Network error!'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '📢 Publish Notice'; } }
+  };
+
+  window.renderV51Hub = function () {
+    const root = ensureCleanContainer();
+    if (!root) return;
+
+    const canUpload = isSuperAdmin() || hasPerm('video');
+    const canQa = hasPerm('qa');
+    const allItems = classesContent || [];
+
+    // === LEVEL 0: BOARD EXAM vs COMPETITIVE EXAM ===
+    if (!v51.track) {
+      const boardCnt = allItems.filter(c => !isCompItem(c)).length;
+      const compCnt = allItems.filter(c => isCompItem(c)).length;
+      root.innerHTML = `
+        <div class="v50-hub-grid">
+          <div class="v50-hub-card" style="min-height:175px;border-color:var(--accent);" onclick="v51SelectTrack('BOARD')">
+            <div class="v50-hub-ic" style="background:rgba(37,99,235,0.14);color:#2563eb;">📚</div>
+            <div class="v50-hub-title">Board Exam</div>
+            <div class="v50-hub-sub">Class 5–12 • ${boardCnt} Items</div>
+          </div>
+          <div class="v50-hub-card" style="min-height:175px;border-color:#d97706;" onclick="v51SelectTrack('COMPETITIVE')">
+            <div class="v50-hub-ic" style="background:rgba(245,158,11,0.16);color:#d97706;">🎯</div>
+            <div class="v50-hub-title">Competitive Exam</div>
+            <div class="v50-hub-sub">PSC / TET / SLST • ${compCnt} Items</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const trackLabel = v51.track === 'COMPETITIVE' ? '🎯 Competitive' : '📚 Board Exam';
+    const trackItems = allItems.filter(c => matchesTrack(c, v51.track));
+    const normalNotices = (notices || []).filter(n => {
+      const t = String(n.title || '');
+      if (t.startsWith('[ROUTINE') || t.startsWith('[RESULT') || t.startsWith('[FESTIVAL') || t.startsWith('[TCH_')) return false;
+      return v51.track === 'COMPETITIVE'
+        ? String(n.targetClass || '').toUpperCase() === 'COMPETITIVE'
+        : String(n.targetClass || '').toUpperCase() !== 'COMPETITIVE';
+    });
+
+    // === LEVEL 1: 4 BIG ICON HUB INSIDE TRACK ===
+    if (v51.view === 'hub') {
+      const vCnt = trackItems.filter(isVideoItem).length;
+      const lCnt = trackItems.filter(isLiveItem).length;
+      const pCnt = trackItems.filter(isPdfItem).length;
+      root.innerHTML = `
+        <div class="v50-topbar">
+          <button type="button" class="back-btn" onclick="v51GoBack()">← Back</button>
+          <div class="v50-crumb">${trackLabel}</div>
+        </div>
+        <div class="v50-hub-grid">
+          <div class="v50-hub-card" onclick="v51OpenView('video')">
+            <div class="v50-hub-ic" style="background:rgba(147,51,234,0.14);color:#9333ea;">🎬</div>
+            <div class="v50-hub-title">Add Video</div>
+            <div class="v50-hub-sub">${vCnt} Videos • Folders</div>
+          </div>
+          <div class="v50-hub-card" onclick="v51OpenView('live')">
+            <div class="v50-hub-ic" style="background:rgba(220,38,38,0.14);color:#dc2626;">🔴</div>
+            <div class="v50-hub-title">Live Streaming</div>
+            <div class="v50-hub-sub">${lCnt} Live Classes</div>
+          </div>
+          <div class="v50-hub-card" onclick="v51OpenView('pdf')">
+            <div class="v50-hub-ic" style="background:rgba(2,132,199,0.14);color:#0284c7;">📄</div>
+            <div class="v50-hub-title">PDF Notes</div>
+            <div class="v50-hub-sub">${pCnt} PDFs • Folders</div>
+          </div>
+          <div class="v50-hub-card" onclick="v51OpenView('notice')">
+            <div class="v50-hub-ic" style="background:rgba(245,158,11,0.16);color:#d97706;">📢</div>
+            <div class="v50-hub-title">Notice</div>
+            <div class="v50-hub-sub">${normalNotices.length} Notices</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const clsOptionsHtml = '<option value="ALL">All Classes</option>' + CLASSES.map(c => `<option value="${c}" ${v51.targetClass === c ? 'selected' : ''}>${c}</option>`).join('');
+
+    // === LEVEL 2 & 3: VIDEO OR PDF FOLDER EXPLORER WITH FOLDER EDIT ===
+    if (v51.view === 'video' || v51.view === 'pdf') {
+      const isPdf = v51.view === 'pdf';
+      const filteredItems = trackItems.filter(c => {
+        if (isPdf ? !isPdfItem(c) : !isVideoItem(c)) return false;
+        if (v51.track === 'BOARD' && v51.targetClass !== 'ALL') {
+          return String(c.targetClass || 'ALL') === v51.targetClass || String(c.targetClass || 'ALL') === 'ALL';
+        }
+        return true;
+      });
+
+      // Subject Grid
+      if (!v51.subject) {
+        const defaultSubs = v51.track === 'COMPETITIVE'
+          ? ['Mathematics', 'Reasoning', 'GK / GS', 'English', 'Current Affairs']
+          : ['Mathematics', 'English', 'Bengali', 'Science', 'Geography', 'History'];
+        const customSubs = getJson(CUSTOM_SUBS_KEY, []).filter(s => s.track === v51.track).map(s => s.name);
+        const subSet = new Set([...defaultSubs, ...customSubs]);
+        filteredItems.forEach(c => subSet.add(getDisplaySubject(c)));
+        const subjects = Array.from(subSet);
+
+        root.innerHTML = `
+          <div class="card">
+            <div class="v50-topbar">
+              <button type="button" class="back-btn" onclick="v51GoBack()">← Back</button>
+              <div class="v50-crumb">${trackLabel} › ${isPdf ? 'PDF' : 'Videos'}</div>
+              ${canUpload ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:7px 10px;" onclick="v51AddSubject()">+ Add Subject</button>` : ''}
+            </div>
+            ${v51.track === 'BOARD' ? `<div class="form-group" style="margin-bottom:10px;"><select onchange="v51SetClass(this.value)" style="padding:8px 10px;font-size:12.5px;font-weight:700;">${clsOptionsHtml}</select></div>` : ''}
+            <div class="v50-folder-grid">
+              ${subjects.map(sub => {
+                const cnt = filteredItems.filter(c => getDisplaySubject(c).toLowerCase() === sub.toLowerCase()).length;
+                const safeSub = sub.split("'").join("\'");
+                return `
+                  <div class="v50-folder-card" style="position:relative;" onclick="v51OpenSubject('${safeSub}')">
+                    ${canUpload ? `<button type="button" title="Edit Folder Name" onclick="v51EditSubject(event, '${safeSub}')" style="position:absolute;top:7px;right:7px;border:none;background:var(--accent-soft);color:var(--accent-light);border-radius:8px;padding:3px 6px;font-size:11px;cursor:pointer;">✏️</button>` : ''}
+                    <div class="v50-folder-ic">${isPdf ? '📕' : '📁'}</div>
+                    <div class="v50-folder-name">${sub}</div>
+                    <div class="v50-folder-meta">${cnt} ${isPdf ? 'PDFs' : 'Videos'}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Inside Subject -> Topic Folders / Sub-Folders / Videos or PDFs
+      const subItems = filteredItems.filter(c => getDisplaySubject(c).toLowerCase() === v51.subject.toLowerCase());
+      const curDepth = v51.path.length;
+      const curPrefix = v51.path.map(x => x.toLowerCase());
+
+      const childFolderCounts = {};
+      subItems.forEach(c => {
+        const parts = parsePath(getDisplayChapter(c));
+        const ok = curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+        if (ok && parts.length > curDepth) {
+          const nextName = parts[curDepth];
+          childFolderCounts[nextName] = (childFolderCounts[nextName] || 0) + 1;
+        }
+      });
+      getJson(CUSTOM_FOLDERS_KEY, []).forEach(f => {
+        if (f.track !== v51.track || f.kind !== v51.view) return;
+        if (String(f.subject || '').toLowerCase() !== v51.subject.toLowerCase()) return;
+        const parts = parsePath(f.chapter);
+        const ok = curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+        if (ok && parts.length > curDepth) {
+          const nextName = parts[curDepth];
+          if (childFolderCounts[nextName] === undefined) childFolderCounts[nextName] = 0;
+        }
+      });
+      const childFolders = Object.keys(childFolderCounts);
+
+      const directItems = subItems.filter(c => {
+        const parts = parsePath(getDisplayChapter(c));
+        return parts.length === curDepth && curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
+      });
+
+      const crumbText = [v51.subject, ...v51.path].join(' › ');
+      const addFormHtml = (canUpload && v51.showAddForm) ? `
+        <form onsubmit="v51SubmitContent(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);margin-bottom:8px;">➕ Add ${isPdf ? 'PDF' : 'Video'} in "${crumbText}"</div>
+          <div class="row-2">
+            ${v51.track === 'BOARD' ? `<div class="form-group"><label>Class *</label><select id="v51AddCls">${clsOptionsHtml}</select></div>` : `<div class="form-group"><label>Track</label><input type="text" value="Competitive Exam" disabled></div>`}
+            <div class="form-group"><label>Access</label><select id="v51AddAccess"><option value="FREE">🆓 Free</option><option value="PREMIUM">👑 Premium</option></select></div>
+          </div>
+          <div class="form-group"><label>Title (যেমন: Part 1) *</label><input type="text" id="v51AddTitle" required placeholder="e.g. Part 1 Explanation"></div>
+          <div class="form-group"><label>Method</label><select id="v51AddMode" onchange="document.getElementById('v51LinkBox').style.display=this.value==='link'?'block':'none';document.getElementById('v51FileBox').style.display=this.value==='file'?'block':'none';"><option value="link">Paste Link (YouTube / Drive)</option><option value="file">Direct File Upload (Max 15 MB)</option></select></div>
+          <div class="form-group" id="v51LinkBox"><label>Link *</label><input type="text" id="v51AddLink" placeholder="https://..."></div>
+          <div class="form-group" id="v51FileBox" style="display:none;"><label>File *</label><input type="file" id="v51AddFile" accept="${isPdf ? '.pdf,image/*' : 'video/*,.pdf'}"></div>
+          <button type="submit" id="v51AddSubmitBtn" class="btn btn-accent">Publish Now</button>
+        </form>
+      ` : '';
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v51GoBack()">← Back</button>
+            <div class="v50-crumb">${crumbText}</div>
+          </div>
+          ${canUpload ? `
+            <div class="v50-mini-actions">
+              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:8px 12px;font-size:12px;" onclick="v51ToggleAddForm()">${v51.showAddForm ? '✕ Close Form' : (isPdf ? '+ Add PDF' : '+ Add Video')}</button>
+              <button type="button" class="btn-sm" style="background:var(--bg-subcard);color:var(--accent-light);border:1.5px solid var(--accent-border);padding:8px 12px;font-size:12px;" onclick="v51AddFolder()">${curDepth === 0 ? '+ Add Topic Folder' : '+ Add Sub-Folder'}</button>
+            </div>
+          ` : ''}
+          ${addFormHtml}
+
+          ${childFolders.length ? `
+            <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:4px;">📂 ${curDepth === 0 ? 'Topics / Chapters' : 'Sub-Folders'}</div>
+            <div class="v50-folder-grid" style="margin-bottom:12px;">
+              ${childFolders.map(fn => {
+                const safeFn = fn.split("'").join("\'");
+                return `
+                  <div class="v50-folder-card" style="position:relative;" onclick="v51OpenFolder('${safeFn}')">
+                    ${canUpload ? `<button type="button" title="Edit Folder Name" onclick="v51EditFolder(event, '${safeFn}')" style="position:absolute;top:7px;right:7px;border:none;background:var(--accent-soft);color:var(--accent-light);border-radius:8px;padding:3px 6px;font-size:11px;cursor:pointer;">✏️</button>` : ''}
+                    <div class="v50-folder-ic">📂</div>
+                    <div class="v50-folder-name">${fn}</div>
+                    <div class="v50-folder-meta">${childFolderCounts[fn]} ${isPdf ? 'PDFs' : 'Videos'}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${curDepth > 0 ? `
+            <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:6px;">${isPdf ? '📄 PDFs in this folder' : '🎬 Videos in this folder'} (${directItems.length})</div>
+            ${directItems.length ? directItems.map((c, idx) => {
+              const msgs = (typeof contentChatCache !== 'undefined' && contentChatCache[c.id]) ? contentChatCache[c.id] : [];
+              const stCount = msgs.filter(m => String(m.role || '').toLowerCase() !== 'admin').length;
+              return `
+              <div class="v50-item-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div style="min-width:0;flex:1;">
+                    <strong style="font-size:13.5px;color:var(--text);">${idx + 1}. ${c.title}</strong>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${c.targetClass} • ${c.date || ''}</div>
+                    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                      ${c.link ? `<a href="${c.link}" target="_blank" class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none;">▶ Open</a>` : ''}
+                      ${canQa ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openAdminChat('${c.id}')">💬 Comments${stCount > 0 ? ' (' + stCount + ')' : ''}</button>` : ''}
+                    </div>
+                  </div>
+                  ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteContent('${c.id}')">Del</button>` : ''}
+                </div>
+              </div>`;
+            }).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px 0;">এই ফোল্ডারে এখনো কিছু আপলোড হয়নি।</div>'}
+          ` : (!childFolders.length ? '<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px 0;">কোনো Topic Folder নেই। "+ Add Topic Folder" চেপে তৈরি করুন।</div>' : '')}
+        </div>
+      `;
+      return;
+    }
+
+    // === LIVE STREAMING ===
+    if (v51.view === 'live') {
+      const liveItems = trackItems.filter(isLiveItem).slice().reverse();
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v51GoBack()">← Back</button>
+            <div class="v50-crumb">${trackLabel} › 🔴 Live (${liveItems.length})</div>
+          </div>
+          ${canUpload ? `
+            <form onsubmit="v51SubmitContent(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+              <div class="row-2">
+                ${v51.track === 'BOARD' ? `<div class="form-group"><label>Class *</label><select id="v51AddCls">${clsOptionsHtml}</select></div>` : `<div class="form-group"><label>Track</label><input type="text" value="Competitive Exam" disabled></div>`}
+                <div class="form-group"><label>Subject *</label><input type="text" id="v51LiveSub" required placeholder="e.g. Mathematics"></div>
+              </div>
+              <div class="row-2">
+                <div class="form-group"><label>Topic / Chapter *</label><input type="text" id="v51LiveChap" required placeholder="e.g. ত্রিকোণমিতি"></div>
+                <div class="form-group"><label>Live Title *</label><input type="text" id="v51AddTitle" required placeholder="e.g. Live Class 1"></div>
+              </div>
+              <div class="form-group"><label>YouTube Live / Meet Link *</label><input type="text" id="v51AddLink" required placeholder="https://..."></div>
+              <button type="submit" id="v51AddSubmitBtn" class="btn btn-accent">🔴 Go Live / Publish</button>
+            </form>
+          ` : ''}
+          ${liveItems.length ? liveItems.map(c => `
+            <div class="v50-item-card" style="border-left-color:var(--danger);">
+              <strong style="color:var(--danger);">🔴 ${c.title}</strong>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${c.targetClass} • ${getDisplaySubject(c)} → ${getDisplayChapter(c)}</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
+                ${c.link ? `<a href="${c.link}" target="_blank" class="btn-sm" style="background:#dc2626;color:#fff;text-decoration:none;">▶ Join Live</a>` : ''}
+                <button type="button" class="btn-sm" style="background:var(--success);color:#061121;" onclick="moveLiveToRecorded('${c.id}')">Save Recorded</button>
+                ${canQa ? `<button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openAdminChat('${c.id}')">💬 Comments</button>` : ''}
+                ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteContent('${c.id}')">Del</button>` : ''}
+              </div>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px 0;">কোনো লাইভ ক্লাস চলছে না।</div>'}
+        </div>
+      `;
+      return;
+    }
+
+    // === SUBJECT-WISE NOTICE ===
+    if (v51.view === 'notice') {
+      root.innerHTML = `
+        <div class="card">
+          <div class="v50-topbar">
+            <button type="button" class="back-btn" onclick="v51GoBack()">← Back</button>
+            <div class="v50-crumb">${trackLabel} › 📢 Notice (${normalNotices.length})</div>
+          </div>
+          <form onsubmit="v51SubmitNotice(event)" style="background:var(--accent-soft);border:1.5px solid var(--accent-border);border-radius:14px;padding:12px;margin-bottom:12px;">
+            <div class="row-2">
+              ${v51.track === 'BOARD' ? `<div class="form-group"><label>Target Class</label><select id="v51NotCls">${clsOptionsHtml}</select></div>` : `<div class="form-group"><label>Track</label><input type="text" value="Competitive Exam" disabled></div>`}
+              <div class="form-group"><label>Subject *</label><input type="text" id="v51NotSub" required value="General" placeholder="e.g. Mathematics"></div>
+            </div>
+            <div class="form-group"><label>Notice Title *</label><input type="text" id="v51NotTitle" required placeholder="e.g. Class Timing"></div>
+            <div class="form-group"><label>Message *</label><textarea id="v51NotMsg" rows="2" required placeholder="নোটিশ লিখুন..."></textarea></div>
+            <div class="form-group"><label>Optional Link</label><input type="url" id="v51NotLink" placeholder="https://..."></div>
+            <button type="submit" id="v51NotBtn" class="btn btn-accent">📢 Publish Notice</button>
+          </form>
+          ${normalNotices.length ? normalNotices.slice().reverse().map(n => `
+            <div class="v50-item-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="font-size:12.5px;">
+                  <strong>${n.title}</strong> <span class="badge-ok" style="font-size:10px;padding:1px 6px;">${n.targetClass}</span><br>
+                  <span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br>
+                  <span style="color:var(--muted);font-size:10.5px;">${n.date || ''}</span>
+                </div>
+                ${isSuperAdmin() ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Del</button>` : ''}
+              </div>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;">কোনো নোটিশ নেই।</div>'}
+        </div>
+      `;
+    }
+  };
+
+  // Override V50 hub renderer with V51 unified renderer
+  window.renderV50Hub = window.renderV51Hub;
 })();
 </script>
 
