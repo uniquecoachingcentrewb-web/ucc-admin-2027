@@ -18,7 +18,35 @@
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+  async function forceClearAppCache() {
+    toast('ক্যাশ পরিষ্কার করে নতুন ভার্সন লোড হচ্ছে...');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (e) {}
+    window.location.href = window.location.pathname + '?v=' + Date.now();
+  }
+  let _jsPdfPromise = null;
+  function ensureJsPdfLoaded() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+    if (_jsPdfPromise) return _jsPdfPromise;
+    _jsPdfPromise = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+    return _jsPdfPromise;
+  }
+  </script>
   <style>
     :root {
       --bg-page: linear-gradient(180deg, #f3f7f6 0%, #f8fafc 100%);
@@ -1084,6 +1112,10 @@
       </div>
     </details>
 
+    <button class="side-item" onclick="forceClearAppCache()">
+      <span class="side-left">🔄 Force Refresh App (v53)</span>
+      <span class="side-pill">v53</span>
+    </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
       <span>→</span>
@@ -1499,7 +1531,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v39_signup_sheet_sync_fix';
+    const UI_BUILD = 'ucc_student_v53_superfast_featured_synced';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -1508,7 +1540,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=37').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
       }
     } catch (e) {}
   })();
@@ -4939,5 +4971,194 @@
   };
 
 </script>
+
+<style>
+  .v53-feat-card {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border: 2px solid #f59e0b;
+    border-radius: 20px;
+    padding: 13px;
+    margin-bottom: 14px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  }
+  .v53-feat-row {
+    display: flex;
+    gap: 11px;
+    align-items: center;
+  }
+  .v53-thumb-box {
+    width: 102px;
+    height: 66px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #020617;
+    border: 1.5px solid rgba(250, 224, 148, 0.45);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+  }
+  .v53-thumb-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+</style>
+
+<script>
+// ===== V53 STUDENT: SUPER-FAST BOOT + LAZY PDF + FEATURED FIRST VIDEO + CUSTOM THUMBNAILS =====
+document.addEventListener('DOMContentLoaded', function () {
+  const sp = document.getElementById('splashScreen');
+  if (sp) {
+    setTimeout(() => {
+      sp.classList.add('hide');
+      setTimeout(() => { sp.style.display = 'none'; }, 130);
+    }, 150);
+  }
+});
+
+(function () {
+  const META_TAG = '[V52_HUB_META]';
+  const FEAT_TAG = '[V53_FEAT_VID]';
+
+  // Lazy-load jsPDF for all Student PDF downloads
+  ['downloadStudentReceiptPdf', 'downloadSmartIdPdf', 'downloadStudentRoutinePdf'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig === 'function') {
+      window[fnName] = async function () {
+        if (!(window.jspdf && window.jspdf.jsPDF) && navigator.onLine) {
+          toast('📄 PDF Engine লোড হচ্ছে...');
+          await ensureJsPdfLoaded();
+        }
+        return orig.apply(this, arguments);
+      };
+    }
+  });
+
+  function getTeacherSyncedMeta() {
+    const noticesArr = (stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(META_TAG));
+    if (!srv.length) return { itemEdits: {} };
+    try {
+      return JSON.parse(srv[srv.length - 1].message || '{}') || { itemEdits: {} };
+    } catch (e) {
+      return { itemEdits: {} };
+    }
+  }
+
+  function getFeaturedVideoIdSt() {
+    const noticesArr = (stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(FEAT_TAG));
+    if (!srv.length) return '';
+    try {
+      const obj = JSON.parse(srv[srv.length - 1].message || '{}');
+      return (obj && obj.contentId) ? String(obj.contentId) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function getYtThumbSt(url) {
+    const u = String(url || '');
+    const m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? `https://img.youtube.com/vi/${m[1]}/mqdefault.jpg` : '';
+  }
+
+  function getEnrichedVideo(c, meta) {
+    const ed = (meta && meta.itemEdits && meta.itemEdits[c.id]) || {};
+    const title = ed.title || c.title || 'Class Video';
+    const link = ed.link || c.link || '';
+    const thumb = ed.thumb || getYtThumbSt(link) || '';
+    return { ...c, title, link, thumb };
+  }
+
+  function renderFeaturedFirstVideoBanner() {
+    if (!stData || !stData.student) return;
+    const fid = getFeaturedVideoIdSt();
+    const allC = stData.classesContent || [];
+    const meta = getTeacherSyncedMeta();
+    const rawItem = fid ? allC.find(x => x.id === fid) : null;
+
+    // Show on Home Dashboard right above the Action Tiles
+    const homeGrid = document.getElementById('dashTilesGrid');
+    let homeFeat = document.getElementById('v53HomeFeaturedWrap');
+    if (rawItem && homeGrid) {
+      const item = getEnrichedVideo(rawItem, meta);
+      if (!homeFeat) {
+        homeFeat = document.createElement('div');
+        homeFeat.id = 'v53HomeFeaturedWrap';
+        homeGrid.parentElement.insertBefore(homeFeat, homeGrid);
+      }
+      homeFeat.innerHTML = `
+        <div class="v53-feat-card" onclick="openPage('videos'); setTimeout(() => openInAppVideoClass('${item.id}'), 180);" style="cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:10.5px;font-weight:800;color:#fde047;letter-spacing:0.5px;">⭐ সবার জন্য প্রথম ভিডিও (FEATURED)</span>
+            <span style="font-size:10px;font-weight:800;background:#f59e0b;color:#061121;padding:2px 8px;border-radius:99px;">WATCH NOW</span>
+          </div>
+          <div class="v53-feat-row">
+            <div class="v53-thumb-box">${item.thumb ? `<img src="${item.thumb}" alt="Video">` : '🎬'}</div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:14.5px;font-weight:800;color:#ffffff;line-height:1.3;">${item.title}</div>
+              <div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">${item.subject || 'General'} • ${item.chapter || 'Featured'}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (homeFeat) {
+      homeFeat.remove();
+    }
+  }
+
+  // Apply Teacher's edited titles & custom thumbnails + clean internal tags from Notices
+  const _origRenderAllV53 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    // Sync edited titles/links onto classesContent before rendering
+    if (stData && Array.isArray(stData.classesContent)) {
+      const meta = getTeacherSyncedMeta();
+      if (meta && meta.itemEdits) {
+        stData.classesContent = stData.classesContent.map(c => {
+          const ed = meta.itemEdits[c.id];
+          return ed ? { ...c, title: ed.title || c.title, link: ed.link || c.link } : c;
+        });
+      }
+    }
+
+    if (_origRenderAllV53) _origRenderAllV53();
+    renderFeaturedFirstVideoBanner();
+
+    // Filter out all internal sync tags from Student Notices page
+    const allN = (stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const regularN = allN.filter(n => {
+      const t = String(n.title || '');
+      return !t.startsWith('[ROUTINE') &&
+             !t.startsWith('[RESULT') &&
+             !t.startsWith('[FESTIVAL') &&
+             !t.startsWith('[TCH_') &&
+             !t.startsWith('[V52_') &&
+             !t.startsWith('[V53_');
+    });
+    const nPill = document.getElementById('sideNotPill');
+    if (nPill) nPill.textContent = regularN.length;
+    const nList = document.getElementById('stNoticesList');
+    if (nList) {
+      nList.innerHTML = regularN.length
+        ? regularN.map(n => `<div class="req-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:14px;color:var(--accent-light);">${n.title}</strong>
+              <span style="font-size:11px;color:var(--muted);">${n.date}</span>
+            </div>
+            <div style="font-size:13px;color:var(--text-2);margin-top:5px;line-height:1.45;white-space:pre-line;">${n.message}</div>
+            ${n.link ? `<a href="${n.link}" target="_blank" class="btn-sm" style="margin-top:8px;background:var(--accent-grad);color:var(--accent-text);">Open Link →</a>` : ''}
+          </div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);text-align:center;">বর্তমানে কোনো নতুন নোটিশ নেই।</div>';
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
+q
