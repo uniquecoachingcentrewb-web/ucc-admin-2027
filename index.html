@@ -812,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v52)</span>
-      <span class="side-pill">v52</span>
+      <span class="side-left">🔄 Force Refresh App (v53)</span>
+      <span class="side-pill">v53</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1342,7 +1342,10 @@
           <div class="form-group"><label>Fixed Monthly Salary (Rs.)</label><input type="number" id="ntSal" value="1500" min="0"></div>
           <div class="form-group"><label>Subjects</label><input type="text" id="ntSub" placeholder="e.g. Math, Science"></div>
         </div>
-        <div class="form-group"><label>🎂 Birthday / Date of Birth (Optional)</label><input type="date" id="ntDob"></div>
+        <div class="row-2">
+          <div class="form-group"><label>🎓 Qualification (e.g. B.Sc, B.Ed)</label><input type="text" id="ntQual" placeholder="e.g. M.A, B.Ed"></div>
+          <div class="form-group"><label>🎂 Birthday (Optional)</label><input type="date" id="ntDob"></div>
+        </div>
         <div style="font-size:11.5px;font-weight:700;color:var(--accent-light);margin-bottom:6px;">Permissions (যা অন করবেন শুধু তাই খুলবে):</div>
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;font-size:12.5px;font-weight:700;background:var(--bg-subcard);padding:10px;border-radius:12px;border:1px solid var(--border);">
           <label style="display:flex;align-items:center;gap:5px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="ntQr" checked style="width:16px;height:16px;"> QR</label>
@@ -1692,7 +1695,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v52_clean_board_comp_batch_edit_thumb';
+    const UI_BUILD = 'ucc_teacher_v53_no_gps_pro_id_featured_video';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1999,7 +2002,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=52').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -7404,465 +7407,9 @@
 </script>
 
 
-<script>
-// ===== V46: STRICT GPS GEOFENCE LOCK FOR TEACHER ATTENDANCE =====
-(function () {
-  const TAG_LOC = '[TCH_LOC_V46]';
 
-  function getCoachingLocConfig() {
-    let cfg = { enabled: true, lat: null, lng: null, radius: 80, label: 'U.C.C Institute' };
-    try {
-      const loc = JSON.parse(localStorage.getItem('ucc_coaching_loc_v46') || 'null');
-      if (loc && typeof loc === 'object') cfg = { ...cfg, ...loc };
-    } catch (e) {}
-    (notices || []).forEach(n => {
-      if (!n || !String(n.title || '').startsWith(TAG_LOC)) return;
-      try {
-        const obj = JSON.parse(n.message || '{}');
-        if (obj && obj.lat !== undefined && obj.lng !== undefined) {
-          cfg = { ...cfg, ...obj };
-        }
-      } catch (e) {}
-    });
-    return cfg;
-  }
+<!-- V46 & V47 GPS Location Lock Removed in V53 -->
 
-  function saveCoachingLocConfig(cfg) {
-    localStorage.setItem('ucc_coaching_loc_v46', JSON.stringify(cfg));
-    if (navigator.onLine) {
-      fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'addNotice',
-          targetClass: 'ALL',
-          title: `${TAG_LOC} COACHING_GPS`,
-          message: JSON.stringify(cfg),
-          link: ''
-        })
-      }).then(r => r.json()).then(d => {
-        if (d && d.status === 'ok') applyServerPayload(d);
-      }).catch(() => {});
-    }
-  }
-
-  // Haversine distance in meters
-  function calcDistanceMeters(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const toRad = x => (x * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-  }
-
-  function getFreshGpsPosition() {
-    return new Promise((resolve, reject) => {
-      if (!('geolocation' in navigator)) {
-        reject(new Error('NO_GEO'));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        pos => resolve(pos.coords),
-        err => reject(err),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: navigator.onLine ? 0 : 60000 }
-      );
-    });
-  }
-
-  // Intercept Teacher QR Scan to enforce Strict Coaching GPS Geofence
-  const _origOnQrScannedV46 = window.onQrScanned;
-  let geoCheckBusy = false;
-
-  window.onQrScanned = function (txt) {
-    const raw = String(txt || '').trim().toUpperCase();
-    const cleanId = raw.replace(/^TCH:/, '');
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === cleanId);
-
-    // If it's a Student QR, run normal student attendance immediately
-    if (!tObj) {
-      return _origOnQrScannedV46(txt);
-    }
-
-    const cfg = getCoachingLocConfig();
-    // If Super Admin hasn't turned off GPS Lock and coordinates are configured, verify strictly!
-    if (!cfg.enabled) {
-      return _origOnQrScannedV46(txt);
-    }
-
-    if (cfg.lat === null || cfg.lng === null || isNaN(Number(cfg.lat)) || isNaN(Number(cfg.lng))) {
-      playBeep(240, 320);
-      showScanPopup('err', '📍 লোকেশন সেট করা নেই!', tObj.name, 'Super Admin → QR & Auto Salary থেকে কোচিংয়ের GPS লোকেশন সেট করুন।');
-      return;
-    }
-
-    if (geoCheckBusy || scanCooldown) return;
-    geoCheckBusy = true;
-    showScanPopup('warn', '📍 লোকেশন যাচাই হচ্ছে...', tObj.name, 'কোচিংয়ের GPS লোকেশন চেক করা হচ্ছে, অপেক্ষা করুন...');
-
-    getFreshGpsPosition()
-      .then(coords => {
-        geoCheckBusy = false;
-        const dist = calcDistanceMeters(coords.latitude, coords.longitude, Number(cfg.lat), Number(cfg.lng));
-        const maxRad = Number(cfg.radius) || 80;
-
-        if (dist > maxRad) {
-          scanCooldown = true;
-          setTimeout(() => { scanCooldown = false; }, 2600);
-          playBeep(200, 420);
-          showScanPopup(
-            'err',
-            '⛔ আপনি কোচিংয়ের মধ্যে উপস্থিত নেই!',
-            tObj.name,
-            `আপনি কোচিং থেকে ${dist} মিটার দূরে আছেন (অনুমোদিত দূরত্ব: ${maxRad} মিটার)।`
-          );
-          return;
-        }
-
-        // Inside Coaching Geofence -> Proceed with Teacher Attendance!
-        _origOnQrScannedV46(txt);
-      })
-      .catch(() => {
-        geoCheckBusy = false;
-        scanCooldown = true;
-        setTimeout(() => { scanCooldown = false; }, 2600);
-        playBeep(200, 420);
-        showScanPopup(
-          'err',
-          '📍 লোকেশন (GPS) চালু নেই!',
-          tObj.name,
-          'আপনি কোচিংয়ের মধ্যে উপস্থিত নেই বা ফোনের GPS বন্ধ আছে। Location ON করে আবার চেষ্টা করুন।'
-        );
-      });
-  };
-
-  // Super Admin UI inside "QR & Auto Salary" folder to set Coaching GPS Location & Radius
-  window.captureCurrentCoachingGpsV46 = function () {
-    const btn = document.getElementById('saCaptureGpsBtnV46');
-    if (btn) { btn.disabled = true; btn.textContent = '📍 GPS লোকেশন নেওয়া হচ্ছে...'; }
-    getFreshGpsPosition()
-      .then(coords => {
-        const latInp = document.getElementById('saLocLatV46');
-        const lngInp = document.getElementById('saLocLngV46');
-        if (latInp) latInp.value = coords.latitude.toFixed(6);
-        if (lngInp) lngInp.value = coords.longitude.toFixed(6);
-        toast(`✅ বর্তমান লোকেশন পাওয়া গেছে! (Accuracy: ±${Math.round(coords.accuracy || 0)}m)`);
-      })
-      .catch(() => {
-        toast('❌ ফোনের GPS/Location চালু করে অনুমতি (Allow) দিন!');
-      })
-      .finally(() => {
-        if (btn) { btn.disabled = false; btn.textContent = '📍 আমার বর্তমান লোকেশন সেট করুন'; }
-      });
-  };
-
-  window.saveCoachingGpsFormV46 = function (e) {
-    e.preventDefault();
-    const lat = parseFloat(document.getElementById('saLocLatV46').value);
-    const lng = parseFloat(document.getElementById('saLocLngV46').value);
-    const radius = Math.max(20, Number(document.getElementById('saLocRadV46').value) || 80);
-    const enabled = document.getElementById('saLocEnableV46').checked;
-
-    if (enabled && (isNaN(lat) || isNaN(lng))) {
-      toast('প্রথমে কোচিংয়ের Latitude ও Longitude সেট করুন!');
-      return;
-    }
-    saveCoachingLocConfig({
-      enabled,
-      lat: isNaN(lat) ? null : lat,
-      lng: isNaN(lng) ? null : lng,
-      radius,
-      updatedBy: getCurrentAdmin() || 'Super Admin'
-    });
-    renderTeacherAttendanceAdminBox();
-    toast('✅ কোচিংয়ের GPS লোকেশন লক সেভ ও সিঙ্ক হয়েছে!');
-  };
-
-  const _origRenderTchAdminV46 = window.renderTeacherAttendanceAdminBox;
-  window.renderTeacherAttendanceAdminBox = function () {
-    if (_origRenderTchAdminV46) _origRenderTchAdminV46();
-    const wrap = document.getElementById('saTeacherQrSalaryCard');
-    if (!wrap || !isSuperAdmin()) return;
-
-    const cfg = getCoachingLocConfig();
-    let gpsCard = document.getElementById('saCoachingGpsCardV46');
-    if (!gpsCard) {
-      gpsCard = document.createElement('div');
-      gpsCard.id = 'saCoachingGpsCardV46';
-      gpsCard.className = 'card';
-      gpsCard.style.border = '1.5px solid #059669';
-      wrap.insertBefore(gpsCard, wrap.firstChild);
-    }
-
-    gpsCard.innerHTML = `
-      <div class="card-title">📍 Coaching GPS Location Lock (টিচার লোকেশন যাচাই)</div>
-      <div style="font-size:11.5px;color:var(--text-2);margin-bottom:10px;line-height:1.45;">
-        চালু থাকলে টিচারের মোবাইল কোচিংয়ের নির্ধারিত দূরত্বের মধ্যে না থাকলে হাজিরা কোনোমতেই হবে না এবং <strong>"আপনি কোচিংয়ের মধ্যে উপস্থিত নেই"</strong> দেখাবে।
-      </div>
-      <form onsubmit="saveCoachingGpsFormV46(event)">
-        <label style="display:flex;align-items:center;gap:7px;margin-bottom:10px;font-size:12.5px;font-weight:800;color:var(--text);cursor:pointer;">
-          <input type="checkbox" id="saLocEnableV46" ${cfg.enabled ? 'checked' : ''} style="width:17px;height:17px;">
-          Strict GPS Location Lock চালু রাখুন (ON)
-        </label>
-        <button type="button" id="saCaptureGpsBtnV46" class="btn" style="margin-bottom:10px;border-color:#059669;color:#059669;" onclick="captureCurrentCoachingGpsV46()">
-          📍 আমার বর্তমান লোকেশন সেট করুন
-        </button>
-        <div class="row-2" style="margin-bottom:8px;">
-          <div>
-            <label style="font-size:11px;">Latitude</label>
-            <input type="text" id="saLocLatV46" value="${cfg.lat !== null ? cfg.lat : ''}" placeholder="e.g. 22.801234" style="padding:8px;font-size:12.5px;">
-          </div>
-          <div>
-            <label style="font-size:11px;">Longitude</label>
-            <input type="text" id="saLocLngV46" value="${cfg.lng !== null ? cfg.lng : ''}" placeholder="e.g. 86.951234" style="padding:8px;font-size:12.5px;">
-          </div>
-        </div>
-        <div class="form-group" style="margin-bottom:10px;">
-          <label style="font-size:11px;">অনুমোদিত দূরত্ব / Radius (মিটারে — যেমন 50 বা 80 মিটার)</label>
-          <input type="number" id="saLocRadV46" value="${cfg.radius || 80}" min="20" max="500" style="padding:8px;font-size:13px;">
-        </div>
-        <button type="submit" class="btn btn-accent">💾 Save &amp; Sync Coaching Location</button>
-      </form>
-    `;
-  };
-})();
-</script>
-
-
-<script>
-// ===== V47: ANTI-PROXY TEACHER LOCK + SELF GPS CHECK-IN (NO SUPER ADMIN MOBILE NEEDED DAILY) =====
-(function () {
-  const DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
-  const TAG_LOC = '[TCH_LOC_V46]';
-  const TAG_SCHED = '[TCH_SCHED_V42]';
-  const TAG_PROXY = '[TCH_PROXY_V42]';
-  const TAG_ATT = '[TCH_ATT_V42]';
-
-  function getCoachingLocV47() {
-    let cfg = { enabled: true, lat: null, lng: null, radius: 80 };
-    try {
-      const loc = JSON.parse(localStorage.getItem('ucc_coaching_loc_v46') || 'null');
-      if (loc && typeof loc === 'object') cfg = { ...cfg, ...loc };
-    } catch (e) {}
-    (notices || []).forEach(n => {
-      if (!n || !String(n.title || '').startsWith(TAG_LOC)) return;
-      try {
-        const obj = JSON.parse(n.message || '{}');
-        if (obj && obj.lat !== undefined && obj.lng !== undefined) cfg = { ...cfg, ...obj };
-      } catch (e) {}
-    });
-    return cfg;
-  }
-
-  function getTchSchedulesV47() {
-    const map = {};
-    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
-    (notices || []).forEach(n => {
-      if (!n || !String(n.title || '').startsWith(TAG_SCHED)) return;
-      try {
-        const obj = JSON.parse(n.message || '{}');
-        if (obj && obj.teacherId && Array.isArray(obj.days)) map[String(obj.teacherId).toUpperCase()] = obj.days;
-      } catch (e) {}
-    });
-    return map;
-  }
-
-  function getTchAttendanceV47() {
-    const map = {};
-    try {
-      const loc = JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]');
-      loc.forEach(a => { if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a; });
-    } catch (e) {}
-    (notices || []).forEach(n => {
-      if (!n || !String(n.title || '').startsWith(TAG_ATT)) return;
-      try {
-        const a = JSON.parse(n.message || '{}');
-        if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a;
-      } catch (e) {}
-    });
-    return Object.values(map);
-  }
-
-  function getTchProxiesV47() {
-    const map = {};
-    try {
-      const loc = JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]');
-      loc.forEach(p => { if (p && p.id) map[p.id] = p; });
-    } catch (e) {}
-    (notices || []).forEach(n => {
-      if (!n || !String(n.title || '').startsWith(TAG_PROXY)) return;
-      try {
-        const p = JSON.parse(n.message || '{}');
-        if (p && p.id) map[p.id] = { ...p, noticeId: n.id };
-      } catch (e) {}
-    });
-    return Object.values(map);
-  }
-
-  function calcDistM(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const toRad = x => (x * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-  }
-
-  function getLiveGpsV47() {
-    return new Promise((resolve, reject) => {
-      if (!('geolocation' in navigator)) { reject(new Error('NO_GEO')); return; }
-      navigator.geolocation.getCurrentPosition(
-        pos => resolve(pos.coords),
-        err => reject(err),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: navigator.onLine ? 0 : 60000 }
-      );
-    });
-  }
-
-  // 1. V48: Any teacher can scan any teacher QR from any mobile (with GPS lock + Marked By tracking)
-
-  // 2. TEACHER SELF GPS ATTENDANCE CHECK-IN (OWN DEVICE + STRICT COACHING GPS LOCK)
-  let selfCheckInBusy = false;
-  window.markMySelfAttendanceV47 = function () {
-    const u = getCurrentUserObj();
-    if (!u || selfCheckInBusy) return;
-
-    const tid = String(u.id || '').toUpperCase();
-    const today = todayStr();
-    const dayIdx = new Date(today + 'T00:00:00').getDay();
-    const att = getTchAttendanceV47();
-
-    if (att.some(a => a.date === today && String(a.teacherId).toUpperCase() === tid)) {
-      playBeep(380, 200);
-      showScanPopup('warn', 'Already Present ✓', u.name, `${tid} • আজকের হাজিরা আগেই হয়ে গেছে`);
-      return;
-    }
-
-    const sched = getTchSchedulesV47()[tid] || [1, 3, 5];
-    const isScheduledToday = sched.includes(dayIdx);
-    const proxyPass = getTchProxiesV47().find(p => p.date === today && String(p.proxyTeacherId).toUpperCase() === tid);
-
-    if (!isSuperAdmin() && !isScheduledToday && !proxyPass) {
-      playBeep(220, 350);
-      showScanPopup('err', '⛔ শিডিউল ডে নয়!', u.name, `${tid} • আজ (${DAYS_BN[dayIdx]}) আপনার ক্লাস নেই। Proxy পারমিশন ছাড়া হাজিরা হবে না।`);
-      return;
-    }
-
-    const cfg = getCoachingLocV47();
-    const doCompleteAttendance = function (distInfo) {
-      const mode = (isScheduledToday || isSuperAdmin()) ? 'REGULAR' : 'PROXY';
-      const note = proxyPass ? `Proxy for ${proxyPass.forTeacherId}` : 'Self GPS Check-in';
-      const rec = {
-        date: today,
-        time: bnNowTime(),
-        teacherId: tid,
-        teacherName: u.name,
-        mode: mode,
-        note: distInfo ? `${note} (${distInfo})` : note,
-        markedBy: `${u.name} (${tid}) [Self]`
-      };
-      att.push(rec);
-      localStorage.setItem('ucc_tch_attendance_v40', JSON.stringify(att));
-      if (navigator.onLine) {
-        fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'addNotice',
-            targetClass: 'ALL',
-            title: `${TAG_ATT} ${today} ${tid}`,
-            message: JSON.stringify(rec),
-            link: ''
-          })
-        }).then(r => r.json()).then(d => {
-          if (d && d.status === 'ok') applyServerPayload(d);
-        }).catch(() => {});
-      }
-      playBeep(950, 180);
-      showScanPopup('ok', '✅ আপনার হাজিরা সম্পন্ন!', u.name, `${tid} • ${rec.time}${distInfo ? ' • ' + distInfo : ''}`);
-      renderHomeDashboard();
-    };
-
-    if (!cfg.enabled) {
-      doCompleteAttendance('');
-      return;
-    }
-
-    if (cfg.lat === null || cfg.lng === null || isNaN(Number(cfg.lat)) || isNaN(Number(cfg.lng))) {
-      playBeep(240, 320);
-      showScanPopup('err', '📍 লোকেশন সেট করা নেই!', u.name, 'Super Admin এখনো কোচিংয়ের GPS লোকেশন সেট করেননি।');
-      return;
-    }
-
-    selfCheckInBusy = true;
-    showScanPopup('warn', '📍 লোকেশন যাচাই হচ্ছে...', u.name, 'আপনার ফোনের GPS চেক করা হচ্ছে, অপেক্ষা করুন...');
-
-    getLiveGpsV47()
-      .then(coords => {
-        selfCheckInBusy = false;
-        const dist = calcDistM(coords.latitude, coords.longitude, Number(cfg.lat), Number(cfg.lng));
-        const maxRad = Number(cfg.radius) || 80;
-        if (dist > maxRad) {
-          playBeep(200, 420);
-          showScanPopup(
-            'err',
-            '⛔ আপনি কোচিংয়ের মধ্যে উপস্থিত নেই!',
-            u.name,
-            `আপনি কোচিং থেকে ${dist} মিটার দূরে আছেন (অনুমোদিত দূরত্ব: ${maxRad} মিটার)।`
-          );
-          return;
-        }
-        doCompleteAttendance(`${dist}m`);
-      })
-      .catch(() => {
-        selfCheckInBusy = false;
-        playBeep(200, 420);
-        showScanPopup(
-          'err',
-          '⛔ আপনি কোচিংয়ের মধ্যে উপস্থিত নেই!',
-          u.name,
-          'ফোনের GPS/Location চালু নেই বা অনুমতি দেওয়া হয়নি। Location ON করে কোচিংয়ের ভেতর থেকে চেষ্টা করুন।'
-        );
-      });
-  };
-
-  // 3. INJECT "MARK MY ATTENDANCE" TILE ON HOME DASHBOARD FOR ALL TEACHERS
-  const _origRenderHomeV47 = window.renderHomeDashboard;
-  window.renderHomeDashboard = function () {
-    if (_origRenderHomeV47) _origRenderHomeV47();
-    const gridEl = document.getElementById('dashTilesGrid');
-    const u = getCurrentUserObj();
-    if (!gridEl || !u) return;
-
-    const existing = document.getElementById('tileSelfGpsAttV47');
-    if (existing) existing.remove();
-
-    const tid = String(u.id || '').toUpperCase();
-    const today = todayStr();
-    const isPresent = getTchAttendanceV47().some(a => a.date === today && String(a.teacherId).toUpperCase() === tid);
-
-    const tile = document.createElement('div');
-    tile.id = 'tileSelfGpsAttV47';
-    tile.className = 'dash-tile';
-    tile.style.borderColor = isPresent ? 'var(--success)' : '#059669';
-    tile.onclick = markMySelfAttendanceV47;
-    tile.innerHTML = `
-      <span class="dash-tile-badge ${isPresent ? 'ok' : ''}">${isPresent ? 'DONE ✓' : 'GPS'}</span>
-      <div class="dash-tile-circle" style="background:${isPresent ? 'rgba(16,185,129,0.18)' : 'rgba(5,150,105,0.16)'};color:#059669;">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-          <circle cx="12" cy="10" r="3"/>
-        </svg>
-      </div>
-      <div class="dash-tile-label">My Attendance</div>
-      <div class="dash-tile-sub">${isPresent ? 'Present Today ✓' : 'Tap at Coaching'}</div>
-    `;
-    gridEl.insertBefore(tile, gridEl.firstChild);
-  };
-})();
-</script>
 
 
 <script>
@@ -9223,6 +8770,413 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     renderV52Hub();
   };
+})();
+</script>
+
+
+<script>
+// ===== V53: NO-GPS INSTANT QR + TEACHER QUALIFICATION + PRO PRINTABLE ID CARD + FEATURED/ALL-CLASS VIDEO =====
+(function () {
+  const QUAL_KEY = 'ucc_v53_teacher_quals';
+  const QUAL_TAG = '[TCH_QUAL_V53]';
+  const FEAT_KEY = 'ucc_v53_featured_video_id';
+  const FEAT_TAG = '[V53_FEAT_VID]';
+
+  function getQualMap() {
+    const map = {};
+    try { Object.assign(map, JSON.parse(localStorage.getItem(QUAL_KEY) || '{}')); } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(QUAL_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId) map[String(obj.teacherId).toUpperCase()] = obj.qualification || '';
+      } catch (e) {}
+    });
+    return map;
+  }
+  function saveQual(tid, qual) {
+    const tidU = String(tid || '').toUpperCase();
+    const map = getQualMap();
+    map[tidU] = String(qual || '').trim();
+    localStorage.setItem(QUAL_KEY, JSON.stringify(map));
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${QUAL_TAG} ${tidU}`,
+          message: JSON.stringify({ teacherId: tidU, qualification: map[tidU] }),
+          link: ''
+        })
+      }).catch(() => {});
+    }
+  }
+  window.getTeacherQualificationV53 = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tidU);
+    return getQualMap()[tidU] || (tObj && tObj.qualification) || '';
+  };
+
+  function getFeaturedVideoId() {
+    let fid = localStorage.getItem(FEAT_KEY) || '';
+    const srv = (notices || []).filter(n => n && String(n.title || '').startsWith(FEAT_TAG));
+    if (srv.length) {
+      try {
+        const obj = JSON.parse(srv[srv.length - 1].message || '{}');
+        if (obj && obj.contentId !== undefined) fid = obj.contentId;
+      } catch (e) {}
+    }
+    return fid;
+  }
+  window.v53SetFeaturedVideo = function (cid) {
+    const cur = getFeaturedVideoId();
+    const next = cur === cid ? '' : cid;
+    localStorage.setItem(FEAT_KEY, next);
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: FEAT_TAG,
+          message: JSON.stringify({ contentId: next }),
+          link: ''
+        })
+      }).catch(() => {});
+    }
+    if (typeof renderV52Hub === 'function') renderV52Hub();
+    toast(next ? '⭐ সবার জন্য প্রথম ভিডিও (Featured) সেট হয়েছে!' : 'Featured ভিডিও সরানো হয়েছে।');
+  };
+
+  // Hook addNewTeacher to save qualification
+  const _origAddTchV53 = window.addNewTeacher;
+  if (_origAddTchV53) {
+    window.addNewTeacher = async function (e) {
+      const tid = (document.getElementById('ntId') && document.getElementById('ntId').value.trim().toUpperCase()) || '';
+      const qual = (document.getElementById('ntQual') && document.getElementById('ntQual').value.trim()) || '';
+      if (tid && qual) saveQual(tid, qual);
+      return _origAddTchV53(e);
+    };
+  }
+
+  // Hook saveTeacherChanges to save qualification
+  const _origSaveTchV53 = window.saveTeacherChanges;
+  if (_origSaveTchV53) {
+    window.saveTeacherChanges = async function (id, isSA) {
+      const qInp = document.getElementById('qual_' + id);
+      if (qInp) saveQual(id, qInp.value.trim());
+      return _origSaveTchV53(id, isSA);
+    };
+  }
+
+  // Inject Qualification input into each teacher card in Super Admin
+  const _origRenderSaV53 = window.renderSuperAdmin;
+  if (_origRenderSaV53) {
+    window.renderSuperAdmin = function () {
+      _origRenderSaV53();
+      const qMap = getQualMap();
+      (teachersList || []).forEach(t => {
+        const dobEl = document.getElementById('dob_' + t.id);
+        if (!dobEl || document.getElementById('qual_' + t.id)) return;
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'margin:6px 0 8px;';
+        const qVal = qMap[String(t.id).toUpperCase()] || t.qualification || '';
+        wrap.innerHTML = `<label style="font-size:10.5px;margin-bottom:3px;">🎓 Qualification (ID Card-এ দেখাবে)</label><input type="text" id="qual_${t.id}" value="${String(qVal).replace(/"/g, '&quot;')}" placeholder="e.g. B.Sc (Math), B.Ed" style="padding:7px 10px;font-size:13px;">`;
+        dobEl.parentElement.parentElement.insertBefore(wrap, dobEl.parentElement);
+      });
+    };
+  }
+
+  // ===== PROFESSIONAL PRINT-READY TEACHER ID CARD (MODAL PREVIEW + PNG DOWNLOAD) =====
+  function getTeacherPhotoSafe(tid) {
+    try {
+      if (typeof getTeacherPhotoV45 === 'function') return getTeacherPhotoV45(tid) || '';
+    } catch (e) {}
+    return localStorage.getItem('ucc_tch_photo_' + String(tid).toUpperCase()) || '';
+  }
+
+  window.openMyTeacherQrModal = function () {
+    const u = getCurrentUserObj();
+    if (!u) return;
+    closeSidebar();
+    const tid = String(u.id || '').toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid) || u;
+    const qual = getTeacherQualificationV53(tid);
+    const photo = getTeacherPhotoSafe(tid);
+    const roleLabel = t.role === 'SUPER_ADMIN' ? 'DIRECTOR / FACULTY' : 'FACULTY MEMBER';
+    const qrSrc = 'https://quickchart.io/qr?size=220&text=' + encodeURIComponent('TCH:' + tid);
+
+    let m = document.getElementById('v53ProIdModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'v53ProIdModal';
+      m.className = 'rcpt-modal-bg';
+      m.onclick = function (e) { if (e.target === m) m.classList.remove('open'); };
+      document.body.appendChild(m);
+    }
+
+    m.innerHTML = `
+      <div class="rcpt-card" style="max-width:360px;padding:0;overflow:hidden;border:2.5px solid #d4af37;border-radius:22px;background:#ffffff;">
+        <div style="background:linear-gradient(135deg,#061121 0%,#0f294a 100%);padding:16px 14px 14px;text-align:center;border-bottom:4px solid #d4af37;">
+          <div style="font-size:19px;font-weight:800;color:#fae094;letter-spacing:0.6px;">U.C.C INSTITUTE</div>
+          <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">Penchakola, Raipur, Bankura • W.B.</div>
+          <div style="display:inline-block;margin-top:7px;background:rgba(212,175,55,0.2);color:#fae094;border:1px solid #d4af37;padding:2px 12px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:1.2px;">${roleLabel}</div>
+        </div>
+        <div style="padding:16px 18px 18px;text-align:center;color:#0f172a;">
+          <div style="width:94px;height:94px;border-radius:50%;margin:0 auto 10px;border:3.5px solid #d4af37;overflow:hidden;background:#0f172a;display:flex;align-items:center;justify-content:center;color:#fae094;font-size:34px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,0.16);">
+            ${photo ? `<img src="${photo}" style="width:100%;height:100%;object-fit:cover;">` : (String(t.name || 'T').charAt(0).toUpperCase())}
+          </div>
+          <div style="font-size:20px;font-weight:800;color:#061121;line-height:1.2;">${t.name || tid}</div>
+          ${qual ? `<div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-top:3px;">${qual}</div>` : ''}
+          <div style="margin:11px 0 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:9px 12px;text-align:left;font-size:12px;line-height:1.65;color:#1e293b;">
+            <div><span style="color:#64748b;font-weight:600;">ID No:</span> <strong style="color:#061121;">${tid}</strong></div>
+            <div><span style="color:#64748b;font-weight:600;">Subject:</span> <strong>${t.subjects || 'All Subjects'}</strong></div>
+            <div><span style="color:#64748b;font-weight:600;">Mobile:</span> <strong>${t.mobile || '-'}</strong></div>
+          </div>
+          <div style="margin:0 auto 13px;width:154px;height:154px;padding:7px;border:2px solid #061121;border-radius:14px;background:#ffffff;display:flex;align-items:center;justify-content:center;">
+            <img src="${qrSrc}" alt="QR" style="width:138px;height:138px;display:block;">
+          </div>
+          <div class="row-2">
+            <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="downloadTeacherQrIdCard('${tid}')">📥 Download ID</button>
+            <button type="button" class="btn btn-sec" style="padding:10px;font-size:12.5px;" onclick="document.getElementById('v53ProIdModal').classList.remove('open')">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+    m.classList.add('open');
+  };
+
+  // High-Res Print-Ready Vertical PVC ID Card (640 x 1000)
+  window.downloadTeacherQrIdCard = function (teacherId) {
+    const tid = String(teacherId).toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid) || getCurrentUserObj();
+    if (!t) return;
+    toast('🪪 Professional ID Card তৈরি হচ্ছে...');
+
+    const qual = getTeacherQualificationV53(tid);
+    const photo = getTeacherPhotoSafe(tid);
+    const roleLabel = t.role === 'SUPER_ADMIN' ? 'DIRECTOR / FACULTY' : 'FACULTY MEMBER';
+
+    const W = 640, H = 1000;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+
+    // Clean White Card Background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer Gold & Navy Border
+    ctx.strokeStyle = '#061121';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+
+    // Top Executive Navy Header
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(24, 24, W - 48, 175);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(24, 195, W - 48, 7);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fae094';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('U.C.C INSTITUTE', W / 2, 86);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura • W.B.', W / 2, 122);
+
+    // Role Pill
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(W / 2 - 140, 142, 280, 36);
+    ctx.fillStyle = '#061121';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText(roleLabel, W / 2, 167);
+
+    function drawBodyAndSave(photoImg, qrImg) {
+      // Circular Photo or Initial
+      const cx = W / 2, cy = 295, r = 78;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      if (photoImg) {
+        ctx.clip();
+        ctx.drawImage(photoImg, cx - r, cy - r, r * 2, r * 2);
+      } else {
+        ctx.fillStyle = '#fae094';
+        ctx.font = 'bold 64px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(t.name || 'T').charAt(0).toUpperCase(), cx, cy + 22);
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Teacher Name & Qualification
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#061121';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillText(String(t.name || tid), W / 2, 424);
+
+      if (qual) {
+        ctx.fillStyle = '#0f766e';
+        ctx.font = 'bold 23px sans-serif';
+        ctx.fillText(qual, W / 2, 460);
+      }
+
+      // Details Box
+      const bx = 56, by = qual ? 484 : 460, bw = W - 112, bh = 148;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      const rows = [
+        ['ID Number :', tid],
+        ['Subject :', t.subjects || 'All Subjects'],
+        ['Mobile :', t.mobile || '-']
+      ];
+      let ry = by + 40;
+      rows.forEach(([lbl, val]) => {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 21px sans-serif';
+        ctx.fillText(lbl, bx + 22, ry);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(String(val).slice(0, 26), bx + 165, ry);
+        ry += 44;
+      });
+
+      // QR Code Frame
+      const qSize = 210;
+      const qx = W / 2 - qSize / 2;
+      const qy = by + bh + 28;
+      ctx.strokeStyle = '#061121';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(qx - 10, qy - 10, qSize + 20, qSize + 20);
+      if (qrImg) ctx.drawImage(qrImg, qx, qy, qSize, qSize);
+
+      // Footer
+      ctx.fillStyle = '#061121';
+      ctx.fillRect(24, H - 72, W - 48, 48);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fae094';
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText('Contact: 8016972121 / 8159980707 • www.uccinstitute.in', W / 2, H - 42);
+
+      const a = document.createElement('a');
+      a.download = `UCC_Pro_ID_${tid}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      toast('✅ Professional ID Card ডাউনলোড হয়েছে!');
+    }
+
+    const qrImg = new Image();
+    qrImg.crossOrigin = 'anonymous';
+    qrImg.onload = function () {
+      if (photo) {
+        const pImg = new Image();
+        pImg.crossOrigin = 'anonymous';
+        pImg.onload = () => drawBodyAndSave(pImg, qrImg);
+        pImg.onerror = () => drawBodyAndSave(null, qrImg);
+        pImg.src = photo;
+      } else {
+        drawBodyAndSave(null, qrImg);
+      }
+    };
+    qrImg.onerror = () => drawBodyAndSave(null, null);
+    qrImg.src = 'https://quickchart.io/qr?size=240&text=' + encodeURIComponent('TCH:' + tid);
+  };
+
+  // ===== ENHANCE V52 VIDEO HUB WITH:
+  // 1) FEATURED FIRST VIDEO FOR EVERYONE AT TOP
+  // 2) "🌐 All Classes (সবার জন্য)" OPTION IN BOARD EXAM
+  // 3) CLASS SELECTOR INSIDE ADD VIDEO FORM + FEATURED TOGGLE =====
+  const _origRenderV52Hub = window.renderV52Hub;
+  if (_origRenderV52Hub) {
+    window.renderV52Hub = function () {
+      _origRenderV52Hub();
+      const root = document.getElementById('v52HubRoot');
+      if (!root) return;
+
+      // 1. If we are at Level 0 (Board vs Competitive), show Featured First Video Banner at the very top!
+      const isLevel0 = root.innerHTML.includes("v52SelectTrack('BOARD')") && root.innerHTML.includes("v52SelectTrack('COMPETITIVE')");
+      if (isLevel0) {
+        const fid = getFeaturedVideoId();
+        const fItem = fid ? (classesContent || []).find(c => c.id === fid) : null;
+        if (fItem) {
+          const banner = document.createElement('div');
+          banner.className = 'card';
+          banner.style.cssText = 'border:1.5px solid var(--accent);background:var(--accent-soft);margin-bottom:12px;';
+          banner.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong style="font-size:13px;color:var(--accent-light);">⭐ সবার জন্য প্রথম ভিডিও (Featured)</strong>
+              <span class="badge-ok" style="font-size:10px;padding:2px 8px;">ALL</span>
+            </div>
+            <div style="font-size:14px;font-weight:800;color:var(--text);margin-bottom:8px;">🎬 ${fItem.title}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${fItem.link ? `<a href="${fItem.link}" target="_blank" class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none;">▶ Watch Now</a>` : ''}
+              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="openAdminChat('${fItem.id}')">💬 Comments</button>
+              <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="v53SetFeaturedVideo('${fItem.id}')">✕ Unpin</button>
+            </div>
+          `;
+          root.insertBefore(banner, root.firstChild);
+        }
+      }
+
+      // 2. If we are at Board Exam Class Grid, prepend "🌐 All Classes (সবার জন্য)" card
+      if (root.innerHTML.includes('Board Exam — Select Class') && !root.innerHTML.includes("v52SelectGroup('ALL')")) {
+        const grid = root.querySelector('.v52-grid');
+        if (grid) {
+          const allCnt = (classesContent || []).filter(c => String(c.targetClass || '').toUpperCase() === 'ALL').length;
+          const allCard = document.createElement('div');
+          allCard.className = 'v52-folder-card';
+          allCard.style.cssText = 'border-color:var(--accent);background:var(--accent-soft);';
+          allCard.onclick = () => v52SelectGroup('ALL');
+          allCard.innerHTML = `
+            <div class="v52-folder-ic">🌐</div>
+            <div class="v52-folder-name">All Classes (সবার জন্য)</div>
+            <div class="v52-folder-meta">${allCnt} Items</div>
+          `;
+          grid.insertBefore(allCard, grid.firstChild);
+        }
+      }
+
+      // 3. Add "⭐ Pin First" button on every video card so teacher can set ANY video as Featured First Video
+      const fidNow = getFeaturedVideoId();
+      root.querySelectorAll('.v52-vid-acts').forEach(actBar => {
+        const edBtn = actBar.querySelector("button[onclick^='v52OpenEditItem']");
+        if (!edBtn || actBar.querySelector('.v53-feat-btn')) return;
+        const m = edBtn.getAttribute('onclick').match(/'([^']+)'/);
+        if (!m) return;
+        const cid = m[1];
+        const isFeat = cid === fidNow;
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'btn-sm v53-feat-btn';
+        pinBtn.style.cssText = isFeat
+          ? 'background:#f59e0b;color:#061121;'
+          : 'background:var(--bg-card);color:var(--accent-light);border:1px solid var(--accent-border);';
+        pinBtn.textContent = isFeat ? '⭐ Featured ✓' : '⭐ সবার জন্য';
+        pinBtn.onclick = () => v53SetFeaturedVideo(cid);
+        actBar.appendChild(pinBtn);
+      });
+    };
+  }
 })();
 </script>
 
