@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Noto+Serif+Bengali:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800&family=Raleway:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Tiro+Bangla&display=swap" rel="stylesheet">
   <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
   async function forceClearAppCache() {
@@ -776,35 +776,13 @@
     </button>
 
     <!-- THEME STUDIO INSIDE SIDEBAR -->
-    <details class="theme-accordion">
-      <summary>
-        <span class="side-left">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-          App Theme Studio
-        </span>
-        <span>▾</span>
-      </summary>
-      <div class="theme-acc-body">
-        <div class="auto-row">
-          <div>
-            <div style="font-size:12px;font-weight:800;color:var(--text);">Auto-Change Theme</div>
-            <div style="font-size:10px;color:var(--muted);">প্রতিবার খুললে নতুন থিম</div>
-          </div>
-          <button id="autoThemeBtn" class="switch-pill off" onclick="toggleAutoTheme()">OFF</button>
-        </div>
-        <div class="theme-list" id="themeGrid"></div>
-        <div style="font-size:11px;font-weight:800;color:var(--accent-light);margin-bottom:6px;">Custom Theme</div>
-        <div class="color-row">
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">BG</div><input type="color" id="custBg" value="#0b132b"></div>
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">Card</div><input type="color" id="custCard" value="#1c2541"></div>
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">Accent</div><input type="color" id="custAcc" value="#f59e0b"></div>
-        </div>
-        <div class="row-2">
-          <select id="custMode" style="padding:7px;font-size:11.5px;"><option value="auto">Auto Contrast</option><option value="day">Day (Light)</option><option value="night">Night (Dark)</option></select>
-          <button type="button" class="btn btn-accent" style="padding:7px;font-size:11.5px;" onclick="applyCustomTheme()">Apply</button>
-        </div>
-      </div>
-    </details>
+    <button type="button" class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openThemeFontStudio()">
+      <span class="side-left">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        Theme &amp; Font Studio
+      </span>
+      <span class="side-pill">PRO</span>
+    </button>
 
     <button id="sideNotifBtn" class="side-item" onclick="requestNotifPerm(true)">
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Phone Notifications</span>
@@ -812,8 +790,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v61)</span>
-      <span class="side-pill">v61</span>
+      <span class="side-left">🔄 Force Refresh App (v62)</span>
+      <span class="side-pill">v62</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1697,7 +1675,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v61_smart_back_nav_and_premium_bw_theme';
+    const UI_BUILD = 'ucc_teacher_v62_big_theme_font_studio_day_night';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2004,7 +1982,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=61').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=62').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -11144,7 +11122,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <style>
   /* ===== V61: PREMIUM MONOCHROME TYPOGRAPHY & LUXURY POLISH ===== */
   * {
-    font-family: 'Outfit', 'Hind Siliguri', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-family: var(--app-font, 'Outfit', 'Hind Siliguri', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif) !important;
   }
   .dash-welcome, .brand-rotator-text, .cc-title, .st-name, .card-title, .subpage-title {
     letter-spacing: -0.02em;
@@ -11267,7 +11245,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (typeof THEMES === 'object') {
     // Replace old themes with Premium Themes
-    Object.keys(THEMES).forEach(k => delete THEMES[k]);
+    // Preserved all themes for V62 Theme & Font Studio
     Object.assign(THEMES, PREMIUM_THEMES_V61);
     if (Array.isArray(THEME_KEYS)) {
       THEME_KEYS.length = 0;
@@ -11362,6 +11340,615 @@ document.addEventListener('DOMContentLoaded', function () {
       try { window.history.pushState({ app: true }, ''); } catch (e) {}
     }
   }, true);
+})();
+</script>
+
+
+<style>
+  /* ===== V62: BIG PREMIUM THEME & FONT STUDIO PANEL ===== */
+  #themeStudioModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 220;
+    background: rgba(2, 8, 18, 0.80);
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #themeStudioModal.open { display: flex; }
+  .ts-sheet {
+    width: 100%;
+    max-width: 580px;
+    height: 90vh;
+    max-height: 90vh;
+    background: var(--bg-solid);
+    border-top: 2.5px solid var(--accent);
+    border-radius: 26px 26px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+    animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ts-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-card);
+  }
+  .ts-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px 28px;
+  }
+  .ts-mode-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .ts-mode-btn {
+    padding: 12px 10px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .ts-mode-btn:active { transform: scale(0.96); }
+  .ts-mode-btn.active {
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.22);
+  }
+  .ts-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: var(--bg-subcard);
+    padding: 5px;
+    border-radius: 15px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .ts-tab {
+    padding: 11px 8px;
+    border-radius: 11px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .ts-tab.active {
+    background: var(--bg-card);
+    color: var(--accent-light);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    border: 1px solid var(--accent-border);
+  }
+  .ts-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 11px;
+    margin-bottom: 16px;
+  }
+  .ts-theme-card {
+    position: relative;
+    border-radius: 18px;
+    border: 2px solid var(--border);
+    background: var(--bg-card);
+    padding: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.13s ease, border-color 0.15s ease;
+    overflow: hidden;
+  }
+  .ts-theme-card:active { transform: scale(0.95); }
+  .ts-theme-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .ts-theme-banner {
+    height: 44px;
+    border-radius: 12px;
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  .ts-dot-pair {
+    display: flex;
+    gap: 4px;
+  }
+  .ts-dot-pair span {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.7);
+  }
+  .ts-theme-name {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .ts-theme-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .ts-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+  }
+  .ts-font-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ts-font-card {
+    border-radius: 16px;
+    border: 2px solid var(--border);
+    background: var(--bg-card);
+    padding: 14px 15px;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .ts-font-card:active { transform: scale(0.97); }
+  .ts-font-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+</style>
+
+<!-- BIG THEME & FONT STUDIO MODAL -->
+<div id="themeStudioModal" onclick="if(event.target===this) closeThemeFontStudio()">
+  <div class="ts-sheet">
+    <div class="ts-header">
+      <div>
+        <div style="font-size:18px;font-weight:800;color:var(--accent-light);">🎨 Theme &amp; Font Studio</div>
+        <div style="font-size:11.5px;color:var(--muted);font-weight:600;">যেকোনো থিম + Day/Night মোড + প্রিমিয়াম ফন্ট</div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeThemeFontStudio()">✕</button>
+    </div>
+
+    <div class="ts-body">
+      <!-- UNIVERSAL DAY / NIGHT MODE SWITCHER -->
+      <div class="ts-mode-bar">
+        <button type="button" id="tsBtnLight" class="ts-mode-btn" onclick="setStudioDayNight('light')">☀️ Day (Light Mode)</button>
+        <button type="button" id="tsBtnDark" class="ts-mode-btn" onclick="setStudioDayNight('dark')">🌙 Night (Dark Mode)</button>
+      </div>
+
+      <!-- BIG TABS: THEMES vs FONTS -->
+      <div class="ts-tabs">
+        <button type="button" id="tsTabThemes" class="ts-tab active" onclick="switchStudioTab('themes')">🎨 Premium Themes</button>
+        <button type="button" id="tsTabFonts" class="ts-tab" onclick="switchStudioTab('fonts')">🔤 Stylish Fonts</button>
+      </div>
+
+      <!-- PANE 1: THEMES -->
+      <div id="tsPaneThemes">
+        <div class="ts-theme-grid" id="tsThemeGrid"></div>
+
+        <div class="card" style="padding:13px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--text);">🔄 Auto-Change Theme</div>
+              <div style="font-size:11px;color:var(--muted);">প্রতিবার অ্যাপ খুললে অটোমেটিক নতুন থিম আসবে</div>
+            </div>
+            <button type="button" id="autoThemeBtnV62" class="switch-pill off" onclick="toggleAutoThemeV62()">OFF</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:13px;margin-bottom:6px;">
+          <div style="font-size:13px;font-weight:800;color:var(--accent-light);margin-bottom:8px;">🎯 Custom Color Theme (নিজের পছন্দের রঙ)</div>
+          <div class="color-row">
+            <div class="color-box"><div style="font-size:10px;color:var(--muted);">Background</div><input type="color" id="custBgV62" value="#0b132b"></div>
+            <div class="color-box"><div style="font-size:10px;color:var(--muted);">Card</div><input type="color" id="custCardV62" value="#1c2541"></div>
+            <div class="color-box"><div style="font-size:10px;color:var(--muted);">Accent</div><input type="color" id="custAccV62" value="#f59e0b"></div>
+          </div>
+          <button type="button" class="btn btn-accent" style="padding:10px;font-size:13px;margin-top:6px;" onclick="applyCustomThemeV62()">✨ Apply Custom Theme</button>
+        </div>
+      </div>
+
+      <!-- PANE 2: FONTS -->
+      <div id="tsPaneFonts" style="display:none;">
+        <div class="ts-font-list" id="tsFontList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== V62: UNIVERSAL DAY/NIGHT ENGINE + 13 PREMIUM & COLORFUL THEMES + 10 STYLISH FONTS =====
+(function () {
+  const PALETTES_V62 = {
+    emerald_clean: {
+      name: 'Emerald Clean', sub: 'ক্লাসিক ইউ.সি.সি টিল',
+      header: '#0f766e', heroGrad: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
+      accent: '#0d9488', accentLightDay: '#0f766e', accentLightDark: '#2dd4bf',
+      accentGrad: 'linear-gradient(135deg, #14b8a6 0%, #0f766e 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #065f46 0%, #03221c 55%, #021411 100%)',
+      darkSolid: '#03221c', darkCard: 'linear-gradient(180deg, #08332b 0%, #052620 100%)',
+      lightBg: 'linear-gradient(180deg, #f0fdfa 0%, #ffffff 50%, #f8fafc 100%)', lightSolid: '#f0fdfa',
+      dots: ['#0f766e', '#14b8a6']
+    },
+    bjp_saffron: {
+      name: 'Saffron Blaze (BJP)', sub: 'গেরুয়া ও কমলা প্রিমিয়াম',
+      header: '#ea580c', heroGrad: 'linear-gradient(135deg, #ea580c 0%, #f97316 60%, #15803d 100%)',
+      accent: '#f97316', accentLightDay: '#c2410c', accentLightDark: '#fdba74',
+      accentGrad: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #431407 0%, #1a0b05 55%, #0c0604 100%)',
+      darkSolid: '#140905', darkCard: 'linear-gradient(180deg, #27130a 0%, #1b0d07 100%)',
+      lightBg: 'linear-gradient(180deg, #fff7ed 0%, #ffffff 50%, #ffedd5 100%)', lightSolid: '#fff7ed',
+      dots: ['#ea580c', '#16a34a']
+    },
+    tmc_tricolor: {
+      name: 'Grassroot Green-Blue (TMC)', sub: 'তৃণমূল সবুজ ও নীল',
+      header: '#15803d', heroGrad: 'linear-gradient(135deg, #16a34a 0%, #0284c7 100%)',
+      accent: '#16a34a', accentLightDay: '#15803d', accentLightDark: '#4ade80',
+      accentGrad: 'linear-gradient(135deg, #22c55e 0%, #0284c7 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #064e3b 0%, #061b26 55%, #030e17 100%)',
+      darkSolid: '#051722', darkCard: 'linear-gradient(180deg, #0a2536 0%, #071b28 100%)',
+      lightBg: 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 50%, #f0f9ff 100%)', lightSolid: '#f0fdf4',
+      dots: ['#16a34a', '#0284c7']
+    },
+    cpim_red: {
+      name: 'Red Revolution (CPIM)', sub: 'লাল ও সাদা প্রিমিয়াম',
+      header: '#b91c1c', heroGrad: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
+      accent: '#dc2626', accentLightDay: '#b91c1c', accentLightDark: '#fca5a5',
+      accentGrad: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #450a0a 0%, #180608 55%, #0a0304 100%)',
+      darkSolid: '#140507', darkCard: 'linear-gradient(180deg, #260a0d 0%, #1b0709 100%)',
+      lightBg: 'linear-gradient(180deg, #fef2f2 0%, #ffffff 50%, #fee2e2 100%)', lightSolid: '#fef2f2',
+      dots: ['#dc2626', '#ffffff']
+    },
+    royal_gold: {
+      name: 'Royal Navy & Gold', sub: 'রয়্যাল নেভি ও সোনালি',
+      header: '#0b1933', heroGrad: 'linear-gradient(135deg, #1b3661 0%, #0b1933 100%)',
+      accent: '#d4af37', accentLightDay: '#9a6b0e', accentLightDark: '#fae094',
+      accentGrad: 'linear-gradient(135deg, #f8df8c 0%, #d4af37 55%, #b08218 100%)', accentText: '#061121',
+      darkBg: 'radial-gradient(circle at 85% 0%, #12294d 0%, #061121 50%, #040b16 100%)',
+      darkSolid: '#061121', darkCard: 'linear-gradient(180deg, #10223e 0%, #0b192f 100%)',
+      lightBg: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 50%, #fefce8 100%)', lightSolid: '#f8fafc',
+      dots: ['#0b1933', '#d4af37']
+    },
+    premium_bw: {
+      name: 'Monochrome Noir (B&W)', sub: 'পিওর সাদা ও কালো',
+      header: '#09090b', heroGrad: 'linear-gradient(135deg, #18181b 0%, #000000 100%)',
+      accent: '#18181b', accentLightDay: '#09090b', accentLightDark: '#ffffff',
+      accentGrad: 'linear-gradient(135deg, #27272a 0%, #09090b 100%)', accentText: '#ffffff',
+      accentGradDark: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)', accentTextDark: '#050507',
+      darkBg: 'radial-gradient(circle at 85% 0%, #1f2026 0%, #070709 50%, #000000 100%)',
+      darkSolid: '#050507', darkCard: 'linear-gradient(180deg, #141519 0%, #0c0d10 100%)',
+      lightBg: 'linear-gradient(180deg, #fafafa 0%, #ffffff 50%, #f4f4f5 100%)', lightSolid: '#ffffff',
+      dots: ['#000000', '#ffffff']
+    },
+    midnight_black: {
+      name: 'Midnight Black & Amber', sub: 'ব্ল্যাক ও অ্যাম্বার গোল্ড',
+      header: '#111113', heroGrad: 'linear-gradient(135deg, #27272a 0%, #09090b 100%)',
+      accent: '#f59e0b', accentLightDay: '#b45309', accentLightDark: '#fcd34d',
+      accentGrad: 'linear-gradient(135deg, #fcd34d 0%, #f59e0b 60%, #d97706 100%)', accentText: '#09090b',
+      darkBg: 'radial-gradient(circle at 80% 0%, #1c1917 0%, #09090b 55%, #000000 100%)',
+      darkSolid: '#000000', darkCard: 'linear-gradient(180deg, #18181b 0%, #111113 100%)',
+      lightBg: 'linear-gradient(180deg, #fffbeb 0%, #ffffff 50%, #f8fafc 100%)', lightSolid: '#fffbeb',
+      dots: ['#09090b', '#f59e0b']
+    },
+    emerald_gold: {
+      name: 'Emerald & Gold', sub: 'পান্না সবুজ ও সোনালি',
+      header: '#04392c', heroGrad: 'linear-gradient(135deg, #065f46 0%, #022c22 100%)',
+      accent: '#d4af37', accentLightDay: '#065f46', accentLightDark: '#fde68a',
+      accentGrad: 'linear-gradient(135deg, #fde68a 0%, #d4af37 100%)', accentText: '#022c22',
+      darkBg: 'radial-gradient(circle at 80% 0%, #065f46 0%, #022c22 55%, #011c16 100%)',
+      darkSolid: '#022c22', darkCard: 'linear-gradient(180deg, #064e3b 0%, #04392c 100%)',
+      lightBg: 'linear-gradient(180deg, #ecfdf5 0%, #ffffff 50%, #fefce8 100%)', lightSolid: '#ecfdf5',
+      dots: ['#064e3b', '#d4af37']
+    },
+    royal_purple: {
+      name: 'Royal Purple', sub: 'রয়্যাল পার্পল ও ম্যাজেন্টা',
+      header: '#4c1d95', heroGrad: 'linear-gradient(135deg, #6d28d9 0%, #3b0764 100%)',
+      accent: '#a855f7', accentLightDay: '#6b21a8', accentLightDark: '#e9d5ff',
+      accentGrad: 'linear-gradient(135deg, #c084fc 0%, #7c3aed 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 85% 0%, #4c1d95 0%, #1e1035 55%, #120822 100%)',
+      darkSolid: '#1e1035', darkCard: 'linear-gradient(180deg, #2e1852 0%, #22113d 100%)',
+      lightBg: 'linear-gradient(180deg, #faf5ff 0%, #ffffff 50%, #f3e8ff 100%)', lightSolid: '#faf5ff',
+      dots: ['#4c1d95', '#e879f9']
+    },
+    ocean_white: {
+      name: 'Ocean Blue', sub: 'আকাশি ও সমুদ্র নীল',
+      header: '#0369a1', heroGrad: 'linear-gradient(135deg, #0369a1 0%, #0284c7 60%, #0ea5e9 100%)',
+      accent: '#0284c7', accentLightDay: '#0369a1', accentLightDark: '#7dd3fc',
+      accentGrad: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #0c4a6e 0%, #061b2b 55%, #030e17 100%)',
+      darkSolid: '#061b2b', darkCard: 'linear-gradient(180deg, #0b2942 0%, #071e31 100%)',
+      lightBg: 'linear-gradient(180deg, #f0f9ff 0%, #ffffff 50%, #e0f2fe 100%)', lightSolid: '#f0f9ff',
+      dots: ['#0284c7', '#38bdf8']
+    },
+    crimson_cream: {
+      name: 'Crimson & Rose', sub: 'গোলাপি ও ক্রিমসন',
+      header: '#9f1239', heroGrad: 'linear-gradient(135deg, #be123c 0%, #e11d48 100%)',
+      accent: '#e11d48', accentLightDay: '#9f1239', accentLightDark: '#fda4af',
+      accentGrad: 'linear-gradient(135deg, #fb7185 0%, #be123c 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #4c0519 0%, #1c050d 55%, #0d0206 100%)',
+      darkSolid: '#18050b', darkCard: 'linear-gradient(180deg, #2d0a16 0%, #200710 100%)',
+      lightBg: 'linear-gradient(180deg, #fff1f2 0%, #ffffff 50%, #ffe4e6 100%)', lightSolid: '#fff1f2',
+      dots: ['#9f1239', '#fb7185']
+    },
+    cyber_indigo: {
+      name: 'Cyber Neon Indigo', sub: 'নিওন ইন্ডিগো ও সায়ান',
+      header: '#312e81', heroGrad: 'linear-gradient(135deg, #4338ca 0%, #06b6d4 100%)',
+      accent: '#6366f1', accentLightDay: '#3730a3', accentLightDark: '#a5b4fc',
+      accentGrad: 'linear-gradient(135deg, #6366f1 0%, #06b6d4 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 85% 0%, #1e1b4b 0%, #090b1a 55%, #04050d 100%)',
+      darkSolid: '#090b1a', darkCard: 'linear-gradient(180deg, #131630 0%, #0d1024 100%)',
+      lightBg: 'linear-gradient(180deg, #eef2ff 0%, #ffffff 50%, #ecfeff 100%)', lightSolid: '#eef2ff',
+      dots: ['#4338ca', '#06b6d4']
+    },
+    sunset_coral: {
+      name: 'Sunset Coral Gold', sub: 'সানসেট কোরাল ও গোল্ড',
+      header: '#c2410c', heroGrad: 'linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%)',
+      accent: '#f43f5e', accentLightDay: '#be123c', accentLightDark: '#fdba74',
+      accentGrad: 'linear-gradient(135deg, #fb7185 0%, #f59e0b 100%)', accentText: '#ffffff',
+      darkBg: 'radial-gradient(circle at 80% 0%, #4c1d18 0%, #1c0c0d 55%, #0e0607 100%)',
+      darkSolid: '#170a0b', darkCard: 'linear-gradient(180deg, #291314 0%, #1d0d0e 100%)',
+      lightBg: 'linear-gradient(180deg, #fff1f2 0%, #ffffff 50%, #fffbeb 100%)', lightSolid: '#fff7ed',
+      dots: ['#f43f5e', '#f59e0b']
+    }
+  };
+
+  const FONTS_V62 = [
+    { id: 'outfit_hind', name: 'Outfit + Hind Siliguri', tag: 'Modern Stylish', css: "'Outfit', 'Hind Siliguri', sans-serif" },
+    { id: 'jakarta_hind', name: 'Plus Jakarta + Hind Siliguri', tag: 'Clean Executive', css: "'Plus Jakarta Sans', 'Hind Siliguri', sans-serif" },
+    { id: 'poppins_anek', name: 'Poppins + Anek Bangla', tag: 'Rounded Premium', css: "'Poppins', 'Anek Bangla', sans-serif" },
+    { id: 'space_anek', name: 'Space Grotesk + Anek Bangla', tag: 'Futuristic Tech', css: "'Space Grotesk', 'Anek Bangla', sans-serif" },
+    { id: 'playfair_noto', name: 'Playfair + Noto Serif Bangla', tag: 'Royal Classic', css: "'Playfair Display', 'Noto Serif Bengali', serif" },
+    { id: 'mont_hind', name: 'Montserrat + Hind Siliguri', tag: 'Bold Corporate', css: "'Montserrat', 'Hind Siliguri', sans-serif" },
+    { id: 'raleway_tiro', name: 'Raleway + Tiro Bangla', tag: 'Luxury Editorial', css: "'Raleway', 'Tiro Bangla', serif" },
+    { id: 'outfit_galada', name: 'Outfit + Galada Bangla', tag: 'Calligraphy Style', css: "'Outfit', 'Galada', 'Hind Siliguri', cursive" },
+    { id: 'poppins_noto', name: 'Poppins + Noto Serif Bangla', tag: 'Academic Heritage', css: "'Poppins', 'Noto Serif Bengali', serif" },
+    { id: 'mont_tiro', name: 'Montserrat + Tiro Bangla', tag: 'Magazine Pro', css: "'Montserrat', 'Tiro Bangla', serif" }
+  ];
+
+  const PALETTE_KEYS_V62 = Object.keys(PALETTES_V62);
+
+  function buildVarsForPalette(key, mode) {
+    const p = PALETTES_V62[key] || PALETTES_V62.emerald_clean;
+    const isDark = mode === 'dark';
+    const accGrad = (isDark && p.accentGradDark) ? p.accentGradDark : p.accentGrad;
+    const accText = (isDark && p.accentTextDark) ? p.accentTextDark : p.accentText;
+    return {
+      '--bg-page': isDark ? p.darkBg : p.lightBg,
+      '--bg-solid': isDark ? p.darkSolid : p.lightSolid,
+      '--bg-header': p.header,
+      '--dash-hero-top': p.header,
+      '--dash-hero-grad': p.heroGrad,
+      '--dash-hero-fg': '#ffffff',
+      '--hero-fg': '#ffffff',
+      '--bg-card': isDark ? p.darkCard : '#ffffff',
+      '--bg-subcard': isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.04)',
+      '--bg-input': isDark ? 'rgba(0, 0, 0, 0.35)' : '#ffffff',
+      '--bg-hero': p.heroGrad,
+      '--bg-nav': isDark ? 'rgba(9, 11, 18, 0.96)' : 'rgba(255, 255, 255, 0.97)',
+      '--accent': isDark ? (p.accentLightDark || p.accent) : p.accent,
+      '--accent-light': isDark ? p.accentLightDark : p.accentLightDay,
+      '--accent-grad': accGrad,
+      '--accent-text': accText,
+      '--accent-soft': isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.06)',
+      '--accent-border': isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.18)',
+      '--text': isDark ? '#ffffff' : '#0f172a',
+      '--text-2': isDark ? '#e2e8f0' : '#334155',
+      '--muted': isDark ? '#94a3b8' : '#64748b',
+      '--border': isDark ? 'rgba(255, 255, 255, 0.13)' : '#e2e8f0',
+      '--shadow-card': isDark ? '0 10px 28px rgba(0, 0, 0, 0.55)' : '0 8px 22px rgba(15, 23, 42, 0.08)'
+    };
+  }
+
+  function getSavedDayNight() {
+    return localStorage.getItem('ucc_day_night_v62') || 'dark';
+  }
+
+  window.applyPaletteV62 = function (key, showMsg = true) {
+    if (key === 'custom') {
+      try {
+        const cv = JSON.parse(localStorage.getItem('ucc_adm_custom_vars') || '{}');
+        if (Object.keys(cv).length) { applyThemeVars(cv); return; }
+      } catch (e) {}
+      key = 'emerald_clean';
+    }
+    if (!PALETTES_V62[key]) key = 'emerald_clean';
+    const mode = getSavedDayNight();
+    applyThemeVars(buildVarsForPalette(key, mode));
+    localStorage.setItem('ucc_adm_theme', key);
+    renderThemeStudioUI();
+    if (showMsg) toast(`🎨 ${PALETTES_V62[key].name} (${mode === 'dark' ? 'Night' : 'Day'})`);
+  };
+
+  window.setStudioDayNight = function (mode) {
+    localStorage.setItem('ucc_day_night_v62', mode === 'light' ? 'light' : 'dark');
+    const curTheme = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+    if (curTheme === 'custom') {
+      applyCustomThemeV62();
+    } else {
+      applyPaletteV62(curTheme, false);
+    }
+    toast(mode === 'light' ? '☀️ Day (Light Mode) চালু হয়েছে!' : '🌙 Night (Dark Mode) চালু হয়েছে!');
+  };
+
+  window.applyFontV62 = function (fontId, showMsg = true) {
+    const f = FONTS_V62.find(x => x.id === fontId) || FONTS_V62[0];
+    document.documentElement.style.setProperty('--app-font', f.css);
+    localStorage.setItem('ucc_app_font_v62', f.id);
+    renderThemeStudioUI();
+    if (showMsg) toast(`🔤 Font: ${f.name}`);
+  };
+
+  window.toggleAutoThemeV62 = function () {
+    const next = localStorage.getItem('ucc_adm_auto_theme') === 'ON' ? 'OFF' : 'ON';
+    localStorage.setItem('ucc_adm_auto_theme', next);
+    renderThemeStudioUI();
+    toast(`🔄 Auto-Change Theme: ${next}`);
+  };
+
+  window.applyCustomThemeV62 = function () {
+    const bg = document.getElementById('custBgV62').value;
+    const card = document.getElementById('custCardV62').value;
+    const acc = document.getElementById('custAccV62').value;
+    const isDark = getSavedDayNight() === 'dark';
+    const accIsBright = getColorBrightness(acc) > 165;
+    const heroFg = accIsBright ? '#0f172a' : '#ffffff';
+    const customVars = {
+      '--bg-page': bg, '--bg-solid': bg,
+      '--bg-header': acc, '--dash-hero-top': acc,
+      '--dash-hero-grad': `linear-gradient(180deg, ${acc} 0%, ${acc} 100%)`,
+      '--dash-hero-fg': heroFg, '--hero-fg': heroFg,
+      '--bg-card': card, '--bg-subcard': isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)', '--bg-input': card,
+      '--bg-hero': `linear-gradient(135deg, ${acc}, ${acc})`,
+      '--bg-nav': card, '--accent': acc, '--accent-light': isDark ? '#ffffff' : acc,
+      '--accent-grad': `linear-gradient(135deg, ${acc}, ${acc})`, '--accent-text': heroFg,
+      '--accent-soft': isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.07)', '--accent-border': acc,
+      '--text': isDark ? '#ffffff' : '#0f172a', '--text-2': isDark ? '#cbd5e1' : '#334155',
+      '--muted': isDark ? '#94a3b8' : '#64748b', '--border': isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)',
+      '--shadow-card': isDark ? '0 8px 24px rgba(0,0,0,0.45)' : '0 6px 20px rgba(15,23,42,0.08)'
+    };
+    applyThemeVars(customVars);
+    localStorage.setItem('ucc_adm_theme', 'custom');
+    localStorage.setItem('ucc_adm_custom_vars', JSON.stringify(customVars));
+    renderThemeStudioUI();
+    toast('✨ Custom Theme Applied!');
+  };
+
+  window.switchStudioTab = function (tab) {
+    document.getElementById('tsTabThemes').classList.toggle('active', tab === 'themes');
+    document.getElementById('tsTabFonts').classList.toggle('active', tab === 'fonts');
+    document.getElementById('tsPaneThemes').style.display = tab === 'themes' ? 'block' : 'none';
+    document.getElementById('tsPaneFonts').style.display = tab === 'fonts' ? 'block' : 'none';
+  };
+
+  window.renderThemeStudioUI = function () {
+    const mode = getSavedDayNight();
+    const bL = document.getElementById('tsBtnLight');
+    const bD = document.getElementById('tsBtnDark');
+    if (bL) bL.classList.toggle('active', mode === 'light');
+    if (bD) bD.classList.toggle('active', mode === 'dark');
+
+    const activeTheme = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+    const grid = document.getElementById('tsThemeGrid');
+    if (grid) {
+      grid.innerHTML = PALETTE_KEYS_V62.map(k => {
+        const p = PALETTES_V62[k];
+        const act = activeTheme === k;
+        return `
+          <button type="button" class="ts-theme-card ${act ? 'active' : ''}" onclick="applyPaletteV62('${k}')">
+            ${act ? '<span class="ts-check">✓</span>' : ''}
+            <div class="ts-theme-banner" style="background:${p.heroGrad};">
+              <div class="ts-dot-pair">
+                <span style="background:${p.dots[0]};"></span>
+                <span style="background:${p.dots[1]};"></span>
+              </div>
+            </div>
+            <div class="ts-theme-name">${p.name}</div>
+            <div class="ts-theme-sub">${p.sub}</div>
+          </button>`;
+      }).join('');
+    }
+
+    const activeFont = localStorage.getItem('ucc_app_font_v62') || 'outfit_hind';
+    const fBox = document.getElementById('tsFontList');
+    if (fBox) {
+      fBox.innerHTML = FONTS_V62.map(f => {
+        const act = activeFont === f.id;
+        return `
+          <button type="button" class="ts-font-card ${act ? 'active' : ''}" onclick="applyFontV62('${f.id}')">
+            <div style="min-width:0;">
+              <div style="font-family:${f.css} !important;font-size:17px;font-weight:800;color:var(--text);line-height:1.3;">U.C.C Institute • প্রলয় স্যার</div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:3px;font-weight:600;">${f.name} • <span style="color:var(--accent-light);">${f.tag}</span></div>
+            </div>
+            <span class="${act ? 'badge-ok' : 'side-pill'}" style="flex-shrink:0;">${act ? '✓ Active' : 'Apply'}</span>
+          </button>`;
+      }).join('');
+    }
+
+    const autoBtn = document.getElementById('autoThemeBtnV62');
+    if (autoBtn) {
+      const isOn = localStorage.getItem('ucc_adm_auto_theme') === 'ON';
+      autoBtn.textContent = isOn ? 'ON' : 'OFF';
+      autoBtn.className = 'switch-pill ' + (isOn ? 'on' : 'off');
+    }
+  };
+
+  window.openThemeFontStudio = function (defaultTab) {
+    closeSidebar();
+    renderThemeStudioUI();
+    switchStudioTab(defaultTab || 'themes');
+    document.getElementById('themeStudioModal').classList.add('open');
+    try { window.history.pushState({ app: true, studio: true }, ''); } catch (e) {}
+  };
+
+  window.closeThemeFontStudio = function () {
+    const m = document.getElementById('themeStudioModal');
+    if (m) m.classList.remove('open');
+  };
+
+  // Back button closes Theme & Font Studio cleanly
+  window.addEventListener('popstate', function (ev) {
+    const m = document.getElementById('themeStudioModal');
+    if (m && m.classList.contains('open')) {
+      ev.stopImmediatePropagation();
+      closeThemeFontStudio();
+      try { window.history.pushState({ app: true }, ''); } catch (e) {}
+    }
+  }, true);
+
+  // Initialize saved Theme, Day/Night Mode, and Font on startup
+  (function initV62Studio() {
+    const savedFont = localStorage.getItem('ucc_app_font_v62') || 'outfit_hind';
+    applyFontV62(savedFont, false);
+
+    if (localStorage.getItem('ucc_adm_auto_theme') === 'ON') {
+      let idx = Number(localStorage.getItem('ucc_adm_auto_idx') || 0);
+      const nextKey = PALETTE_KEYS_V62[idx % PALETTE_KEYS_V62.length];
+      localStorage.setItem('ucc_adm_auto_idx', String((idx + 1) % PALETTE_KEYS_V62.length));
+      applyPaletteV62(nextKey, false);
+      return;
+    }
+
+    let curT = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+    if (curT === 'premium_noir' || curT === 'premium_ivory') curT = 'premium_bw';
+    if (curT === 'premium_obsidian_gold') curT = 'midnight_black';
+    if (curT === 'saffron_white') curT = 'bjp_saffron';
+    applyPaletteV62(curT, false);
+  })();
 })();
 </script>
 
