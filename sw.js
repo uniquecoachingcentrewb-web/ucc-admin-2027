@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v60-offline-qr';
+const CACHE_NAME = 'ucc-teacher-v61-offline-qr';
 const CORE_ASSETS = [
   './',
   './index.html',
