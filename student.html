@@ -1531,7 +1531,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v54_featured_autoplay_home';
+    const UI_BUILD = 'ucc_student_v55_clean_serial_ucc_id';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -1540,7 +1540,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=64').catch(() => {});
       }
     } catch (e) {}
   })();
@@ -4219,11 +4219,25 @@
     localStorage.setItem('ucc_local_students_db', JSON.stringify(db));
   }
 
-  function generateUniqueStudentId(mob, track) {
-    const m4 = String(mob || '').replace(/\D/g, '').slice(-4) || '1000';
-    const r2 = String(Math.floor(10 + Math.random() * 89));
-    const prefix = String(track || '').toUpperCase() === 'COMPETITIVE' ? 'CMP' : 'UCC';
-    return `${prefix}${m4}${r2}`;
+  function generateUniqueStudentId(mob, track, serverStudentsList) {
+    let maxN = 0;
+    const scan = (idVal) => {
+      const m = String(idVal || '').trim().match(/^UCC(\d{1,4})$/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n >= 1 && n <= 9999) maxN = Math.max(maxN, n);
+      }
+    };
+    const pools = [
+      serverStudentsList || [],
+      JSON.parse(localStorage.getItem('ucc_students') || '[]'),
+      JSON.parse(localStorage.getItem('ucc_signup_students') || '[]'),
+      Object.values(JSON.parse(localStorage.getItem('ucc_local_st_db_v1') || '{}'))
+    ];
+    pools.forEach(arr => {
+      if (Array.isArray(arr)) arr.forEach(x => scan(x && x.id));
+    });
+    return 'UCC' + String(maxN + 1).padStart(3, '0');
   }
 
   // Override handleStudentSignup: Fresh isolated profile, zero old data mixing, saved locally & sent to server
@@ -4257,8 +4271,19 @@
     errEl.style.display = 'none';
     btn.disabled = true; btn.textContent = 'Creating Account...';
 
-    // Generate unique ID that will NOT collide with old UCC001 records
-    const newId = generateUniqueStudentId(mob, selectedAuthTrack);
+    // Fetch latest students from server so serial ID (UCC001, UCC002... UCC010... UCC100) stays exact!
+    let serverStList = [];
+    if (navigator.onLine) {
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 5000);
+        const r = await fetch(API_URL, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(tm);
+        const d = await r.json();
+        if (d && Array.isArray(d.students)) serverStList = d.students;
+      } catch (e) {}
+    }
+    const newId = generateUniqueStudentId(mob, selectedAuthTrack, serverStList);
     const freshStudent = {
       id: newId,
       name: name,
