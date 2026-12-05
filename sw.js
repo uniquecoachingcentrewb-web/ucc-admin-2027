@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v66-id-photo-print';
+const CACHE_NAME = 'ucc-teacher-v67-clean-del-full-edit';
 const CORE_ASSETS = [
   './',
   './index.html',
