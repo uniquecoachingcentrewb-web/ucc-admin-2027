@@ -1034,18 +1034,7 @@
     <button id="sideCompBatchBtn" class="side-item" style="display:none;" onclick="openPage('home')">
       <span class="side-left">🏫 School Classes</span>
     </button>
-    <!-- INSTRUCTIONS & SETTINGS AT TOP OF SIDEBAR -->
-    <details class="theme-accordion" open style="margin-top:0;margin-bottom:10px;">
-      <summary>
-        <span class="side-left">📘 নির্দেশিকা ও সেটিংস (Instructions)</span>
-        <span>▾</span>
-      </summary>
-      <div class="theme-acc-body" style="font-size:12px;color:var(--text-2);line-height:1.5;">
-        <div class="guide-step"><span class="guide-num">1</span><div><strong>লগইন / সাইন-আপ:</strong> নিজের Student ID ও মোবাইল নম্বর দিয়ে লগইন করো। নতুন হলে ওপরের <strong>📁 Sign Up</strong> আইকনে ট্যাপ করে অ্যাকাউন্ট বানাও।</div></div>
-        <div class="guide-step"><span class="guide-num">2</span><div><strong>ফ্রি ক্লাস ভিডিও:</strong> Nursery থেকে Class 12 পর্যন্ত সব ক্লাসের ভিডিও ফোল্ডার অনুযায়ী ফ্রি দেখতে পারবে।</div></div>
-        <div class="guide-step"><span class="guide-num">3</span><div><strong>ID কার্ড ও ফি রসিদ:</strong> প্রোফাইল ফটো সেট করে Smart QR ID Card এবং Paid মাসের রসিদ PDF/PNG ডাউনলোড করো।</div></div>
-      </div>
-    </details>
+    
     <button class="side-item" onclick="triggerPhotoUpload()">
       <span class="side-left">📷 Change My Profile Photo</span>
       <span class="side-pill">Photo</span>
@@ -1084,37 +1073,11 @@
       <span id="sideNotPill" class="side-pill">0</span>
     </button>
 
-    <!-- THEME STUDIO INSIDE SIDEBAR -->
-    <details class="theme-accordion">
-      <summary>
-        <span class="side-left">🎨 App Theme Studio</span>
-        <span>▾</span>
-      </summary>
-      <div class="theme-acc-body">
-        <div class="auto-row">
-          <div>
-            <div style="font-size:12px;font-weight:800;color:var(--text);">Auto-Change Theme</div>
-            <div style="font-size:10px;color:var(--muted);">প্রতিবার খুললে নতুন থিম</div>
-          </div>
-          <button id="autoThemeBtn" class="switch-pill off" onclick="toggleAutoTheme()">OFF</button>
-        </div>
-        <div class="theme-list" id="themeGrid"></div>
-        <div style="font-size:11px;font-weight:800;color:var(--accent-light);margin-bottom:6px;">Custom Theme</div>
-        <div class="color-row">
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">BG</div><input type="color" id="custBg" value="#0b132b"></div>
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">Card</div><input type="color" id="custCard" value="#1c2541"></div>
-          <div class="color-box"><div style="font-size:9.5px;color:var(--muted);">Accent</div><input type="color" id="custAcc" value="#f59e0b"></div>
-        </div>
-        <div class="row-2">
-          <select id="custMode" style="padding:7px;font-size:11.5px;"><option value="auto">Auto Contrast</option><option value="day">Day (Light)</option><option value="night">Night (Dark)</option></select>
-          <button type="button" class="btn btn-accent" style="padding:7px;font-size:11.5px;" onclick="applyCustomTheme()">Apply</button>
-        </div>
-      </div>
-    </details>
+    
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v54)</span>
-      <span class="side-pill">v54</span>
+      <span class="side-left">🔄 Force Refresh App (v58)</span>
+      <span class="side-pill">v58</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1531,7 +1494,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v55_clean_serial_ucc_id';
+    const UI_BUILD = 'ucc_student_v58_classic_simple';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -1882,17 +1845,9 @@
     updateAutoThemeUI();
   }
   function initTheme() {
-    if (localStorage.getItem('ucc_st_auto_theme') === 'ON') {
-      let idx = Number(localStorage.getItem('ucc_st_auto_idx') || 0);
-      const nextKey = THEME_KEYS[idx % THEME_KEYS.length];
-      localStorage.setItem('ucc_st_auto_idx', String((idx + 1) % THEME_KEYS.length));
-      selectPresetTheme(nextKey, false); return;
-    }
-    const saved = localStorage.getItem('ucc_st_theme') || 'emerald_clean';
-    if (saved === 'custom') {
-      try { applyThemeVars(JSON.parse(localStorage.getItem('ucc_st_custom_vars') || '{}')); return; } catch(e){}
-    }
-    selectPresetTheme(saved, false);
+    localStorage.setItem('ucc_st_auto_theme', 'OFF');
+    localStorage.setItem('ucc_st_theme', 'emerald_clean');
+    selectPresetTheme('emerald_clean', false);
   }
   initTheme();
 
@@ -1944,7 +1899,7 @@
   window.addEventListener('online', () => { updateNetUI(); if (stAuth) refreshStudentData(true); });
   window.addEventListener('offline', updateNetUI);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine && stAuth) refreshStudentData(true); });
-  setInterval(() => { if (!document.hidden && navigator.onLine && stAuth) refreshStudentData(true); }, 18000);
+  // V57: single smart silent sync handled in V57 block (no blinking)
 
   window.history.pushState({ stApp: true }, '');
   window.addEventListener('popstate', () => {
@@ -3458,19 +3413,7 @@
   renderAllStudentUI = function() {
     _origRenderAllSt();
     renderPrimaryAndCustomFolders();
-    const bannerWrap = document.getElementById('dashBottomBannerWrap');
-    if (bannerWrap && stData && stData.student) {
-      const uTime = formatUsageDuration(activeSessionSeconds);
-      bannerWrap.insertAdjacentHTML('beforeend', `
-        <div class="card" style="margin-top:12px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);">⏱️ Today's App Study Time: ${uTime}</div>
-            <div style="font-size:11px;color:var(--muted);">Active session tracked for study progress</div>
-          </div>
-          <span class="badge-ok">${stData.student.track === 'COMPETITIVE' ? 'Competitive' : (stData.student.studentClass || 'Board')}</span>
-        </div>
-      `);
-    }
+    // V58: Keep Home screen clean & simple (no extra study-time clutter)
   };
 
 
@@ -5276,12 +5219,163 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   };
 
-  // Auto-check every 20 seconds while app is open & online
+  // V57: replaced with smart non-blinking sync below
+})();
+</script>
+
+
+<style>
+  /* V57: Stop annoying blinking/flickering on background sync */
+  .dash-tile, .dash-stat-card, .dash-hero, .dash-highlight-banner {
+    animation: none !important;
+  }
+</style>
+<script>
+// ===== V57: ZERO-BLINK SMART SYNC + ISOLATED PHOTO PER STUDENT + CLEAN ATTENDANCE COUNT =====
+(function () {
+  function getStPhotoKeyV57(st) {
+    if (!st || !st.id) return '';
+    const idU = String(st.id).trim().toUpperCase();
+    const mob = String(st.mobile || '').replace(/\D/g, '').slice(-10);
+    return mob ? ('ucc_st_photo_v57_' + idU + '_' + mob) : ('ucc_st_photo_v57_' + idU);
+  }
+
+  // 1. Isolate student photo by ID + Mobile so a new student reusing an old ID NEVER sees the old photo!
+  window.getStudentPhotoUrl = function (st) {
+    if (!st) return '';
+    const key = getStPhotoKeyV57(st);
+    const loc = key ? localStorage.getItem(key) : '';
+    if (loc) return loc;
+    if (st.photo && String(st.photo).startsWith('http')) return st.photo;
+    return '';
+  };
+
+  window.handleStudentPhotoSelected = function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !stData || !stData.student) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const size = 280;
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = c.toDataURL('image/jpeg', 0.86);
+        const key = getStPhotoKeyV57(stData.student);
+        if (key) localStorage.setItem(key, dataUrl);
+        renderAllStudentUI();
+        toast('📷 প্রোফাইল ফটো সেভ হয়েছে!');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  // 2. Sanitize stale attendance counts for newly created IDs (ignore old deleted student's attendance before admissionDate!)
+  function sanitizeStAttendanceV57(data) {
+    if (!data || !data.student) return data;
+    const adm = String(data.student.admissionDate || '').trim();
+    if (!adm || adm.length < 10) return data;
+    const admDate = new Date(adm + 'T00:00:00');
+    const now = new Date();
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (isNaN(admDate.getTime())) return data;
+
+    // If server returned raw attendance array, filter strictly >= admissionDate
+    if (Array.isArray(data.attendance)) {
+      const validAtt = data.attendance.filter(a => a && String(a.date || '') >= adm);
+      data.presentDays = new Set(validAtt.map(a => a.date)).size;
+    } else {
+      const daysSinceAdm = Math.floor((todayDate.getTime() - admDate.getTime()) / 86400000) + 1;
+      const rawPres = Number(data.presentDays) || 0;
+      const rawAbs = Number(data.absentDays) || 0;
+      if (daysSinceAdm <= 0) {
+        data.presentDays = 0;
+        data.absentDays = 0;
+      } else if (rawPres > daysSinceAdm) {
+        // Stale count from a previously deleted student with the same ID!
+        data.presentDays = 0;
+        data.absentDays = 0;
+      } else if (rawAbs > daysSinceAdm) {
+        data.absentDays = Math.max(0, daysSinceAdm - rawPres);
+      }
+    }
+    return data;
+  }
+
+  // 3. Zero-Blink Smart Sync: ONLY re-render UI when server data actually changes!
+  let _lastStSigV57 = '';
+  function computeStSigV57(d) {
+    if (!d || !d.student) return '';
+    const s = d.student;
+    return [
+      s.id, s.name, s.studentClass, s.mobile, s.admissionDate, s.totalDue,
+      JSON.stringify(s.months || {}),
+      d.presentDays || 0, d.absentDays || 0, d.dueLock || 'ON',
+      (d.classesContent || []).length,
+      (d.notices || []).length,
+      (d.payments || []).length,
+      (d.requests || []).length
+    ].join('|');
+  }
+
+  const _origRefreshV57 = window.refreshStudentData;
+  window.refreshStudentData = async function (silent = false) {
+    if (!stAuth || !navigator.onLine) {
+      if (!silent) toast('Offline mode — cached data shown.');
+      return;
+    }
+    const btn = document.getElementById('syncBtn');
+    if (btn && !silent) btn.classList.add('spin');
+    try {
+      const res = await fetch(`${API_URL}?mode=student&id=${encodeURIComponent(stAuth.id)}&mobile=${encodeURIComponent(stAuth.mobile)}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.status === 'ok' && data.student) {
+        const curTrack = (stData && stData.student && stData.student.track) || stAuth.track || 'BOARD';
+        const merged = sanitizeStAttendanceV57({ ...data, student: { ...data.student, track: curTrack } });
+        const newSig = computeStSigV57(merged);
+        stData = merged;
+        localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData));
+        // Only re-render if something actually changed OR user tapped Sync manually!
+        if (!silent || newSig !== _lastStSigV57) {
+          _lastStSigV57 = newSig;
+          if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+        }
+        if (!silent && typeof toast === 'function') toast('Updated ✓');
+      } else if (data && (data.status === 'error' || !data.student)) {
+        const delId = String(stAuth.id || '').toUpperCase();
+        try {
+          const signups = JSON.parse(localStorage.getItem('ucc_signup_students') || '[]') || [];
+          localStorage.setItem('ucc_signup_students', JSON.stringify(signups.filter(x => x && String(x.id || '').toUpperCase() !== delId)));
+        } catch (e) {}
+        if (typeof logoutStudent === 'function') logoutStudent();
+        if (typeof toast === 'function') toast('🚫 আপনার আইডি ইনস্টিটিউট থেকে বাদ দেওয়া হয়েছে — লগআউট করা হলো!');
+      }
+    } catch (e) {
+      if (!silent && typeof toast === 'function') toast('Network slow — cached data shown.');
+    } finally {
+      if (btn) btn.classList.remove('spin');
+    }
+  };
+
+  // Single clean background check every 30 seconds (ZERO blinking!)
   setInterval(() => {
     if (!document.hidden && navigator.onLine && typeof stAuth !== 'undefined' && stAuth) {
       window.refreshStudentData(true);
     }
-  }, 20000);
+  }, 30000);
+
+  // Also sanitize cached stData immediately on load
+  if (typeof stData !== 'undefined' && stData && stData.student) {
+    stData = sanitizeStAttendanceV57(stData);
+    _lastStSigV57 = computeStSigV57(stData);
+  }
 })();
 </script>
 
