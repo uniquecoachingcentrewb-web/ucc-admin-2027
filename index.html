@@ -790,8 +790,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v63)</span>
-      <span class="side-pill">v63</span>
+      <span class="side-left">🔄 Force Refresh App (v64)</span>
+      <span class="side-pill">v64</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1675,7 +1675,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v63_auto_update_calendar_absent_fix';
+    const UI_BUILD = 'ucc_teacher_v64_clean_serial_ucc_id';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1982,7 +1982,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=63').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=64').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -2404,8 +2404,36 @@
     let totalPaid = 0; MONTHS.forEach(([k]) => { totalPaid += Number(s.months?.[k]) || 0; });
     return Math.max(0, monthsPassed * getClassMonthlyFee(s.studentClass) - totalPaid);
   }
+  function isCleanSerialUccId(id) {
+    const m = String(id || '').trim().match(/^UCC(\d{1,4})$/i);
+    if (!m) return false;
+    const n = parseInt(m[1], 10);
+    return n >= 1 && n <= 9999;
+  }
+  function getUccSerialNum(id) {
+    const m = String(id || '').trim().match(/^UCC(\d{1,4})$/i);
+    return m ? parseInt(m[1], 10) : 999999;
+  }
+  function sortStudentsBySerial(arr) {
+    return (arr || []).slice().sort((a, b) => {
+      const na = getUccSerialNum(a && a.id), nb = getUccSerialNum(b && b.id);
+      if (na !== nb) return na - nb;
+      return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
+    });
+  }
   function getNextStudentId() {
-    let maxNum = 0; students.forEach(s => { const m = String(s.id).match(/^UCC(\d+)$/i); if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10)); });
+    let maxNum = 0;
+    const scanId = (rawId) => {
+      const m = String(rawId || '').trim().match(/^UCC(\d{1,4})$/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n >= 1 && n <= 9999) maxNum = Math.max(maxNum, n);
+      }
+    };
+    (students || []).forEach(s => scanId(s && s.id));
+    (queue || []).forEach(q => {
+      if (q && q.type === 'addStudent' && q.data) scanId(q.data.id);
+    });
     return 'UCC' + String(maxNum + 1).padStart(3, '0');
   }
 
@@ -12469,6 +12497,133 @@ document.addEventListener('DOMContentLoaded', function () {
       try { window.history.pushState({ app: true }, ''); } catch (e) {}
     }
   }, true);
+})();
+</script>
+
+
+<script>
+// ===== V64: STRICT SERIAL UCC001, UCC002... UCC010... UCC100 ID ENGINE & SERIAL SORTING =====
+(function () {
+  // 1. Ensure Class Student List, Global Search, Due List & Result Dropdown are always sorted serially (UCC001 -> UCC002 -> ... -> UCC010 -> UCC100)
+  const _origRenderClassStV64 = window.renderClassStudents;
+  window.renderClassStudents = function () {
+    const q = (document.getElementById('classSearch') && document.getElementById('classSearch').value || '').toLowerCase().trim();
+    const list = sortStudentsBySerial(
+      (students || []).filter(s => s.studentClass === activeClass && (!q || s.name.toLowerCase().includes(q) || String(s.id || '').toLowerCase().includes(q)))
+    );
+    const box = document.getElementById('classStudentList');
+    if (box) box.innerHTML = list.length ? list.map(studentRowHtml).join('') : '<div class="card" style="text-align:center;color:var(--muted);">No students yet.</div>';
+  };
+
+  const _origRenderGlobalV64 = window.renderGlobalSearch;
+  window.renderGlobalSearch = function () {
+    const q = (document.getElementById('globalSearch') && document.getElementById('globalSearch').value || '').toLowerCase().trim();
+    const resBox = document.getElementById('globalSearchResults');
+    const grid = document.getElementById('classGrid');
+    if (!q) { if (resBox) resBox.innerHTML = ''; if (grid) grid.style.display = 'grid'; return; }
+    if (grid) grid.style.display = 'none';
+    const matches = sortStudentsBySerial(
+      (students || []).filter(s => s.name.toLowerCase().includes(q) || String(s.id || '').toLowerCase().includes(q) || (s.mobile || '').includes(q))
+    );
+    if (resBox) resBox.innerHTML = matches.length ? matches.map(studentRowHtml).join('') : '<div class="card" style="text-align:center;color:var(--muted);">No student found.</div>';
+  };
+
+  const _origRenderDueStV64 = window.renderDueClassStudents;
+  window.renderDueClassStudents = function () {
+    const list = sortStudentsBySerial(
+      (students || []).filter(s => s.studentClass === activeDueClass && (Number(s.totalDue) || 0) > 0)
+    );
+    const box = document.getElementById('dueStudentList');
+    if (box) box.innerHTML = list.length ? list.map(studentRowHtml).join('') : '<div class="card" style="text-align:center;color:var(--success);font-weight:700;">এই ক্লাসে কারোর কোনো ফি বাকি নেই ✓</div>';
+  };
+
+  // 2. Normalize any non-serial self-signup IDs before merging
+  const _origMergeV64 = window.mergeSelfSignupStudentsIntoMain;
+  window.mergeSelfSignupStudentsIntoMain = function () {
+    const signups = JSON.parse(localStorage.getItem('ucc_signup_students') || '[]');
+    if (!Array.isArray(signups) || !signups.length) return;
+    let changed = false;
+    signups.forEach(ns => {
+      if (!ns) return;
+      const rawId = String(ns.id || '').trim().toUpperCase();
+      const existsByMobName = (students || []).some(s =>
+        String(s.id || '').toUpperCase() === rawId ||
+        (ns.mobile && s.mobile === ns.mobile && String(s.name || '').toLowerCase() === String(ns.name || '').toLowerCase())
+      );
+      if (existsByMobName) return;
+
+      let cleanId = rawId;
+      if (!isCleanSerialUccId(cleanId) || (students || []).some(s => String(s.id || '').toUpperCase() === cleanId)) {
+        cleanId = getNextStudentId();
+        ns.id = cleanId;
+        changed = true;
+      }
+      students.push({
+        ...ns,
+        id: cleanId,
+        studentClass: CLASSES.includes(ns.studentClass) ? ns.studentClass : 'Class 10',
+        months: ns.months || {},
+        totalDue: Number(ns.totalDue) || 0
+      });
+    });
+    if (changed) localStorage.setItem('ucc_signup_students', JSON.stringify(signups));
+    saveLocal();
+  };
+
+  // 3. Super Admin 1-Click Tool to Fix Any Existing Weird/Non-Serial Student IDs
+  window.fixNonSerialStudentIdsV64 = async function () {
+    if (!isSuperAdmin()) { toast('শুধুমাত্র Super Admin এটি করতে পারবেন!'); return; }
+    const weird = (students || []).filter(s => !isCleanSerialUccId(s.id));
+    if (!weird.length) {
+      toast('✅ সমস্ত স্টুডেন্টের আইডি একদম ঠিক সিরিয়ালে (UCC001, UCC002...) আছে!');
+      return;
+    }
+    const preview = weird.slice(0, 5).map(s => `${s.name}: ${s.id}`).join('\n');
+    if (!confirm(`মোট ${weird.length} জন স্টুডেন্টের আইডি সিরিয়াল অনুযায়ী নয়:\n${preview}${weird.length > 5 ? '\n...' : ''}\n\nএদের সবাইকে সিরিয়াল অনুযায়ী (UCC001, UCC002...) ঠিক করে দেবেন?`)) return;
+
+    let fixedCount = 0;
+    for (const s of weird) {
+      const oldId = s.id;
+      const newId = getNextStudentId();
+      s.id = newId;
+      (attendance || []).forEach(a => { if (String(a.studentId).toUpperCase() === String(oldId).toUpperCase()) a.studentId = newId; });
+      (paymentLog || []).forEach(p => { if (String(p.studentId).toUpperCase() === String(oldId).toUpperCase()) p.studentId = newId; });
+      fixedCount++;
+      if (navigator.onLine) {
+        try {
+          await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'superEditStudent', oldStudentId: oldId, student: s })
+          });
+        } catch (e) {}
+      }
+    }
+    saveLocal();
+    renderAll();
+    toast(`✅ ${fixedCount} জন স্টুডেন্টের আইডি সিরিয়াল (UCC###) অনুযায়ী ঠিক করা হয়েছে!`);
+  };
+
+  // Add 1-click button inside Super Admin Control folder
+  function injectSerialIdFixBtnV64() {
+    const vCtrl = document.getElementById('saFolderView_control');
+    if (!vCtrl || document.getElementById('v64SerialFixCard')) return;
+    const card = document.createElement('div');
+    card.id = 'v64SerialFixCard';
+    card.className = 'card';
+    card.style.border = '1.5px solid var(--accent)';
+    card.innerHTML = `
+      <div class="card-title">🔢 Student Serial ID Checker (UCC001, UCC002...)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:9px;">কোনো স্টুডেন্টের আইডি এলোমেলো থাকলে ১ ক্লিকে সিরিয়াল অনুযায়ী (UCC001, UCC002... UCC010... UCC100) ঠিক করে নিন।</div>
+      <button type="button" class="btn btn-accent" onclick="fixNonSerialStudentIdsV64()">✨ Fix Non-Serial Student IDs</button>
+    `;
+    vCtrl.appendChild(card);
+  }
+  const _origRenderSaV64 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV64) _origRenderSaV64();
+    injectSerialIdFixBtnV64();
+  };
 })();
 </script>
 
