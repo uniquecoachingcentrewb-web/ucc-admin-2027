@@ -790,8 +790,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v64)</span>
-      <span class="side-pill">v64</span>
+      <span class="side-left">🔄 Force Refresh App (v66)</span>
+      <span class="side-pill">v66</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1675,7 +1675,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v64_clean_serial_ucc_id';
+    const UI_BUILD = 'ucc_teacher_v66_teacher_photo_qual_print_id';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1982,7 +1982,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=64').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=66').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -6625,7 +6625,7 @@
     toast(`✅ ${tidU}-এর ফিক্সড দিন সেভ ও সিঙ্ক হয়েছে!`);
   };
 
-  window.grantProxyPermissionV40 = function (e) {
+  window.grantProxyPermissionV40 = function (e) { if (document.getElementById('pxDateV59') && typeof window.grantProxyPermissionV59 === 'function') return window.grantProxyPermissionV59(e);
     e.preventDefault();
     const date = document.getElementById('pxDate').value;
     const forT = document.getElementById('pxForTeacher').value;
@@ -6706,10 +6706,10 @@
       <div class="card" style="border:1.5px solid #0284c7;">
         <div class="card-title">🔑 Proxy / Special Permission Pass (বদলি টিচার)</div>
         <form onsubmit="grantProxyPermissionV40(event)">
-          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDate" value="${today}" required></div>
+          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDateV42Old" value="${today}" required></div>
           <div class="row-2">
-            <div class="form-group"><label>কার বদলে (Absent Teacher)</label><select id="pxForTeacher">${tOpts}</select></div>
-            <div class="form-group"><label>কে আসবে (Proxy Teacher)</label><select id="pxByTeacher">${tOpts}</select></div>
+            <div class="form-group"><label>কার বদলে (Absent Teacher)</label><select id="pxForTeacherV42Old">${tOpts}</select></div>
+            <div class="form-group"><label>কে আসবে (Proxy Teacher)</label><select id="pxByTeacherV42Old">${tOpts}</select></div>
           </div>
           <button type="submit" class="btn btn-accent">✓ Grant Proxy Permission</button>
         </form>
@@ -10145,7 +10145,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (btn) btn.classList.toggle('active', t === tab);
       if (pane) pane.style.display = t === tab ? 'block' : 'none';
     });
-    if (tab === 'proxy') renderProxyPaneV56();
+    if (tab === 'proxy' && typeof window.renderProxyPaneV56 === 'function') window.renderProxyPaneV56();
   };
 
   // Stylish Big History Cards in #saSalaryLogList
@@ -10237,7 +10237,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }).catch(() => {});
       }
     }
-    renderProxyPaneV56();
+    if (typeof window.renderProxyPaneV56 === 'function') window.renderProxyPaneV56();
     toast('🗑️ বদলি (Proxy) ডিলিট হয়েছে!');
   };
 })();
@@ -12623,6 +12623,269 @@ document.addEventListener('DOMContentLoaded', function () {
   window.renderSuperAdmin = function () {
     if (_origRenderSaV64) _origRenderSaV64();
     injectSerialIdFixBtnV64();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V66: DUAL PHOTO UPLOAD (TEACHER SELF + SUPER ADMIN) + PRINT-READY PVC ID CARD WITH QUALIFICATION =====
+(function () {
+  function getQualV66(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    if (typeof window.getTeacherQualificationV53 === 'function') {
+      const q = window.getTeacherQualificationV53(tidU);
+      if (q) return q;
+    }
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_qual_v53') || '{}');
+      if (loc[tidU]) return loc[tidU];
+    } catch (e) {}
+    return '';
+  }
+
+  function getPhotoV66(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    if (typeof window.getTeacherPhotoV45 === 'function') {
+      const p = window.getTeacherPhotoV45(tidU);
+      if (p) return p;
+    }
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_photos_v45') || '{}');
+      if (loc[tidU]) return loc[tidU];
+    } catch (e) {}
+    return '';
+  }
+
+  // Unified High-Res Print-Ready Vertical PVC ID Card Builder (640 x 1000) — Photo + Qualification + Crisp QR (No Date)
+  window.buildProTeacherIdCardCanvasV66 = function (teacherId, callback) {
+    const tid = String(teacherId || '').toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid) || getCurrentUserObj();
+    if (!t) return;
+
+    const qual = getQualV66(tid);
+    const photo = getPhotoV66(tid);
+    const roleLabel = t.role === 'SUPER_ADMIN' ? 'DIRECTOR / FACULTY' : 'FACULTY MEMBER';
+
+    const W = 640, H = 1000;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = '#061121';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+
+    // Top Executive Navy Header
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(24, 24, W - 48, 175);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(24, 195, W - 48, 7);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fae094';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('U.C.C INSTITUTE', W / 2, 86);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura • W.B.', W / 2, 122);
+
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(W / 2 - 140, 142, 280, 36);
+    ctx.fillStyle = '#061121';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText(roleLabel, W / 2, 167);
+
+    function finishDraw(photoImg, qrImg) {
+      // Circular Photo or Initial
+      const cx = W / 2, cy = 295, r = 78;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      if (photoImg) {
+        ctx.clip();
+        ctx.drawImage(photoImg, cx - r, cy - r, r * 2, r * 2);
+      } else {
+        ctx.fillStyle = '#fae094';
+        ctx.font = 'bold 64px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(t.name || 'T').charAt(0).toUpperCase(), cx, cy + 22);
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Teacher Name & Education Qualification
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#061121';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillText(String(t.name || tid), W / 2, 424);
+
+      if (qual) {
+        ctx.fillStyle = '#0f766e';
+        ctx.font = 'bold 23px sans-serif';
+        ctx.fillText(qual, W / 2, 460);
+      }
+
+      // Details Box
+      const bx = 56, by = qual ? 482 : 458, bw = W - 112, bh = 152;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      const rows = [
+        ['ID Number :', tid],
+        ['Subject :', t.subjects || 'All Subjects'],
+        ['Mobile :', t.mobile || '-']
+      ];
+      let ry = by + 40;
+      rows.forEach(([lbl, val]) => {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText(lbl, bx + 22, ry);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 21px sans-serif';
+        ctx.fillText(String(val).slice(0, 26), bx + bw - 22, ry);
+        ry += 44;
+      });
+
+      // Crisp QR Code Box (Print-Ready)
+      const qrSize = 216;
+      const qx = (W - qrSize) / 2;
+      const qy = by + bh + 24;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(qx - 10, qy - 10, qrSize + 20, qrSize + 20);
+      ctx.strokeStyle = '#061121';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(qx - 10, qy - 10, qrSize + 20, qrSize + 20);
+      if (qrImg) ctx.drawImage(qrImg, qx, qy, qrSize, qrSize);
+
+      // Footer
+      ctx.fillStyle = '#061121';
+      ctx.fillRect(24, H - 72, W - 48, 48);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fae094';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('OFFICIAL IDENTITY CARD • SCAN QR FOR ATTENDANCE', W / 2, H - 41);
+
+      callback(c, tid);
+    }
+
+    const qrImg = new Image();
+    qrImg.crossOrigin = 'anonymous';
+    qrImg.onload = function () {
+      if (photo) {
+        const pImg = new Image();
+        pImg.crossOrigin = 'anonymous';
+        pImg.onload = () => finishDraw(pImg, qrImg);
+        pImg.onerror = () => finishDraw(null, qrImg);
+        pImg.src = photo;
+      } else {
+        finishDraw(null, qrImg);
+      }
+    };
+    qrImg.onerror = function () { finishDraw(null, null); };
+    qrImg.src = 'https://quickchart.io/qr?size=260&text=' + encodeURIComponent('TCH:' + tid);
+  };
+
+  // Override Download PNG & Direct Print to BOTH use the Vertical Print-Ready PVC ID Card (with Photo + Qualification + QR)
+  window.downloadTeacherQrIdCard = function (teacherId) {
+    toast('🪪 Print-Ready ID Card তৈরি হচ্ছে...');
+    window.buildProTeacherIdCardCanvasV66(teacherId, function (c, tid) {
+      const a = document.createElement('a');
+      a.download = `UCC_Teacher_ID_${tid}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      toast('✅ Print-Ready ID Card ডাউনলোড হয়েছে!');
+    });
+  };
+
+  window.printTeacherQrIdCard = function (teacherId) {
+    toast('🖨️ Print-Ready ID Card প্রস্তুত হচ্ছে...');
+    window.buildProTeacherIdCardCanvasV66(teacherId, function (c, tid) {
+      const dataUrl = c.toDataURL('image/png');
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(
+          '<html><head><title>Teacher ID Card - ' + tid + '</title>' +
+          '<style>body{margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f8fafc;}' +
+          'img{width:340px;max-width:100%;height:auto;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,0.22);}' +
+          '@media print{body{background:#fff;padding:0;}img{width:54mm;height:85.6mm;box-shadow:none;border-radius:0;}}</style></head>' +
+          '<body><img src="' + dataUrl + '" onload="setTimeout(function(){window.print();},260);"></body></html>'
+        );
+        win.document.close();
+      } else {
+        window.downloadTeacherQrIdCard(tid);
+      }
+    });
+  };
+
+  // Enhance Super Admin Teacher Detail Modal (V54) with Photo Upload + Print ID Card buttons!
+  const _origOpenTchDetailV66 = window.openTeacherDetailModalV54;
+  if (typeof _origOpenTchDetailV66 === 'function') {
+    window.openTeacherDetailModalV54 = function (tid) {
+      _origOpenTchDetailV66(tid);
+      const tidU = String(tid || '').toUpperCase();
+      const modal = document.getElementById('teacherDetailModalV54');
+      if (!modal) return;
+      const dlBtn = modal.querySelector('button[onclick^="downloadTeacherQrIdCard"]');
+      if (dlBtn && dlBtn.parentElement && !modal.querySelector('#v66SaPhotoPrintRow')) {
+        const photoData = getPhotoV66(tidU);
+        const row = document.createElement('div');
+        row.id = 'v66SaPhotoPrintRow';
+        row.className = 'row-2';
+        row.style.marginTop = '8px';
+        row.innerHTML = `
+          <button type="button" class="v54-big-btn" style="background:var(--accent-soft);color:var(--accent-light);border:1.5px solid var(--accent-border);padding:11px;font-size:13px;" onclick="triggerTeacherPhotoUpload('${tidU}')">
+            📷 ${photoData ? 'Change Photo' : 'Upload Photo'}
+          </button>
+          <button type="button" class="v54-big-btn" style="background:#061121;color:#fae094;padding:11px;font-size:13px;" onclick="printTeacherQrIdCard('${tidU}')">
+            🖨️ Print ID Card
+          </button>
+        `;
+        dlBtn.parentElement.insertBefore(row, dlBtn.nextSibling);
+      }
+    };
+  }
+
+  // Also ensure when photo finishes uploading, if Teacher Detail Modal is open, it refreshes immediately!
+  const _origTriggerPhotoV66 = window.triggerTeacherPhotoUpload;
+  window.triggerTeacherPhotoUpload = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    if (_origTriggerPhotoV66) _origTriggerPhotoV66(tidU);
+    const inp = document.getElementById('v45TchPhotoInp');
+    if (inp && !inp.dataset.v66Hooked) {
+      inp.dataset.v66Hooked = '1';
+      inp.addEventListener('change', function () {
+        setTimeout(() => {
+          const tdModal = document.getElementById('teacherDetailModalV54');
+          if (tdModal && tdModal.classList.contains('open') && typeof window.openTeacherDetailModalV54 === 'function') {
+            window.openTeacherDetailModalV54(tidU);
+          }
+          const myModal = document.getElementById('teacherMyQrModal');
+          if (myModal && myModal.classList.contains('open') && typeof window.openMyTeacherQrModal === 'function') {
+            window.openMyTeacherQrModal();
+          }
+        }, 450);
+      });
+    }
   };
 })();
 </script>
