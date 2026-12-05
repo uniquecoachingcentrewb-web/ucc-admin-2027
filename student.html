@@ -5238,5 +5238,52 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 
+
+<script>
+// ===== V56: AUTO-LOGOUT DELETED STUDENT IMMEDIATELY ON SYNC =====
+(function () {
+  const _origRefreshStV56 = window.refreshStudentData;
+  window.refreshStudentData = async function (silent = false) {
+    if (!stAuth || !navigator.onLine) {
+      if (typeof _origRefreshStV56 === 'function') return _origRefreshStV56(silent);
+      return;
+    }
+    const btn = document.getElementById('syncBtn');
+    if (btn && !silent) btn.classList.add('spin');
+    try {
+      const res = await fetch(`${API_URL}?mode=student&id=${encodeURIComponent(stAuth.id)}&mobile=${encodeURIComponent(stAuth.mobile)}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.status === 'ok' && data.student) {
+        const curTrack = (stData && stData.student && stData.student.track) || stAuth.track || 'BOARD';
+        stData = { ...data, student: { ...data.student, track: curTrack } };
+        localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData));
+        if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+        if (!silent && typeof toast === 'function') toast('Updated ✓');
+      } else if (data && (data.status === 'error' || !data.student)) {
+        // Student ID was deleted from Google Sheet -> force immediate logout & wipe local cache!
+        const delId = String(stAuth.id || '').toUpperCase();
+        try {
+          const signups = JSON.parse(localStorage.getItem('ucc_signup_students') || '[]') || [];
+          localStorage.setItem('ucc_signup_students', JSON.stringify(signups.filter(x => x && String(x.id || '').toUpperCase() !== delId)));
+        } catch (e) {}
+        if (typeof logoutStudent === 'function') logoutStudent();
+        if (typeof toast === 'function') toast('🚫 আপনার আইডি ইনস্টিটিউট থেকে বাদ দেওয়া হয়েছে — লগআউট করা হলো!');
+      }
+    } catch (e) {
+      if (!silent && typeof toast === 'function') toast('Network slow — cached data shown.');
+    } finally {
+      if (btn) btn.classList.remove('spin');
+    }
+  };
+
+  // Auto-check every 20 seconds while app is open & online
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine && typeof stAuth !== 'undefined' && stAuth) {
+      window.refreshStudentData(true);
+    }
+  }, 20000);
+})();
+</script>
+
 </body>
 </html>
