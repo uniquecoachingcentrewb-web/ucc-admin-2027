@@ -790,8 +790,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v66)</span>
-      <span class="side-pill">v66</span>
+      <span class="side-left">🔄 Force Refresh App (v67)</span>
+      <span class="side-pill">v67</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1675,7 +1675,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v66_teacher_photo_qual_print_id';
+    const UI_BUILD = 'ucc_teacher_v67_clean_delete_sal_confirm_full_edit';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1982,7 +1982,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=66').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=67').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -2839,6 +2839,8 @@
     if (fixedSalary > 0 && !allowExtra && amount > remBefore) {
       toast(`এই মাসে আর মাত্র ₹${remBefore} বাকি আছে!`); return;
     }
+    const okSal = confirm(`আপনি কি কনফার্ম?\n\nTeacher: ${teacherName} (${teacherId})\nMonth: ${bnSalMonth(month)}\nAmount: ₹${amount}${remarks ? ' (' + remarks + ')' : ''}\n\nOK চাপলে স্যালারি পেমেন্ট সেভ হয়ে যাবে।`);
+    if (!okSal) return;
 
     salarySubmitting = true;
     const btn = document.getElementById('spSubmitBtn');
@@ -12885,6 +12887,130 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         }, 450);
       });
+    }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V67: FIX GHOST/DELETED STUDENTS + FULL TEACHER EDIT (NAME/MOBILE/PIN) + PHOTO PREVIEW =====
+(function () {
+  // 1. Stop local self-signup cache from resurrecting students who are NOT in Google Sheets
+  window.mergeSelfSignupStudentsIntoMain = function () {
+    // Google Sheets is the single source of truth; do not re-inject deleted/missing local signups
+  };
+
+  // 2. Scrub ucc_signup_students & ucc_queue when Super Admin deletes a student
+  const _origSuperDelStV67 = window.superDeleteStudentFull;
+  window.superDeleteStudentFull = async function () {
+    const delId = String(activeStudentId || '').toUpperCase();
+    await _origSuperDelStV67();
+    if (!delId) return;
+    try {
+      const signups = JSON.parse(localStorage.getItem('ucc_signup_students') || '[]') || [];
+      const cleaned = signups.filter(x => x && String(x.id || '').toUpperCase() !== delId);
+      localStorage.setItem('ucc_signup_students', JSON.stringify(cleaned));
+    } catch (e) {}
+    try {
+      queue = (queue || []).filter(q => !(q && q.data && String(q.data.id || q.data.studentId || '').toUpperCase() === delId));
+      localStorage.setItem('ucc_queue', JSON.stringify(queue));
+    } catch (e) {}
+  };
+
+  // 3. Super Admin Full Teacher Edit: Add Name, Mobile, PIN fields + Live Photo Preview in Teacher Detail Modal
+  const _origOpenTchDetailV67 = window.openTeacherDetailModalV54;
+  if (typeof _origOpenTchDetailV67 === 'function') {
+    window.openTeacherDetailModalV54 = function (tid) {
+      _origOpenTchDetailV67(tid);
+      const tidU = String(tid || '').toUpperCase();
+      const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tidU);
+      const modal = document.getElementById('teacherDetailModalV54');
+      if (!t || !modal) return;
+
+      // Add live circular photo preview above QR if not already present
+      const qrImgEl = modal.querySelector('img[alt="QR"]');
+      if (qrImgEl && !modal.querySelector('#v67TchPhotoPrev')) {
+        const photoUrl = (typeof window.getTeacherPhotoV45 === 'function') ? window.getTeacherPhotoV45(tidU) : '';
+        const prevWrap = document.createElement('div');
+        prevWrap.id = 'v67TchPhotoPrev';
+        prevWrap.style.cssText = 'margin-bottom:10px;display:flex;justify-content:center;';
+        prevWrap.innerHTML = photoUrl
+          ? `<img src="${photoUrl}" alt="Photo" style="width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid var(--accent);box-shadow:0 4px 12px rgba(0,0,0,0.2);">`
+          : `<div style="width:76px;height:76px;border-radius:50%;background:var(--accent-soft);border:2px dashed var(--accent);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:var(--accent-light);">${String(t.name || 'T').charAt(0).toUpperCase()}</div>`;
+        const cardBox = qrImgEl.closest('.v54-sec-box');
+        if (cardBox && cardBox.children.length > 1) {
+          cardBox.insertBefore(prevWrap, cardBox.children[1]);
+        }
+      }
+
+      // Inject Name, Mobile & PIN inputs into the Edit section so Super Admin can edit EVERYTHING
+      const salInput = document.getElementById('sal_' + tidU);
+      if (salInput && !document.getElementById('name_' + tidU)) {
+        const salRow = salInput.closest('.row-2');
+        if (salRow && salRow.parentElement) {
+          const idRow = document.createElement('div');
+          idRow.style.marginBottom = '10px';
+          idRow.innerHTML = `
+            <div style="margin-bottom:8px;">
+              <label style="font-size:12.5px;">👤 Teacher Name (নাম / বানান এডিট)</label>
+              <input type="text" id="name_${tidU}" value="${String(t.name || '').replace(/"/g, '&quot;')}" style="padding:11px;font-size:15px;">
+            </div>
+            <div class="row-2">
+              <div>
+                <label style="font-size:12.5px;">📱 Mobile Number</label>
+                <input type="tel" id="mob_${tidU}" maxlength="10" value="${String(t.mobile || '').replace(/"/g, '&quot;')}" style="padding:11px;font-size:15px;">
+              </div>
+              <div>
+                <label style="font-size:12.5px;">🔑 Login PIN</label>
+                <input type="text" id="pin_${tidU}" value="${String(t.pin || '').replace(/"/g, '&quot;')}" style="padding:11px;font-size:15px;">
+              </div>
+            </div>
+          `;
+          salRow.parentElement.insertBefore(idRow, salRow);
+        }
+      }
+    };
+  }
+
+  // 4. Extend saveTeacherChanges to also save Name, Mobile & PIN to Google Sheet
+  const _origSaveTchV67 = window.saveTeacherChanges;
+  window.saveTeacherChanges = async function (id, isSA) {
+    const tidU = String(id || '').toUpperCase();
+    const nameEl = document.getElementById('name_' + tidU);
+    const mobEl = document.getElementById('mob_' + tidU);
+    const pinEl = document.getElementById('pin_' + tidU);
+
+    const newName = nameEl ? nameEl.value.trim() : '';
+    const newMob = mobEl ? mobEl.value.trim() : '';
+    const newPin = pinEl ? pinEl.value.trim() : '';
+
+    // Update local list immediately so UI reflects changes right away
+    const tObj = (teachersList || []).find(x => String(x.id).toUpperCase() === tidU);
+    if (tObj) {
+      if (newName) tObj.name = newName;
+      if (mobEl) tObj.mobile = newMob;
+      if (newPin) tObj.pin = newPin;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+
+    // Send extra fields to server alongside standard saveTeacherChanges
+    if (navigator.onLine && (newName || mobEl || newPin)) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'updateTeacher',
+          id: tidU,
+          name: newName || (tObj ? tObj.name : ''),
+          mobile: mobEl ? newMob : (tObj ? tObj.mobile : ''),
+          pin: newPin || (tObj ? tObj.pin : '')
+        })
+      }).catch(() => {});
+    }
+
+    if (typeof _origSaveTchV67 === 'function') {
+      return await _origSaveTchV67(id, isSA);
     }
   };
 })();
