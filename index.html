@@ -790,8 +790,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v62)</span>
-      <span class="side-pill">v62</span>
+      <span class="side-left">🔄 Force Refresh App (v63)</span>
+      <span class="side-pill">v63</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1675,7 +1675,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v62_big_theme_font_studio_day_night';
+    const UI_BUILD = 'ucc_teacher_v63_auto_update_calendar_absent_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -1982,7 +1982,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=62').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=63').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -11949,6 +11949,526 @@ document.addEventListener('DOMContentLoaded', function () {
     if (curT === 'saffron_white') curT = 'bjp_saffron';
     applyPaletteV62(curT, false);
   })();
+})();
+</script>
+
+
+<style>
+  /* ===== V63: BIG FULL-SCREEN ATTENDANCE CALENDAR PANEL ===== */
+  #attCalModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+    background: rgba(2, 8, 18, 0.84);
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #attCalModal.open { display: flex; }
+  .ac-sheet {
+    width: 100%;
+    max-width: 600px;
+    height: 92vh;
+    max-height: 92vh;
+    background: var(--bg-solid);
+    border-top: 2.5px solid var(--accent);
+    border-radius: 26px 26px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+    animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ac-head {
+    padding: 15px 16px 12px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .ac-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 14px 28px;
+  }
+  .ac-month-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .ac-nav-btn {
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-light);
+    width: 36px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .ac-nav-btn:active { transform: scale(0.92); }
+  .ac-kpi-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .ac-kpi {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 4px;
+    text-align: center;
+  }
+  .ac-kpi-n { font-size: 17px; font-weight: 800; }
+  .ac-kpi-l { font-size: 10px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .ac-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    margin-bottom: 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent-light);
+  }
+  .ac-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .ac-cell {
+    min-height: 48px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--bg-subcard);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 2px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .ac-cell.empty { background: transparent; border-color: transparent; }
+  .ac-cell.present { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+  .ac-cell.proxy { background: rgba(2, 132, 199, 0.16); border-color: #0284c7; color: #38bdf8; }
+  .ac-cell.absent { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+  .ac-cell.offday { opacity: 0.45; }
+  .ac-cell.today-ring { box-shadow: 0 0 0 2px var(--accent); }
+  .ac-cell small { font-size: 9px; font-weight: 800; margin-top: 1px; line-height: 1; }
+  .ac-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+</style>
+
+<!-- BIG ATTENDANCE CALENDAR MODAL (TEACHER & STUDENT) -->
+<div id="attCalModal" onclick="if(event.target===this) closeAttCalModal()">
+  <div class="ac-sheet">
+    <div class="ac-head">
+      <div style="min-width:0;">
+        <div id="acModalTitle" style="font-size:17px;font-weight:800;color:var(--accent-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📅 উপস্থিতির ক্যালেন্ডার</div>
+        <div id="acModalSub" style="font-size:11.5px;color:var(--muted);font-weight:600;">-</div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeAttCalModal()">✕</button>
+    </div>
+    <div class="ac-body">
+      <div class="ac-month-bar">
+        <button type="button" class="ac-nav-btn" onclick="shiftAttCalMonth(-1)">◀</button>
+        <div id="acMonthLabel" style="font-size:15px;font-weight:800;color:var(--text);">-</div>
+        <button type="button" class="ac-nav-btn" onclick="shiftAttCalMonth(1)">▶</button>
+      </div>
+      <div id="acKpiRow" class="ac-kpi-4"></div>
+      <div id="acSalaryStrip" style="display:none;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:12px;font-weight:700;color:var(--accent-light);text-align:center;"></div>
+      <div class="ac-legend">
+        <span style="color:var(--success);">● উপস্থিত (Present)</span>
+        <span id="acLegendProxy" style="color:#38bdf8;">● বদলি (Proxy)</span>
+        <span style="color:var(--danger);">● অনুপস্থিত (Absent)</span>
+      </div>
+      <div class="ac-weekdays">
+        <div>রবি</div><div>সোম</div><div>মঙ্গল</div><div>বুধ</div><div>বৃহঃ</div><div>শুক্র</div><div>শনি</div>
+      </div>
+      <div id="acGrid" class="ac-grid"></div>
+      <div class="card" style="padding:12px;margin-bottom:0;">
+        <div class="card-title" style="font-size:13px;margin-bottom:8px;">📋 তারিখ ও বার অনুযায়ী বিস্তারিত হিসাব</div>
+        <div id="acDetailList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== V63: AUTO-UPDATE SW + TEACHER & STUDENT ATTENDANCE CALENDAR + STUDENT ABSENT COUNT FIX =====
+(function () {
+  // 1. SILENT AUTO-UPDATE: Reload cleanly when a new Service Worker takes control
+  if ('serviceWorker' in navigator) {
+    let refreshingV63 = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (refreshingV63) return;
+      refreshingV63 = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.getRegistration().then(reg => {
+      if (reg) reg.update().catch(() => {});
+    }).catch(() => {});
+  }
+
+  const DAYS_BN_FULL = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+  const TAG_SCHED_V63 = '[TCH_SCHED_V42]';
+  const TAG_ATT_V63   = '[TCH_ATT_V42]';
+
+  function getTchSchedulesV63() {
+    const map = {};
+    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(TAG_SCHED_V63)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && Array.isArray(obj.days)) {
+          map[String(obj.teacherId).toUpperCase()] = obj.days;
+        }
+      } catch (e) {}
+    });
+    return map;
+  }
+
+  function getTchAttendanceV63() {
+    const map = {};
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]');
+      loc.forEach(a => {
+        if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a;
+      });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(TAG_ATT_V63)) return;
+      try {
+        const a = JSON.parse(n.message || '{}');
+        if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a;
+      } catch (e) {}
+    });
+    return Object.values(map);
+  }
+
+  // 2. STUDENT ABSENT COUNT FIX (INCLUDES ABSENT LOG + CLASS ATTENDANCE DATES)
+  window.getStudentAttendanceSummary = function (s) {
+    if (!s) return { presentDates: new Set(), absentDates: new Set(), absentReasonMap: {} };
+    const sidU = String(s.id || '').trim().toUpperCase();
+    const clsL = String(s.studentClass || '').trim().toLowerCase();
+    const adm = String(s.admissionDate || '').trim();
+
+    const presentDates = new Set();
+    (attendance || []).forEach(a => {
+      if (String(a.studentId || '').trim().toUpperCase() === sidU && a.date) {
+        presentDates.add(String(a.date).trim());
+      }
+    });
+    (queue || []).forEach(q => {
+      if (q.type === 'markAttendance' && q.data && String(q.data.studentId || '').trim().toUpperCase() === sidU && q.data.date) {
+        presentDates.add(String(q.data.date).trim());
+      }
+    });
+
+    const absentReasonMap = {};
+    const absentDates = new Set();
+
+    // A. Explicitly logged absent dates in absentLog & queue
+    const allAbsLogs = (absentLog || []).concat(
+      (queue || []).filter(q => q.type === 'logAbsentCall' && q.data).map(q => q.data)
+    );
+    allAbsLogs.forEach(a => {
+      if (String(a.studentId || '').trim().toUpperCase() === sidU && a.date) {
+        const dt = String(a.date).trim();
+        if (!presentDates.has(dt)) {
+          absentDates.add(dt);
+          if (a.reason) absentReasonMap[dt] = a.reason;
+        }
+      }
+    });
+
+    // B. Any date where this student's class had attendance scanned (or absent logged) on/after admissionDate
+    const classDates = new Set();
+    (attendance || []).forEach(a => {
+      if (String(a.studentClass || '').trim().toLowerCase() === clsL && a.date) {
+        const dt = String(a.date).trim();
+        if (!adm || dt >= adm) classDates.add(dt);
+      }
+    });
+    allAbsLogs.forEach(a => {
+      if (String(a.studentClass || '').trim().toLowerCase() === clsL && a.date) {
+        const dt = String(a.date).trim();
+        if (!adm || dt >= adm) classDates.add(dt);
+      }
+    });
+
+    classDates.forEach(dt => {
+      if (!presentDates.has(dt)) absentDates.add(dt);
+    });
+
+    return { presentDates, absentDates, absentReasonMap };
+  };
+
+  // Override openProfile to apply fixed Absent Count + clickable Present/Absent Calendar
+  const _origOpenProfileV63 = window.openProfile;
+  window.openProfile = function (id, keepReceipt = false) {
+    if (_origOpenProfileV63) _origOpenProfileV63(id, keepReceipt);
+    const s = (students || []).find(x => x.id === id);
+    if (!s) return;
+    const sum = getStudentAttendanceSummary(s);
+    const pEl = document.getElementById('pPresent');
+    const aEl = document.getElementById('pAbsent');
+    if (pEl) {
+      pEl.textContent = sum.presentDates.size;
+      if (pEl.parentElement) {
+        pEl.parentElement.style.cursor = 'pointer';
+        pEl.parentElement.onclick = () => openStudentAttendanceCalendar(s.id);
+      }
+    }
+    if (aEl) {
+      aEl.textContent = sum.absentDates.size;
+      aEl.style.color = sum.absentDates.size > 0 ? 'var(--danger)' : 'var(--accent-light)';
+      if (aEl.parentElement) {
+        aEl.parentElement.style.cursor = 'pointer';
+        aEl.parentElement.onclick = () => openStudentAttendanceCalendar(s.id);
+      }
+    }
+  };
+
+  // 3. BIG ATTENDANCE CALENDAR STATE & RENDERER
+  let acState = { mode: 'teacher', id: '', name: '', year: new Date().getFullYear(), month: new Date().getMonth() };
+
+  window.openTeacherAttendanceCalendar = function (teacherId, teacherName) {
+    const u = getCurrentUserObj();
+    const tid = String(teacherId || (u ? u.id : '')).toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tid) || u || {};
+    const now = new Date();
+    acState = {
+      mode: 'teacher',
+      id: tid,
+      name: teacherName || tObj.name || tid,
+      year: now.getFullYear(),
+      month: now.getMonth()
+    };
+    renderAttCalModal();
+    document.getElementById('attCalModal').classList.add('open');
+    try { window.history.pushState({ app: true, attCal: true }, ''); } catch (e) {}
+  };
+
+  window.openStudentAttendanceCalendar = function (studentId) {
+    const s = (students || []).find(x => x.id === studentId);
+    if (!s) return;
+    const now = new Date();
+    acState = {
+      mode: 'student',
+      id: s.id,
+      name: s.name,
+      studentClass: s.studentClass,
+      year: now.getFullYear(),
+      month: now.getMonth()
+    };
+    renderAttCalModal();
+    document.getElementById('attCalModal').classList.add('open');
+    try { window.history.pushState({ app: true, attCal: true }, ''); } catch (e) {}
+  };
+
+  window.closeAttCalModal = function () {
+    const m = document.getElementById('attCalModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.shiftAttCalMonth = function (delta) {
+    acState.month += delta;
+    if (acState.month < 0) { acState.month = 11; acState.year -= 1; }
+    if (acState.month > 11) { acState.month = 0; acState.year += 1; }
+    renderAttCalModal();
+  };
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function renderAttCalModal() {
+    const { mode, id, name, year, month } = acState;
+    const ymPrefix = `${year}-${pad2(month + 1)}`;
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = todayStr();
+
+    document.getElementById('acMonthLabel').textContent = `${BN_MONTH_NAMES[month]} ${year}`;
+    document.getElementById('acModalTitle').textContent = mode === 'teacher'
+      ? `📅 ${name}-এর উপস্থিতি`
+      : `📅 ${name} (${acState.studentClass || ''})`;
+    document.getElementById('acModalSub').textContent = mode === 'teacher'
+      ? `Teacher ID: ${id} • মাসিক উপস্থিতি ও স্যালারি ক্যালেন্ডার`
+      : `Student ID: ${id} • মাসিক Present ও Absent ক্যালেন্ডার`;
+
+    document.getElementById('acLegendProxy').style.display = mode === 'teacher' ? 'inline' : 'none';
+
+    const grid = document.getElementById('acGrid');
+    const detailBox = document.getElementById('acDetailList');
+    const kpiRow = document.getElementById('acKpiRow');
+    const salStrip = document.getElementById('acSalaryStrip');
+
+    let cellsHtml = '';
+    for (let i = 0; i < firstDay; i++) cellsHtml += '<div class="ac-cell empty"></div>';
+    const detailRows = [];
+
+    if (mode === 'teacher') {
+      const sched = getTchSchedulesV63()[id] || [1, 3, 5];
+      const allAtt = getTchAttendanceV63().filter(a => String(a.teacherId || '').toUpperCase() === id && String(a.date || '').startsWith(ymPrefix));
+      const attMap = {};
+      allAtt.forEach(a => { attMap[a.date] = a; });
+
+      let schedCount = 0, regCount = 0, proxyCount = 0, absCount = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ymPrefix}-${pad2(d)}`;
+        const dow = new Date(year, month, d).getDay();
+        const isSched = sched.includes(dow);
+        if (isSched) schedCount++;
+        const rec = attMap[iso];
+        let cls = 'ac-cell', tag = '';
+
+        if (rec) {
+          if (rec.mode === 'PROXY') {
+            cls += ' proxy'; tag = '⚡Proxy'; proxyCount++;
+            detailRows.push({ iso, dow, label: '⚡ বদলি উপস্থিত (Proxy)', color: '#38bdf8', meta: `${rec.time || ''} ${rec.note ? '• ' + rec.note : ''}` });
+          } else {
+            cls += ' present'; tag = '✓'; regCount++;
+            detailRows.push({ iso, dow, label: '✓ উপস্থিত (Present)', color: 'var(--success)', meta: rec.time || 'Regular Class' });
+          }
+        } else if (isSched && iso <= today) {
+          cls += ' absent'; tag = '✕'; absCount++;
+          detailRows.push({ iso, dow, label: '✕ অনুপস্থিত (Absent)', color: 'var(--danger)', meta: 'নির্ধারিত ক্লাসের দিন' });
+        } else if (!isSched) {
+          cls += ' offday';
+        }
+        if (iso === today) cls += ' today-ring';
+        cellsHtml += `<div class="${cls}"><span>${d}</span>${tag ? `<small>${tag}</small>` : ''}</div>`;
+      }
+
+      const fromIso = `${ymPrefix}-01`;
+      const toIso = `${ymPrefix}-${pad2(daysInMonth)}`;
+      const calc = typeof calcTeacherAutoSalary === 'function'
+        ? calcTeacherAutoSalary(id, fromIso, toIso)
+        : { fixedSalary: 0, perDayRate: 0, earnedSalary: 0 };
+
+      kpiRow.innerHTML = `
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--accent-light);">${schedCount}</div><div class="ac-kpi-l">মোট দিন</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--success);">${regCount}</div><div class="ac-kpi-l">উপস্থিত</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:#38bdf8;">${proxyCount}</div><div class="ac-kpi-l">বদলি (Proxy)</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--danger);">${absCount}</div><div class="ac-kpi-l">অনুপস্থিত</div></div>
+      `;
+      salStrip.style.display = 'block';
+      salStrip.innerHTML = `Fixed: ₹${calc.fixedSalary} • প্রতিদিন: ₹${calc.perDayRate} • এই মাসের প্রাপ্য স্যালারি: <strong style="font-size:14px;">₹${calc.earnedSalary}</strong>`;
+    } else {
+      const s = (students || []).find(x => x.id === id);
+      const sum = getStudentAttendanceSummary(s);
+      let pCount = 0, aCount = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ymPrefix}-${pad2(d)}`;
+        const dow = new Date(year, month, d).getDay();
+        let cls = 'ac-cell', tag = '';
+        if (sum.presentDates.has(iso)) {
+          cls += ' present'; tag = '✓'; pCount++;
+          detailRows.push({ iso, dow, label: '✓ উপস্থিত (Present)', color: 'var(--success)', meta: '' });
+        } else if (sum.absentDates.has(iso)) {
+          cls += ' absent'; tag = '✕'; aCount++;
+          const rsn = sum.absentReasonMap[iso] ? `কারণ: ${sum.absentReasonMap[iso]}` : 'অনুপস্থিত';
+          detailRows.push({ iso, dow, label: '✕ অনুপস্থিত (Absent)', color: 'var(--danger)', meta: rsn });
+        }
+        if (iso === today) cls += ' today-ring';
+        cellsHtml += `<div class="${cls}"><span>${d}</span>${tag ? `<small>${tag}</small>` : ''}</div>`;
+      }
+
+      const totDays = pCount + aCount;
+      const pct = totDays > 0 ? Math.round((pCount / totDays) * 100) : 0;
+      kpiRow.innerHTML = `
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--accent-light);">${totDays}</div><div class="ac-kpi-l">মোট ক্লাস</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--success);">${pCount}</div><div class="ac-kpi-l">Present</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--danger);">${aCount}</div><div class="ac-kpi-l">Absent</div></div>
+        <div class="ac-kpi"><div class="ac-kpi-n" style="color:var(--accent-light);">${pct}%</div><div class="ac-kpi-l">উপস্থিতি</div></div>
+      `;
+      salStrip.style.display = 'none';
+    }
+
+    grid.innerHTML = cellsHtml;
+    detailBox.innerHTML = detailRows.length
+      ? detailRows.slice().reverse().map(r => `
+          <div class="info-item" style="font-size:12.5px;">
+            <div>
+              <strong>${formatBnDate(r.iso)}</strong> <span style="color:var(--muted);">(${DAYS_BN_FULL[r.dow]})</span>
+              ${r.meta ? `<div style="font-size:11px;color:var(--muted);">${r.meta}</div>` : ''}
+            </div>
+            <span style="font-weight:800;color:${r.color};">${r.label}</span>
+          </div>
+        `).join('')
+      : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0;">এই মাসে এখনো কোনো হাজিরা রেকর্ড নেই।</div>';
+  }
+
+  // 4. INJECT BIG "এই মাসের উপস্থিতি (Calendar)" BUTTON INSIDE MY SALARY & SUPER ADMIN
+  const _origRenderMySalV63 = window.renderMySalary;
+  window.renderMySalary = function () {
+    if (_origRenderMySalV63) _origRenderMySalV63();
+    const pg = document.getElementById('page-mysalary');
+    if (!pg || document.getElementById('mySalCalBtnV63')) return;
+    const btn = document.createElement('button');
+    btn.id = 'mySalCalBtnV63';
+    btn.type = 'button';
+    btn.className = 'btn btn-accent';
+    btn.style.cssText = 'margin-bottom:13px;padding:13px;font-size:14px;border-radius:15px;';
+    btn.textContent = '📅 এই মাসের উপস্থিতি ও ক্যালেন্ডার দেখুন';
+    btn.onclick = () => openTeacherAttendanceCalendar();
+    pg.insertBefore(btn, pg.children[1] || null);
+  };
+
+  const _origRenderTchAdminV63 = window.renderTeacherAttendanceAdminBox;
+  window.renderTeacherAttendanceAdminBox = function () {
+    if (_origRenderTchAdminV63) _origRenderTchAdminV63();
+    const wrap = document.getElementById('saTeacherQrSalaryCard');
+    if (!wrap) return;
+    wrap.querySelectorAll('button[onclick^="downloadTeacherQrIdCard"]').forEach(qrBtn => {
+      if (qrBtn.parentElement && !qrBtn.parentElement.querySelector('.v63-cal-btn')) {
+        const m = (qrBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+        if (!m) return;
+        const tid = m[1];
+        const calBtn = document.createElement('button');
+        calBtn.type = 'button';
+        calBtn.className = 'btn-sm v63-cal-btn';
+        calBtn.style.cssText = 'background:#0284c7;color:#fff;margin-right:5px;';
+        calBtn.textContent = '📅 Calendar';
+        calBtn.onclick = () => openTeacherAttendanceCalendar(tid);
+        qrBtn.parentElement.insertBefore(calBtn, qrBtn);
+      }
+    });
+  };
+
+  // Back button closes Attendance Calendar cleanly
+  window.addEventListener('popstate', function (ev) {
+    const m = document.getElementById('attCalModal');
+    if (m && m.classList.contains('open')) {
+      ev.stopImmediatePropagation();
+      closeAttCalModal();
+      try { window.history.pushState({ app: true }, ''); } catch (e) {}
+    }
+  }, true);
 })();
 </script>
 
