@@ -812,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v54)</span>
-      <span class="side-pill">v54</span>
+      <span class="side-left">🔄 Force Refresh App (v56)</span>
+      <span class="side-pill">v56</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1695,7 +1695,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v54_big_teacher_file_pay_fix';
+    const UI_BUILD = 'ucc_teacher_v56_3folder_big_forms_proxy_fast_del';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2002,7 +2002,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=54').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=56').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -9610,6 +9610,628 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     };
   }
+})();
+</script>
+
+
+<style>
+  /* V55: Clean Auto-Salary Box + Teacher History Folder + Big Pay Slide */
+  .v55-auto-box {
+    background: linear-gradient(135deg, rgba(15,118,110,0.16), rgba(212,175,55,0.12));
+    border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    padding: 12px 13px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .v55-hist-folder {
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 18px;
+    margin-bottom: 13px;
+    overflow: hidden;
+  }
+  .v55-hist-folder > summary {
+    padding: 14px 15px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--accent-light);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .v55-hist-folder > summary::-webkit-details-marker {
+    display: none;
+  }
+  .v55-hist-body {
+    padding: 0 14px 14px;
+    border-top: 1px dashed var(--border);
+  }
+</style>
+
+<script>
+// ===== V55: HOME SUPER ADMIN TILE + EXACT PER-DAY AUTO SALARY + TEACHER HISTORY FOLDER =====
+(function () {
+  const MONTH_MAP = {
+    Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
+    Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11
+  };
+
+  function getMonthRangeV55(monthKey) {
+    const parts = String(monthKey || '').split('_');
+    const mIdx = MONTH_MAP[parts[0]];
+    const yr = Number(parts[1]);
+    if (mIdx === undefined || !yr) {
+      const t = todayStr();
+      return { from: t.slice(0, 8) + '01', to: t };
+    }
+    const lastDay = new Date(yr, mIdx + 1, 0).getDate();
+    const mm = String(mIdx + 1).padStart(2, '0');
+    return {
+      from: `${yr}-${mm}-01`,
+      to: `${yr}-${mm}-${String(lastDay).padStart(2, '0')}`
+    };
+  }
+
+  function getTeacherSchedV55(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const map = {};
+    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_SCHED_V42]')) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && Array.isArray(obj.days)) {
+          map[String(obj.teacherId).toUpperCase()] = obj.days;
+        }
+      } catch (e) {}
+    });
+    return Array.isArray(map[tidU]) ? map[tidU] : [1, 3, 5];
+  }
+
+  function getTeacherAttLogsV55(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const map = {};
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]');
+      loc.forEach(a => {
+        if (a && a.date && String(a.teacherId || '').toUpperCase() === tidU) map[a.date] = a;
+      });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_ATT_V42]')) return;
+      try {
+        const a = JSON.parse(n.message || '{}');
+        if (a && a.date && String(a.teacherId || '').toUpperCase() === tidU) map[a.date] = a;
+      } catch (e) {}
+    });
+    return Object.values(map).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  window.calcMonthAutoSalaryV55 = function (tid, monthKey) {
+    const tidU = String(tid || '').toUpperCase();
+    const tObj = (teachersList || []).find(x => String(x.id).toUpperCase() === tidU);
+    const fixedSalary = tObj ? (Number(tObj.salary) || 0) : 0;
+    const sched = getTeacherSchedV55(tidU);
+    const { from, to } = getMonthRangeV55(monthKey);
+
+    let totalSchedDays = 0;
+    const cur = new Date(from + 'T00:00:00');
+    const end = new Date(to + 'T00:00:00');
+    while (cur <= end) {
+      if (sched.includes(cur.getDay())) totalSchedDays++;
+      cur.setDate(cur.getDate() + 1);
+    }
+
+    const perDayRate = totalSchedDays > 0 ? Math.round(fixedSalary / totalSchedDays) : 0;
+    const logs = getTeacherAttLogsV55(tidU).filter(a => a.date >= from && a.date <= to);
+    const regularDays = logs.filter(a => a.mode !== 'PROXY').length;
+    const proxyDays = logs.filter(a => a.mode === 'PROXY').length;
+    const totalPresent = regularDays + proxyDays;
+
+    // If present all scheduled days with no proxy, give exact fixedSalary (no rounding loss)
+    let autoPayable = totalPresent * perDayRate;
+    if (totalSchedDays > 0 && regularDays === totalSchedDays && proxyDays === 0) {
+      autoPayable = fixedSalary;
+    }
+
+    const alreadyPaid = typeof getTeacherMonthPaid === 'function' ? getTeacherMonthPaid(tidU, monthKey) : 0;
+    const remAuto = Math.max(0, autoPayable - alreadyPaid);
+    const remFixed = Math.max(0, fixedSalary - alreadyPaid);
+
+    return {
+      fixedSalary, totalSchedDays, perDayRate,
+      regularDays, proxyDays, totalPresent,
+      autoPayable, alreadyPaid, remAuto, remFixed
+    };
+  };
+
+  // 1. Put BIG "Super Admin" Tile directly on Home Dashboard so Pralay doesn't have to hunt in Sidebar!
+  const _origRenderHomeV55 = window.renderHomeDashboard;
+  window.renderHomeDashboard = function () {
+    if (_origRenderHomeV55) _origRenderHomeV55();
+    if (!isSuperAdmin()) return;
+    const gridEl = document.getElementById('dashTilesGrid');
+    if (!gridEl || document.getElementById('tileHomeSuperAdminV55')) return;
+
+    const tile = document.createElement('div');
+    tile.id = 'tileHomeSuperAdminV55';
+    tile.className = 'dash-tile';
+    tile.style.cssText = 'border:2px solid var(--accent);background:var(--accent-soft);';
+    tile.onclick = () => openPage('superadmin', null);
+    tile.innerHTML = `
+      <span class="dash-tile-badge ok">👑 ADMIN</span>
+      <div class="dash-tile-circle" style="background:var(--accent-grad);color:var(--accent-text);">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7l3-7z"/>
+        </svg>
+      </div>
+      <div class="dash-tile-label">Super Admin</div>
+      <div class="dash-tile-sub">Teachers, Auto Salary &amp; ID</div>
+    `;
+    gridEl.insertBefore(tile, gridEl.firstChild);
+  };
+
+  // 2. Enhance Pay Salary Modal with Auto-Calculated Per-Day & Monthly Payable + Easy Extra/Bonus
+  const _origOnSalMonthV55 = window.onSalaryMonthChange;
+  window.onSalaryMonthChange = function () {
+    if (_origOnSalMonthV55) _origOnSalMonthV55();
+    if (!activeSalaryTeacher) return;
+    const monthKey = document.getElementById('spMonthSel').value;
+    const calc = calcMonthAutoSalaryV55(activeSalaryTeacher.id, monthKey);
+
+    let autoBox = document.getElementById('v55PayAutoBox');
+    const payBox = document.querySelector('#salaryPayModal .pay-box');
+    if (payBox && !autoBox) {
+      autoBox = document.createElement('div');
+      autoBox.id = 'v55PayAutoBox';
+      autoBox.className = 'v55-auto-box';
+      payBox.parentElement.insertBefore(autoBox, payBox);
+    }
+    if (autoBox) {
+      autoBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="color:var(--accent-light);">🧮 অটো স্যালারি হিসাব (${bnSalMonth(monthKey)})</strong>
+          <span class="badge-ok" style="font-size:11px;">₹${calc.perDayRate} / দিন</span>
+        </div>
+        <div>
+          মোট শিডিউল ক্লাস: <strong>${calc.totalSchedDays} দিন</strong> • উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong>${calc.proxyDays ? ` + Proxy: <strong>${calc.proxyDays}</strong>` : ''}<br>
+          মোট প্রাপ্য (Auto): <strong style="color:var(--accent-light);font-size:15px;">₹${calc.autoPayable}</strong> • বাকি প্রাপ্য: <strong style="color:var(--danger);font-size:15px;">₹${calc.remAuto}</strong>
+        </div>
+      `;
+    }
+
+    // Pre-fill Auto Remaining if > 0, else Fixed Remaining
+    const amtInp = document.getElementById('spAmtInp');
+    if (amtInp) {
+      amtInp.value = calc.remAuto > 0 ? calc.remAuto : (calc.remFixed > 0 ? calc.remFixed : '');
+    }
+
+    // Big Quick Buttons: Auto Prapyo, Fixed Remaining, + Bonus presets
+    const qBox = document.getElementById('spQuickBtns');
+    if (qBox) {
+      const btns = [];
+      if (calc.remAuto > 0) btns.push({ lbl: `অটো প্রাপ্য ₹${calc.remAuto}`, val: calc.remAuto, primary: true });
+      if (calc.remFixed > 0 && calc.remFixed !== calc.remAuto) btns.push({ lbl: `ফিক্সড বাকি ₹${calc.remFixed}`, val: calc.remFixed, primary: !btns.length });
+      [500, 300, 200].forEach(v => {
+        if (!btns.some(b => b.val === v)) btns.push({ lbl: `₹${v}`, val: v, primary: false });
+      });
+      qBox.innerHTML = btns.map(b =>
+        `<button type="button" class="btn-sm" style="background:${b.primary ? 'var(--accent-grad)' : 'var(--bg-subcard)'};color:${b.primary ? 'var(--accent-text)' : 'var(--accent-light)'};border:1px solid var(--accent-border);" onclick="setQuickSalAmt(${b.val})">${b.lbl}</button>`
+      ).join('');
+    }
+    if (typeof validateSalaryAmtUI === 'function') validateSalaryAmtUI();
+  };
+
+  // Allow paying extra / bonus smoothly without hard-blocking
+  const _origValSalV55 = window.validateSalaryAmtUI;
+  window.validateSalaryAmtUI = function () {
+    if (_origValSalV55) _origValSalV55();
+    if (!activeSalaryTeacher) return;
+    const amt = Number(document.getElementById('spAmtInp')?.value) || 0;
+    const monthKey = document.getElementById('spMonthSel')?.value || '';
+    const extraChk = document.getElementById('spExtraChk');
+    const extraWrap = document.getElementById('spExtraWrap');
+    const warnBox = document.getElementById('spAmtWarn');
+    const btn = document.getElementById('spSubmitBtn');
+    if (extraWrap) extraWrap.style.display = 'flex';
+    if (amt > 0 && btn && btn.disabled) {
+      if (extraChk) extraChk.checked = true;
+      if (warnBox) warnBox.style.display = 'none';
+      btn.disabled = false;
+      btn.textContent = `⚡ Pay ₹${amt} Now (${bnSalMonth(monthKey)})`;
+    }
+  };
+
+  // 3. Inject History Folder & Updated Auto-Salary into Teacher File Modal (V54)
+  const _origOpenFileV55 = window.openTeacherFileModalV54;
+  if (_origOpenFileV55) {
+    window.openTeacherFileModalV54 = function (tid) {
+      _origOpenFileV55(tid);
+      const tidU = String(tid || '').toUpperCase();
+      const sheet = document.querySelector('#v54TeacherFileModal .v54-file-sheet');
+      if (!sheet) return;
+
+      const cm = typeof getDefaultSalaryMonthKey === 'function' ? getDefaultSalaryMonthKey() : 'Dec_2026';
+      const calc = calcMonthAutoSalaryV55(tidU, cm);
+
+      // Insert Auto-Salary Per-Day Card right below Pay Salary buttons
+      const autoCard = document.createElement('div');
+      autoCard.className = 'v55-auto-box';
+      autoCard.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="font-size:14px;color:var(--accent-light);">🧮 ${bnSalMonth(cm)} অটো স্যালারি হিসাব</strong>
+          <span class="badge-ok" style="font-size:11.5px;">পার ডে ₹${calc.perDayRate}</span>
+        </div>
+        <div style="font-size:13px;">
+          Fixed: <strong>₹${calc.fixedSalary}</strong> ÷ শিডিউল: <strong>${calc.totalSchedDays} দিন</strong> = <strong>₹${calc.perDayRate}/দিন</strong><br>
+          উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong>${calc.proxyDays ? ` + Proxy: <strong>${calc.proxyDays}</strong>` : ''} ⇒
+          মোট প্রাপ্য: <strong style="color:var(--accent-light);font-size:15px;">₹${calc.autoPayable}</strong>
+        </div>
+      `;
+      const row2 = sheet.querySelector('.row-2');
+      if (row2 && row2.parentElement) {
+        row2.parentElement.insertBefore(autoCard, row2.nextSibling);
+      }
+
+      // Add Collapsible History Folder (Salary History + Attendance History)
+      const mySalLogs = (salaryLog || []).filter(l => String(l.teacherId || '').toUpperCase() === tidU).slice().reverse();
+      const myAttLogs = getTeacherAttLogsV55(tidU).slice(0, 15);
+      const histFolder = document.createElement('details');
+      histFolder.className = 'v55-hist-folder';
+      histFolder.innerHTML = `
+        <summary>
+          <span>📂 History Folder (স্যালারি ও হাজিরা)</span>
+          <span class="side-pill">${mySalLogs.length} Pay • ${myAttLogs.length} Att</span>
+        </summary>
+        <div class="v55-hist-body">
+          <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);margin:10px 0 6px;">💰 স্যালারি পেমেন্ট হিস্ট্রি (${mySalLogs.length})</div>
+          ${mySalLogs.length ? mySalLogs.slice(0, 15).map(l => {
+            const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+            return `<div class="info-item" style="font-size:12.5px;">
+              <div>
+                <strong>${bnSalMonth(l.month)}</strong> • <strong style="color:var(--success);">₹${l.amount}</strong>${l.remarks ? ` <span style="color:var(--muted);">(${l.remarks})</span>` : ''}<br>
+                <span style="font-size:11px;color:var(--muted);">${l.date} ${l.time || ''}</span>
+              </div>
+              <span class="${acc ? 'badge-ok' : 'badge-due'}" style="font-size:10px;padding:2px 8px;">${acc ? '✅ Accepted' : '⏳ Pending'}</span>
+            </div>`;
+          }).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px 0;">এখনো কোনো স্যালারি পেমেন্ট নেই।</div>'}
+
+          <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);margin:12px 0 6px;">📅 সাম্প্রতিক হাজিরা (${myAttLogs.length})</div>
+          ${myAttLogs.length ? myAttLogs.map(a => `
+            <div class="info-item" style="font-size:12px;">
+              <span><strong>${a.date}</strong> (${a.time || ''})</span>
+              <span class="badge-ok" style="font-size:10px;padding:2px 8px;">${a.mode === 'PROXY' ? 'Proxy' : 'Present ✓'}</span>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px 0;">কোনো হাজিরা রেকর্ড নেই।</div>'}
+        </div>
+      `;
+      sheet.insertBefore(histFolder, autoCard.nextSibling);
+    };
+  }
+})();
+</script>
+
+
+<style>
+  /* V56: BIG Spacious Full-Height Modals, 3-Folder Super Admin, Big Forms & Stylish History */
+  #saFolderModal .sa-folder-sheet {
+    max-width: 600px !important;
+    max-height: 95vh !important;
+    min-height: 78vh;
+    border-radius: 26px 26px 0 0 !important;
+  }
+  #saFolderModal .sa-folder-sheet-head {
+    padding: 18px 18px 16px !important;
+  }
+  #saFolderModal .sa-folder-sheet-body {
+    padding: 16px 15px 34px !important;
+  }
+
+  /* 3-Folder Super Admin Layout: Teachers & Pay BIG Hero on Top */
+  #saFolderGrid .sa-folder-card[data-v56-hero="1"] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 15px;
+    padding: 20px 18px;
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  #saFolderGrid .sa-folder-card[data-v56-hero="1"] .sa-folder-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  #saFolderGrid .sa-folder-card[data-v56-hero="1"] .sa-folder-title {
+    font-size: 18px;
+  }
+  #saFolderGrid .sa-folder-card[data-v56-hero="1"] .sa-folder-sub {
+    font-size: 12.5px;
+  }
+
+  /* 4 Big Stylish Tabs inside Teachers & Pay */
+  #saFolderView_payroll .sa-subtabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    margin-bottom: 15px !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+  #saFolderView_payroll .sa-subtab-btn {
+    padding: 12px 10px !important;
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    border-radius: 14px !important;
+    border: 1.5px solid var(--border) !important;
+    background: var(--bg-card) !important;
+    color: var(--text) !important;
+  }
+  #saFolderView_payroll .sa-subtab-btn.active {
+    background: var(--accent-grad) !important;
+    color: var(--accent-text) !important;
+    border-color: transparent !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  }
+
+  /* BIG Spacious Forms for Add New Teacher, Festival & Proxy (No Cramped Small Inputs!) */
+  #saPayPane_add .row-2,
+  #saFolderView_festival .row-2,
+  #saPayPane_proxy .row-2 {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+  #saPayPane_add label,
+  #saFolderView_festival label,
+  #saPayPane_proxy label {
+    font-size: 13.5px !important;
+    margin-bottom: 6px !important;
+  }
+  #saPayPane_add input,
+  #saPayPane_add select,
+  #saFolderView_festival input,
+  #saFolderView_festival select,
+  #saFolderView_festival textarea,
+  #saPayPane_proxy input,
+  #saPayPane_proxy select {
+    padding: 13px 14px !important;
+    font-size: 15.5px !important;
+    border-radius: 14px !important;
+  }
+  #saPayPane_add .btn,
+  #saFolderView_festival .btn,
+  #saPayPane_proxy .btn {
+    padding: 14px !important;
+    font-size: 15px !important;
+    border-radius: 15px !important;
+  }
+
+  /* Stylish Big History Cards */
+  .v56-hist-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 16px;
+    padding: 14px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-card);
+  }
+</style>
+
+<script>
+// ===== V56: 3-FOLDER SUPER ADMIN + 4 BIG TABS (TEACHERS, HISTORY, ADD NEW, PROXY) + 0MS FAST DELETE =====
+(function () {
+  function upgradeSuperAdminLayoutV56() {
+    const grid = document.getElementById('saFolderGrid');
+    if (grid && grid.dataset.v56Upgraded !== '1') {
+      grid.dataset.v56Upgraded = '1';
+      // 1. Remove redundant "QR & Auto Salary" folder card
+      const cards = Array.from(grid.querySelectorAll('.sa-folder-card'));
+      cards.forEach(c => {
+        const oc = c.getAttribute('onclick') || '';
+        if (oc.includes("'qr'")) {
+          c.remove();
+        } else if (oc.includes("'payroll'")) {
+          c.setAttribute('data-v56-hero', '1');
+          const sub = c.querySelector('.sa-folder-sub');
+          if (sub) sub.textContent = 'Teachers, History, + Add New & বদলি (Proxy)';
+          grid.insertBefore(c, grid.firstChild);
+        }
+      });
+    }
+
+    // 2. Add 4th Tab "🔄 বদলি (Proxy)" inside Teachers & Pay modal
+    const tabsWrap = document.querySelector('#saFolderView_payroll .sa-subtabs');
+    const payrollView = document.getElementById('saFolderView_payroll');
+    if (tabsWrap && payrollView && !document.getElementById('saPayTab_proxy')) {
+      const tStaff = document.getElementById('saPayTab_staff');
+      const tAdd   = document.getElementById('saPayTab_add');
+      const tHist  = document.getElementById('saPayTab_history');
+      if (tStaff) tStaff.textContent = '👨‍🏫 Teachers';
+      if (tHist)  tHist.textContent  = '📜 History';
+      if (tAdd)   tAdd.textContent   = '➕ Add New';
+
+      const tProxy = document.createElement('button');
+      tProxy.type = 'button';
+      tProxy.id = 'saPayTab_proxy';
+      tProxy.className = 'sa-subtab-btn';
+      tProxy.textContent = '🔄 বদলি (Proxy)';
+      tProxy.onclick = () => switchSaPayrollTab('proxy');
+      tabsWrap.appendChild(tProxy);
+
+      const paneProxy = document.createElement('div');
+      paneProxy.id = 'saPayPane_proxy';
+      paneProxy.style.display = 'none';
+      payrollView.appendChild(paneProxy);
+    }
+
+    renderProxyPaneV56();
+  }
+
+  function renderProxyPaneV56() {
+    const pane = document.getElementById('saPayPane_proxy');
+    if (!pane) return;
+    const today = todayStr();
+    let proxies = [];
+    try {
+      const map = {};
+      (JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]') || []).forEach(p => { if (p && p.id) map[p.id] = p; });
+      (notices || []).forEach(n => {
+        if (!n || !String(n.title || '').startsWith('[TCH_PROXY_V42]')) return;
+        try {
+          const p = JSON.parse(n.message || '{}');
+          if (p && p.id) map[p.id] = { ...p, noticeId: n.id };
+        } catch (e) {}
+      });
+      proxies = Object.values(map).filter(p => p.date >= today);
+    } catch (e) {}
+
+    const tOpts = (teachersList || []).map(t => `<option value="${t.id}">${t.name} (${t.id})</option>`).join('');
+    pane.innerHTML = `
+      <div class="card" style="border:1.5px solid #0284c7;">
+        <div class="card-title" style="font-size:16px;">🔄 টিচার বদলি সেট করুন (Proxy Pass)</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">কোনো টিচার না এলে তার বদলে অন্য যে টিচার ক্লাস নেবেন, তাকে এখান থেকে অ্যালাউ করুন।</div>
+        <form onsubmit="grantProxyPermissionV40(event); setTimeout(renderProxyPaneV56, 80);">
+          <div class="form-group"><label>তারিখ (Date) *</label><input type="date" id="pxDate" value="${today}" required></div>
+          <div class="form-group"><label>কার বদলে (Absent Teacher) *</label><select id="pxForTeacher">${tOpts}</select></div>
+          <div class="form-group"><label>কে ক্লাস নেবেন (Proxy Teacher) *</label><select id="pxByTeacher">${tOpts}</select></div>
+          <button type="submit" class="btn btn-accent">✓ বদলি (Proxy) কনফার্ম করুন</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-title" style="font-size:15px;">📋 অ্যাক্টিভ বদলি লিস্ট (${proxies.length})</div>
+        ${proxies.length ? proxies.map(p => `
+          <div class="v56-hist-card">
+            <div>
+              <div style="font-size:15px;font-weight:800;color:var(--accent-light);">📅 ${p.date}</div>
+              <div style="font-size:13.5px;color:var(--text);margin-top:3px;"><strong>${p.forTeacherId}</strong>-এর বদলে <strong>${p.proxyTeacherId}</strong></div>
+            </div>
+            <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);padding:9px 13px;font-size:13px;" onclick="deleteProxyPassV40('${p.id}','${p.noticeId || ''}'); setTimeout(renderProxyPaneV56, 40);">🗑️ Delete</button>
+          </div>
+        `).join('') : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:12px 0;">কোনো অ্যাক্টিভ বদলি (Proxy) নেই।</div>'}
+      </div>
+    `;
+  }
+  window.renderProxyPaneV56 = renderProxyPaneV56;
+
+  // Upgrade switchSaPayrollTab to support 4 tabs including 'proxy'
+  const _origSwitchPayV56 = window.switchSaPayrollTab;
+  window.switchSaPayrollTab = function (tab) {
+    ['staff', 'add', 'history', 'proxy'].forEach(t => {
+      const btn = document.getElementById('saPayTab_' + t);
+      const pane = document.getElementById('saPayPane_' + t);
+      if (btn) btn.classList.toggle('active', t === tab);
+      if (pane) pane.style.display = t === tab ? 'block' : 'none';
+    });
+    if (tab === 'proxy') renderProxyPaneV56();
+  };
+
+  // Stylish Big History Cards in #saSalaryLogList
+  const _origRenderSaV56 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV56) _origRenderSaV56();
+    upgradeSuperAdminLayoutV56();
+    const logBox = document.getElementById('saSalaryLogList');
+    if (logBox && Array.isArray(salaryLog) && salaryLog.length) {
+      const editOn = typeof isSuperEditMode === 'function' && isSuperEditMode();
+      logBox.innerHTML = salaryLog.slice().reverse().slice(0, 40).map(l => {
+        const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+        return `
+        <div class="v56-hist-card">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:15.5px;font-weight:800;color:var(--text);">${l.teacherName} <span style="font-size:12.5px;color:var(--muted);">(${l.teacherId})</span></div>
+            <div style="font-size:13px;color:var(--text-2);margin-top:3px;">${bnSalMonth(l.month)} • ${l.date} ${l.time || ''}${l.remarks ? ' • ' + l.remarks : ''}</div>
+            <div style="margin-top:6px;">
+              <span class="${acc ? 'badge-ok' : 'badge-due'}" style="font-size:11px;padding:3px 10px;">${acc ? '✅ Accepted' + (l.acceptedAt ? ' (' + l.acceptedAt + ')' : '') : '⏳ Pending Accept'}</span>
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="font-size:18px;font-weight:800;color:var(--danger);">- ₹${l.amount}</div>
+            ${editOn ? `<button type="button" class="btn-sm" style="margin-top:6px;background:var(--danger-soft);color:var(--danger);padding:6px 10px;" onclick="superDeleteSalaryEntry('${l.salaryId}')">🗑️ Delete</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+  };
+
+  // ===== 0MS SUPER-FAST OPTIMISTIC DELETE FOR ALL ITEMS =====
+  window.deleteTeacherUI = function (id) {
+    if (!navigator.onLine) { toast('Internet required.'); return; }
+    if (!confirm(`${id}-কে স্থায়ীভাবে ডিলিট করবেন?`)) return;
+    teachersList = (teachersList || []).filter(t => String(t.id).toUpperCase() !== String(id).toUpperCase());
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    renderSuperAdmin();
+    toast('🗑️ Teacher Deleted!');
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'deleteTeacher', id })
+    }).then(r => r.json()).then(d => { if (d && d.status === 'ok') applyServerPayload(d); }).catch(() => {});
+  };
+
+  window.deleteNotice = function (id) {
+    if (!confirm('Delete notice?')) return;
+    notices = (notices || []).filter(n => String(n.id) !== String(id));
+    saveLocal();
+    renderAll();
+    toast('🗑️ Notice Deleted!');
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'deleteNotice', id })
+      }).then(r => r.json()).then(d => { if (d && d.status === 'ok') applyServerPayload(d); }).catch(() => {});
+    }
+  };
+
+  window.deleteContent = function (id) {
+    if (!confirm('Delete this item? (Drive file will also be removed)')) return;
+    classesContent = (classesContent || []).filter(c => String(c.id) !== String(id));
+    saveLocal();
+    renderAll();
+    toast('🗑️ Deleted!');
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'deleteContent', id })
+      }).then(r => r.json()).then(d => { if (d && d.status === 'ok') applyServerPayload(d); }).catch(() => {});
+    }
+  };
+
+  window.deleteProxyPassV40 = function (id, noticeId) {
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]').filter(x => x.id !== id);
+      localStorage.setItem('ucc_tch_proxies_v40', JSON.stringify(loc));
+    } catch (e) {}
+    if (noticeId) {
+      notices = (notices || []).filter(n => String(n.id) !== String(noticeId));
+      saveLocal();
+      if (navigator.onLine) {
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteNotice', id: noticeId })
+        }).catch(() => {});
+      }
+    }
+    renderProxyPaneV56();
+    toast('🗑️ বদলি (Proxy) ডিলিট হয়েছে!');
+  };
 })();
 </script>
 
