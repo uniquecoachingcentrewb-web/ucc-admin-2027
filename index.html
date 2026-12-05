@@ -812,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v56)</span>
-      <span class="side-pill">v56</span>
+      <span class="side-left">🔄 Force Refresh App (v58)</span>
+      <span class="side-pill">v58</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1695,7 +1695,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v56_3folder_big_forms_proxy_fast_del';
+    const UI_BUILD = 'ucc_teacher_v58_big_payroll_hub_and_big_add_form';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2002,7 +2002,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=56').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=58').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -10231,6 +10231,703 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     renderProxyPaneV56();
     toast('🗑️ বদলি (Proxy) ডিলিট হয়েছে!');
+  };
+})();
+</script>
+
+
+<style>
+  /* V57: Teacher Live Salary, Deduction & Breakdown Popup */
+  .v57-sal-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 20px;
+    padding: 15px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-card);
+  }
+  .v57-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+    margin: 12px 0;
+  }
+  .v57-stat-tile {
+    background: var(--bg-subcard);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 11px 10px;
+    text-align: center;
+  }
+  .v57-stat-tile .v57-val {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .v57-stat-tile .v57-lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  #v57SalDetailModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 270;
+    background: rgba(2, 8, 18, 0.84);
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #v57SalDetailModal.open {
+    display: flex;
+  }
+  .v57-modal-sheet {
+    background: var(--bg-solid);
+    border-top: 3px solid var(--accent);
+    width: 100%;
+    max-width: 580px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 26px 26px 0 0;
+    padding: 18px 16px 32px;
+  }
+  .v57-date-chip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 11px;
+    border-radius: 12px;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .v57-date-chip.abs {
+    background: var(--danger-soft);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    color: var(--danger);
+  }
+  .v57-date-chip.prs {
+    background: var(--success-soft);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--success);
+  }
+</style>
+
+<script>
+// ===== V57: TEACHER LIVE EARNED SALARY + DEDUCTION BREAKDOWN + DETAIL POPUP =====
+(function () {
+  const MONTH_MAP_V57 = {
+    Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
+    Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11
+  };
+  const DAYS_BN_V57 = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+  let activeMySalMonthV57 = null;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function getMonthInfoV57(monthKey) {
+    const parts = String(monthKey || '').split('_');
+    const mIdx = MONTH_MAP_V57[parts[0]];
+    const yr = Number(parts[1]);
+    const today = todayStr();
+    if (mIdx === undefined || !yr) {
+      return { from: today.slice(0, 8) + '01', to: today, fullEnd: today };
+    }
+    const lastDay = new Date(yr, mIdx + 1, 0).getDate();
+    const mm = pad2(mIdx + 1);
+    const from = `${yr}-${mm}-01`;
+    const fullEnd = `${yr}-${mm}-${pad2(lastDay)}`;
+    const to = fullEnd > today ? today : fullEnd;
+    return { from, to, fullEnd };
+  }
+
+  function getSchedDaysV57(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const map = {};
+    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_SCHED_V42]')) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && Array.isArray(obj.days)) {
+          map[String(obj.teacherId).toUpperCase()] = obj.days;
+        }
+      } catch (e) {}
+    });
+    return Array.isArray(map[tidU]) ? map[tidU] : [1, 3, 5];
+  }
+
+  function getAttMapV57(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const map = {};
+    try {
+      (JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]') || []).forEach(a => {
+        if (a && a.date && String(a.teacherId || '').toUpperCase() === tidU) map[a.date] = a;
+      });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_ATT_V42]')) return;
+      try {
+        const a = JSON.parse(n.message || '{}');
+        if (a && a.date && String(a.teacherId || '').toUpperCase() === tidU) map[a.date] = a;
+      } catch (e) {}
+    });
+    return map;
+  }
+
+  window.calcTeacherDetailedBreakdownV57 = function (tid, monthKey) {
+    const tidU = String(tid || '').toUpperCase();
+    const tObj = (teachersList || []).find(x => String(x.id).toUpperCase() === tidU) || getCurrentUserObj() || {};
+    const fixedSalary = Number(tObj.salary) || 0;
+    const sched = getSchedDaysV57(tidU);
+    const { from, to, fullEnd } = getMonthInfoV57(monthKey);
+    const attMap = getAttMapV57(tidU);
+
+    let totalSchedDaysMonth = 0;
+    const schedDatesTillToday = [];
+
+    const cur = new Date(from + 'T00:00:00');
+    const endFull = new Date(fullEnd + 'T00:00:00');
+    while (cur <= endFull) {
+      const iso = `${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}-${pad2(cur.getDate())}`;
+      if (sched.includes(cur.getDay())) {
+        totalSchedDaysMonth++;
+        if (iso <= to) schedDatesTillToday.push({ date: iso, dayBn: DAYS_BN_V57[cur.getDay()] });
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+
+    const perDayRate = totalSchedDaysMonth > 0 ? Math.round(fixedSalary / totalSchedDaysMonth) : 0;
+
+    const presentList = [];
+    const proxyList = [];
+    Object.values(attMap).forEach(a => {
+      if (a.date >= from && a.date <= fullEnd) {
+        const dObj = new Date(a.date + 'T00:00:00');
+        const dayBn = isNaN(dObj.getTime()) ? '' : DAYS_BN_V57[dObj.getDay()];
+        if (a.mode === 'PROXY') proxyList.push({ ...a, dayBn });
+        else presentList.push({ ...a, dayBn });
+      }
+    });
+    presentList.sort((a, b) => b.date.localeCompare(a.date));
+    proxyList.sort((a, b) => b.date.localeCompare(a.date));
+
+    const presentDateSet = new Set(presentList.map(x => x.date));
+    const absentDates = schedDatesTillToday.filter(d => !presentDateSet.has(d.date));
+
+    const deductedAmount = Math.min(fixedSalary, absentDates.length * perDayRate);
+    let earnedTillToday = (presentList.length + proxyList.length) * perDayRate;
+    if (totalSchedDaysMonth > 0 && presentList.length === totalSchedDaysMonth && proxyList.length === 0) {
+      earnedTillToday = fixedSalary;
+    }
+    const netExpectedMonth = Math.max(0, fixedSalary - deductedAmount + (proxyList.length * perDayRate));
+    const paidThisMonth = typeof getTeacherMonthPaid === 'function' ? getTeacherMonthPaid(tidU, monthKey) : 0;
+    const remainingTillToday = Math.max(0, earnedTillToday - paidThisMonth);
+    const overpaidOrAdvance = Math.max(0, paidThisMonth - earnedTillToday);
+
+    return {
+      monthKey, fixedSalary, totalSchedDaysMonth, perDayRate,
+      schedDaysTillToday: schedDatesTillToday.length,
+      presentList, proxyList, absentDates,
+      deductedAmount, earnedTillToday, netExpectedMonth,
+      paidThisMonth, remainingTillToday, overpaidOrAdvance
+    };
+  };
+
+  function ensureV57DetailModal() {
+    let m = document.getElementById('v57SalDetailModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'v57SalDetailModal';
+      m.onclick = function (e) { if (e.target === m) closeV57SalDetailModal(); };
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+
+  window.closeV57SalDetailModal = function () {
+    const m = document.getElementById('v57SalDetailModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.openMySalDetailPopupV57 = function (monthKey) {
+    const u = getCurrentUserObj();
+    if (!u) return;
+    const mk = monthKey || activeMySalMonthV57 || (typeof getDefaultSalaryMonthKey === 'function' ? getDefaultSalaryMonthKey() : 'Dec_2026');
+    const b = calcTeacherDetailedBreakdownV57(u.id, mk);
+    const m = ensureV57DetailModal();
+
+    m.innerHTML = `
+      <div class="v57-modal-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:18px;font-weight:800;color:var(--accent-light);">📊 স্যালারি ও ডিডাকশন বিস্তারিত</div>
+            <div style="font-size:12.5px;color:var(--muted);font-weight:700;">${u.name} (${u.id}) • ${bnSalMonth(mk)}</div>
+          </div>
+          <button type="button" class="close-btn" onclick="closeV57SalDetailModal()">✕</button>
+        </div>
+
+        <div class="v57-sal-card" style="background:var(--accent-soft);">
+          <div style="font-size:13.5px;line-height:1.7;">
+            <div>💼 মোট ফিক্সড স্যালারি: <strong style="color:var(--accent-light);font-size:15px;">₹${b.fixedSalary}</strong></div>
+            <div>📅 এই মাসে মোট শিডিউল দিন: <strong>${b.totalSchedDaysMonth} দিন</strong> (পার ডে: <strong>₹${b.perDayRate}</strong>)</div>
+            <div>✅ আজ পর্যন্ত উপস্থিত: <strong style="color:var(--success);">${b.presentList.length} দিন</strong>${b.proxyList.length ? ` + Proxy: <strong>${b.proxyList.length} দিন</strong>` : ''}</div>
+            <div>❌ অনুপস্থিত (Absent): <strong style="color:var(--danger);">${b.absentDates.length} দিন</strong> ⇒ ডিডাক্ট: <strong style="color:var(--danger);">- ₹${b.deductedAmount}</strong></div>
+            <div style="border-top:1px dashed var(--accent-border);margin-top:6px;padding-top:6px;">
+              💰 আজ পর্যন্ত মোট অর্জিত: <strong style="color:var(--success);font-size:16px;">₹${b.earnedTillToday}</strong><br>
+              💸 ইতিমধ্যে পেয়েছেন: <strong>₹${b.paidThisMonth}</strong> •
+              ${b.remainingTillToday > 0
+                ? `বাকি প্রাপ্য: <strong style="color:var(--accent-light);">₹${b.remainingTillToday}</strong>`
+                : (b.overpaidOrAdvance > 0 ? `অ্যাডভান্স/বোনাস: <strong style="color:var(--success);">+₹${b.overpaidOrAdvance}</strong>` : `<strong style="color:var(--success);">ক্লিয়ার ✓</strong>`)}
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:14px;font-weight:800;color:var(--danger);margin:14px 0 8px;">❌ যে দিনগুলোর জন্য টাকা ডিডাক্ট হয়েছে (${b.absentDates.length} দিন)</div>
+        ${b.absentDates.length ? b.absentDates.map(d => `
+          <div class="v57-date-chip abs">
+            <span>📅 ${d.date} (${d.dayBn}বার) — অনুপস্থিত</span>
+            <span>- ₹${b.perDayRate}</span>
+          </div>
+        `).join('') : '<div style="font-size:13px;color:var(--success);font-weight:700;padding:8px 0;">🎉 কোনো অনুপস্থিতি নেই! কোনো টাকা কাটা যায়নি।</div>'}
+
+        <div style="font-size:14px;font-weight:800;color:var(--success);margin:16px 0 8px;">✅ উপস্থিত ও Proxy তারিখ (${b.presentList.length + b.proxyList.length} দিন)</div>
+        ${(b.presentList.length + b.proxyList.length) ? [...b.presentList, ...b.proxyList].map(a => `
+          <div class="v57-date-chip prs">
+            <span>📅 ${a.date} (${a.dayBn || ''}বার) • ${a.mode === 'PROXY' ? 'Proxy' : 'Present'}</span>
+            <span>+ ₹${b.perDayRate}</span>
+          </div>
+        `).join('') : '<div style="font-size:13px;color:var(--muted);padding:6px 0;">এই মাসে এখনো কোনো হাজিরা স্ক্যান হয়নি।</div>'}
+
+        <button type="button" class="btn btn-accent" style="margin-top:14px;padding:13px;font-size:14.5px;" onclick="closeV57SalDetailModal()">বন্ধ করুন (Close)</button>
+      </div>
+    `;
+    m.classList.add('open');
+  };
+
+  // Override renderMySalary to show Live Earned Salary + Deduction Summary + Clickable Details Button
+  const _origRenderMySalV57 = window.renderMySalary;
+  window.renderMySalary = function () {
+    if (_origRenderMySalV57) _origRenderMySalV57();
+    const u = getCurrentUserObj();
+    const pg = document.getElementById('page-mysalary');
+    if (!u || !pg) return;
+
+    if (!activeMySalMonthV57) {
+      activeMySalMonthV57 = typeof getDefaultSalaryMonthKey === 'function' ? getDefaultSalaryMonthKey() : 'Dec_2026';
+    }
+
+    let box = document.getElementById('v57MySalBreakdownBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v57MySalBreakdownBox';
+      const firstCard = pg.querySelector('.card');
+      if (firstCard) pg.insertBefore(box, firstCard);
+      else pg.appendChild(box);
+    }
+
+    const b = calcTeacherDetailedBreakdownV57(u.id, activeMySalMonthV57);
+    const monthOpts = (SALARY_MONTHS || []).map(([k, bn]) =>
+      `<option value="${k}" ${k === activeMySalMonthV57 ? 'selected' : ''}>${bn}</option>`
+    ).join('');
+
+    box.innerHTML = `
+      <div class="v57-sal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <div style="font-size:15px;font-weight:800;color:var(--accent-light);">🧮 লাইভ স্যালারি ও ডিডাকশন</div>
+          <select style="width:auto;padding:7px 10px;font-size:12.5px;font-weight:800;border-radius:10px;" onchange="window._setMySalMonthV57(this.value)">${monthOpts}</select>
+        </div>
+
+        <div class="v57-stat-grid">
+          <div class="v57-stat-tile">
+            <div class="v57-val" style="color:var(--accent-light);">₹${b.fixedSalary}</div>
+            <div class="v57-lbl">টোটাল ফিক্সড স্যালারি</div>
+          </div>
+          <div class="v57-stat-tile">
+            <div class="v57-val" style="color:var(--success);">₹${b.earnedTillToday}</div>
+            <div class="v57-lbl">আজ পর্যন্ত অর্জিত</div>
+          </div>
+          <div class="v57-stat-tile">
+            <div class="v57-val" style="color:var(--danger);">- ₹${b.deductedAmount}</div>
+            <div class="v57-lbl">ডিডাক্ট (${b.absentDates.length} দিন অনুপস্থিত)</div>
+          </div>
+          <div class="v57-stat-tile">
+            <div class="v57-val" style="color:var(--text);">₹${b.paidThisMonth}</div>
+            <div class="v57-lbl">এই মাসে পেয়েছেন</div>
+          </div>
+        </div>
+
+        <div style="font-size:12.5px;color:var(--text-2);background:var(--bg-subcard);padding:9px 11px;border-radius:12px;border:1px solid var(--border);margin-bottom:11px;line-height:1.5;">
+          পার ডে রেট: <strong>₹${b.perDayRate}</strong> (${b.totalSchedDaysMonth} শিডিউল দিন) •
+          উপস্থিত: <strong style="color:var(--success);">${b.presentList.length} দিন</strong>${b.proxyList.length ? ` + Proxy: <strong>${b.proxyList.length}</strong>` : ''} •
+          মাস শেষে সম্ভাব্য নেট: <strong style="color:var(--accent-light);">₹${b.netExpectedMonth}</strong>
+        </div>
+
+        <button type="button" class="btn btn-accent" style="padding:12px;font-size:13.5px;" onclick="openMySalDetailPopupV57('${activeMySalMonthV57}')">
+          🔍 ডিডাকশন ও অনুপস্থিত দিনের বিস্তারিত দেখুন
+        </button>
+      </div>
+    `;
+  };
+
+  window._setMySalMonthV57 = function (mk) {
+    activeMySalMonthV57 = mk;
+    renderMySalary();
+  };
+
+  // Also add "View Deduction & Breakdown" button inside the Salary Notification Popup/Banner
+  const _origRenderSalNotifV57 = window.renderSalaryNotifications;
+  window.renderSalaryNotifications = function () {
+    if (_origRenderSalNotifV57) _origRenderSalNotifV57();
+    const box = document.getElementById('salaryNotifBanner');
+    if (!box || !box.innerHTML.trim()) return;
+    const u = getCurrentUserObj();
+    if (!u) return;
+    const myPending = (salaryLog || []).filter(l =>
+      String(l.teacherId || '').toUpperCase() === String(u.id || '').toUpperCase() &&
+      String(l.status || 'PENDING').toUpperCase() !== 'ACCEPTED'
+    );
+    const cards = box.querySelectorAll('.card');
+    cards.forEach((card, idx) => {
+      const s = myPending[idx];
+      if (!s || card.querySelector('.v57-notif-det-btn')) return;
+      const b = calcTeacherDetailedBreakdownV57(u.id, s.month);
+      const info = document.createElement('div');
+      info.style.cssText = 'font-size:12px;color:#fde68a;background:rgba(0,0,0,0.22);padding:7px 10px;border-radius:10px;margin-bottom:9px;line-height:1.45;';
+      info.innerHTML = `টোটাল স্যালারি: <strong>₹${b.fixedSalary}</strong> • ডিডাক্ট: <strong style="color:#fca5a5;">-₹${b.deductedAmount} (${b.absentDates.length} দিন)</strong> • আজ পর্যন্ত অর্জিত: <strong>₹${b.earnedTillToday}</strong>`;
+      const detBtn = document.createElement('button');
+      detBtn.type = 'button';
+      detBtn.className = 'btn v57-notif-det-btn';
+      detBtn.style.cssText = 'margin-top:8px;padding:9px;font-size:12.5px;background:rgba(255,255,255,0.14);color:#ffffff;border:1px solid rgba(255,255,255,0.3);';
+      detBtn.textContent = '🔍 ডিডাকশন ও হাজিরার বিস্তারিত দেখুন';
+      detBtn.onclick = () => openMySalDetailPopupV57(s.month);
+      const acceptBtn = card.querySelector('button');
+      if (acceptBtn) {
+        card.insertBefore(info, acceptBtn);
+        card.appendChild(detBtn);
+      }
+    });
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V58: BIG EXECUTIVE PAYROLL HUB + EXTRA-LARGE ADD NEW TEACHER FORM ===== */
+  #saFolderView_payroll .sa-subtabs {
+    display: none !important;
+  }
+
+  .v58-payroll-hub {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: 4px 0 12px;
+  }
+  .v58-hub-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 20px 18px;
+    border-radius: 22px;
+    background: var(--bg-card);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-card);
+    cursor: pointer;
+    transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease;
+  }
+  .v58-hub-card:active {
+    transform: scale(0.96);
+    border-color: var(--accent);
+  }
+  .v58-hub-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    flex-shrink: 0;
+  }
+  .v58-hub-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .v58-hub-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .v58-hub-sub {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .v58-hub-arrow {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent-light);
+    flex-shrink: 0;
+  }
+
+  .v58-back-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 11px 14px;
+    border-radius: 16px;
+    background: var(--accent-soft);
+    border: 1.5px solid var(--accent-border);
+  }
+  .v58-back-bar.show {
+    display: flex;
+  }
+  .v58-back-btn {
+    border: none;
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    padding: 9px 15px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v58-back-btn:active {
+    transform: scale(0.94);
+  }
+  .v58-back-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent-light);
+  }
+
+  /* EXTRA-LARGE, BOLD, COMFORTABLE ADD NEW TEACHER FORM */
+  #saPayPane_add .card {
+    padding: 20px 16px 26px !important;
+    border-radius: 22px !important;
+  }
+  #saPayPane_add .card-title {
+    font-size: 20px !important;
+    margin-bottom: 18px !important;
+  }
+  #saPayPane_add .row-2 {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+  #saPayPane_add .form-group {
+    margin-bottom: 18px !important;
+  }
+  #saPayPane_add label {
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    margin-bottom: 8px !important;
+    letter-spacing: 0.1px;
+  }
+  #saPayPane_add input[type="text"],
+  #saPayPane_add input[type="tel"],
+  #saPayPane_add input[type="number"],
+  #saPayPane_add input[type="date"],
+  #saPayPane_add select {
+    font-size: 17.5px !important;
+    font-weight: 600 !important;
+    padding: 15px 16px !important;
+    min-height: 54px !important;
+    border-radius: 15px !important;
+    border-width: 2px !important;
+  }
+  #saPayPane_add input::placeholder {
+    font-size: 15.5px !important;
+    opacity: 0.65;
+  }
+  #saPayPane_add .v58-perm-heading {
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    color: var(--accent-light) !important;
+    margin: 8px 0 10px !important;
+  }
+  #saPayPane_add .v58-perm-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+    padding: 12px !important;
+    border-radius: 16px !important;
+    margin-bottom: 20px !important;
+  }
+  #saPayPane_add .v58-perm-grid label {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 12px 12px !important;
+    border-radius: 13px !important;
+    background: var(--bg-card) !important;
+    border: 1.5px solid var(--border) !important;
+    font-size: 15px !important;
+    font-weight: 800 !important;
+    color: var(--text) !important;
+  }
+  #saPayPane_add .v58-perm-grid input[type="checkbox"] {
+    width: 22px !important;
+    height: 22px !important;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+  }
+  #saPayPane_add #ntSaveBtn {
+    padding: 17px !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    border-radius: 16px !important;
+    margin-top: 6px;
+  }
+</style>
+
+<script>
+// ===== V58: BIG 4-CARD PAYROLL HUB + BIG ADD NEW TEACHER FORM =====
+(function () {
+  function styleAddTeacherFormBigV58() {
+    const form = document.getElementById('addTeacherForm');
+    if (!form || form.dataset.v58Styled === '1') return;
+    form.dataset.v58Styled = '1';
+
+    // Upgrade inline-styled Permissions heading & checkbox wrap
+    const divs = Array.from(form.children).filter(el => el.tagName === 'DIV');
+    divs.forEach(d => {
+      const txt = (d.textContent || '').trim();
+      if (txt.startsWith('Permissions')) {
+        d.classList.add('v58-perm-heading');
+      } else if (d.querySelector('input[type="checkbox"]')) {
+        d.classList.add('v58-perm-grid');
+      }
+    });
+  }
+
+  function ensurePayrollHubV58() {
+    const payrollView = document.getElementById('saFolderView_payroll');
+    if (!payrollView) return;
+
+    styleAddTeacherFormBigV58();
+
+    let hub = document.getElementById('v58PayrollHub');
+    let backBar = document.getElementById('v58PayrollBackBar');
+
+    if (!hub) {
+      hub = document.createElement('div');
+      hub.id = 'v58PayrollHub';
+      hub.className = 'v58-payroll-hub';
+      payrollView.insertBefore(hub, payrollView.firstChild);
+    }
+
+    if (!backBar) {
+      backBar = document.createElement('div');
+      backBar.id = 'v58PayrollBackBar';
+      backBar.className = 'v58-back-bar';
+      backBar.innerHTML = `
+        <button type="button" class="v58-back-btn" onclick="showPayrollHubV58()">← মেনু (Back)</button>
+        <div id="v58PayrollBackTitle" class="v58-back-title">Teachers</div>
+      `;
+      payrollView.insertBefore(backBar, hub.nextSibling);
+    }
+
+    const tCount = (teachersList || []).length;
+    const hCount = (salaryLog || []).length;
+
+    hub.innerHTML = `
+      <div class="v58-hub-card" style="border-color:rgba(37,99,235,0.45);" onclick="openPayrollSectionV58('staff')">
+        <div class="v58-hub-icon" style="background:rgba(37,99,235,0.16);color:#2563eb;">👨‍🏫</div>
+        <div class="v58-hub-info">
+          <div class="v58-hub-title">Teachers (${tCount})</div>
+          <div class="v58-hub-sub">সব টিচার, আইডি কার্ড, ফিক্সড ডে ও স্যালারি</div>
+        </div>
+        <div class="v58-hub-arrow">→</div>
+      </div>
+
+      <div class="v58-hub-card" style="border-color:rgba(217,119,6,0.45);" onclick="openPayrollSectionV58('history')">
+        <div class="v58-hub-icon" style="background:rgba(217,119,6,0.16);color:#d97706;">📜</div>
+        <div class="v58-hub-info">
+          <div class="v58-hub-title">History (${hCount})</div>
+          <div class="v58-hub-sub">সমস্ত স্যালারি পেমেন্ট হিস্ট্রি ও রিসিপ্ট</div>
+        </div>
+        <div class="v58-hub-arrow">→</div>
+      </div>
+
+      <div class="v58-hub-card" style="border-color:rgba(5,150,105,0.45);" onclick="openPayrollSectionV58('add')">
+        <div class="v58-hub-icon" style="background:rgba(5,150,105,0.16);color:#059669;">➕</div>
+        <div class="v58-hub-info">
+          <div class="v58-hub-title">Add New Teacher</div>
+          <div class="v58-hub-sub">বড় ও পরিষ্কার ফর্মে নতুন টিচার অ্যাড করুন</div>
+        </div>
+        <div class="v58-hub-arrow">→</div>
+      </div>
+
+      <div class="v58-hub-card" style="border-color:rgba(2,132,199,0.45);" onclick="openPayrollSectionV58('proxy')">
+        <div class="v58-hub-icon" style="background:rgba(2,132,199,0.16);color:#0284c7;">🔄</div>
+        <div class="v58-hub-info">
+          <div class="v58-hub-title">বদলি (Proxy)</div>
+          <div class="v58-hub-sub">কার বদলে কে ক্লাস নেবে সেট করুন</div>
+        </div>
+        <div class="v58-hub-arrow">→</div>
+      </div>
+    `;
+  }
+
+  window.showPayrollHubV58 = function () {
+    ensurePayrollHubV58();
+    const hub = document.getElementById('v58PayrollHub');
+    const backBar = document.getElementById('v58PayrollBackBar');
+    if (hub) hub.style.display = 'flex';
+    if (backBar) backBar.classList.remove('show');
+    ['staff', 'add', 'history', 'proxy'].forEach(t => {
+      const pane = document.getElementById('saPayPane_' + t);
+      if (pane) pane.style.display = 'none';
+    });
+    const body = document.getElementById('saFolderModalBody');
+    if (body) body.scrollTop = 0;
+  };
+
+  window.openPayrollSectionV58 = function (tab) {
+    ensurePayrollHubV58();
+    const titles = {
+      staff: '👨‍🏫 Teachers',
+      history: '📜 Salary History',
+      add: '➕ Add New Teacher',
+      proxy: '🔄 বদলি (Proxy)'
+    };
+    const hub = document.getElementById('v58PayrollHub');
+    const backBar = document.getElementById('v58PayrollBackBar');
+    const titleEl = document.getElementById('v58PayrollBackTitle');
+    if (hub) hub.style.display = 'none';
+    if (backBar) backBar.classList.add('show');
+    if (titleEl) titleEl.textContent = titles[tab] || 'Teachers & Pay';
+
+    ['staff', 'add', 'history', 'proxy'].forEach(t => {
+      const pane = document.getElementById('saPayPane_' + t);
+      if (pane) pane.style.display = t === tab ? 'block' : 'none';
+    });
+    if (tab === 'proxy' && typeof renderProxyPaneV56 === 'function') renderProxyPaneV56();
+    if (tab === 'add') styleAddTeacherFormBigV58();
+    const body = document.getElementById('saFolderModalBody');
+    if (body) body.scrollTop = 0;
+  };
+
+  // Override openSaFolder so opening 'payroll' always lands on the BIG 4-card hub
+  const _origOpenSaFolderV58 = window.openSaFolder;
+  window.openSaFolder = function (folderId) {
+    if (_origOpenSaFolderV58) _origOpenSaFolderV58(folderId);
+    if (folderId === 'payroll') {
+      showPayrollHubV58();
+    }
+  };
+
+  const _origRenderSaV58 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV58) _origRenderSaV58();
+    ensurePayrollHubV58();
   };
 })();
 </script>
