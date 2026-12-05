@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v67-clean-del-full-edit';
+const CACHE_NAME = 'ucc-teacher-v68-teacher-edit-bulk-qr';
 const CORE_ASSETS = [
   './',
   './index.html',
