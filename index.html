@@ -812,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v53)</span>
-      <span class="side-pill">v53</span>
+      <span class="side-left">🔄 Force Refresh App (v54)</span>
+      <span class="side-pill">v54</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1695,7 +1695,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v53_no_gps_pro_id_featured_video';
+    const UI_BUILD = 'ucc_teacher_v54_big_teacher_file_pay_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2002,7 +2002,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=54').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -9175,6 +9175,439 @@ document.addEventListener('DOMContentLoaded', function () {
         pinBtn.onclick = () => v53SetFeaturedVideo(cid);
         actBar.appendChild(pinBtn);
       });
+    };
+  }
+})();
+</script>
+
+
+<style>
+  /* V54: Fix Salary Modal Z-Index & Make Pay Salary + Teacher File BIG & Spacious */
+  #salaryPayModal {
+    z-index: 260 !important;
+  }
+  #salaryPayModal .modal-sheet {
+    max-width: 560px;
+    padding: 20px 18px 26px;
+  }
+  #salaryPayModal .stat-box {
+    padding: 14px 8px;
+  }
+  #salaryPayModal .stat-num {
+    font-size: 21px !important;
+  }
+  #salaryPayModal .stat-lbl {
+    font-size: 12.5px !important;
+  }
+  #salaryPayModal label {
+    font-size: 13.5px !important;
+  }
+  #salaryPayModal select,
+  #salaryPayModal input {
+    padding: 13px 14px !important;
+    font-size: 15.5px !important;
+    border-radius: 14px !important;
+  }
+  #salaryPayModal #spQuickBtns .btn-sm {
+    padding: 10px 14px !important;
+    font-size: 13.5px !important;
+    border-radius: 12px !important;
+  }
+  #salaryPayModal #spSubmitBtn {
+    padding: 15px !important;
+    font-size: 15.5px !important;
+    border-radius: 15px !important;
+  }
+
+  /* Big Teacher Directory Cards in Super Admin */
+  .v54-tch-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 13px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 20px;
+    padding: 16px 15px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.14s ease, border-color 0.15s ease;
+  }
+  .v54-tch-card:active {
+    transform: scale(0.97);
+    border-color: var(--accent);
+  }
+  .v54-tch-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2.5px solid var(--accent);
+    background: #0f172a;
+    color: #fae094;
+    font-size: 22px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .v54-tch-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .v54-tch-name {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .v54-tch-meta {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-top: 3px;
+  }
+
+  /* Full Big Teacher File Modal */
+  #v54TeacherFileModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+    background: rgba(2, 8, 18, 0.84);
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #v54TeacherFileModal.open {
+    display: flex;
+  }
+  .v54-file-sheet {
+    background: var(--bg-solid);
+    border-top: 3px solid var(--accent);
+    width: 100%;
+    max-width: 580px;
+    max-height: 94vh;
+    overflow-y: auto;
+    border-radius: 26px 26px 0 0;
+    padding: 18px 16px 32px;
+  }
+  .v54-sec-box {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 18px;
+    padding: 15px;
+    margin-bottom: 13px;
+  }
+  .v54-sec-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--accent-light);
+    margin-bottom: 11px;
+  }
+  .v54-big-btn {
+    width: 100%;
+    padding: 14px 12px;
+    border-radius: 15px;
+    font-size: 14.5px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .v54-big-btn:active {
+    transform: scale(0.96);
+  }
+  .v54-day-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: var(--bg-subcard);
+    border: 1.5px solid var(--border);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .v54-day-pill input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+  }
+</style>
+
+<script>
+// ===== V54: BIG TEACHER DIRECTORY + FULL TEACHER FILE MODAL + PAY SALARY FIX =====
+(function () {
+  const DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+  let activeTeacherFileId = null;
+
+  function getTchPhotoSafeV54(tid) {
+    try {
+      if (typeof getTeacherPhotoV45 === 'function') return getTeacherPhotoV45(tid) || '';
+    } catch (e) {}
+    return localStorage.getItem('ucc_tch_photo_' + String(tid).toUpperCase()) || '';
+  }
+
+  function getTchSchedDaysV54(tid) {
+    const tidU = String(tid).toUpperCase();
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}');
+      if (Array.isArray(loc[tidU])) return loc[tidU];
+    } catch (e) {}
+    return [1, 3, 5];
+  }
+
+  function ensureTeacherFileModal() {
+    let m = document.getElementById('v54TeacherFileModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'v54TeacherFileModal';
+      m.onclick = function (e) { if (e.target === m) closeTeacherFileModalV54(); };
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+
+  window.closeTeacherFileModalV54 = function () {
+    activeTeacherFileId = null;
+    const m = document.getElementById('v54TeacherFileModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.openTeacherFileModalV54 = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tidU);
+    if (!t) return;
+    activeTeacherFileId = tidU;
+
+    const m = ensureTeacherFileModal();
+    const isSA = t.role === 'SUPER_ADMIN';
+    const p = t.perms || {};
+    const photo = getTchPhotoSafeV54(tidU);
+    const qual = typeof getTeacherQualificationV53 === 'function' ? getTeacherQualificationV53(tidU) : (t.qualification || '');
+    const dobVal = t.dob || localStorage.getItem('ucc_teacher_dob_' + tidU) || '';
+    const cm = typeof getDefaultSalaryMonthKey === 'function' ? getDefaultSalaryMonthKey() : 'Jan_2027';
+    const cmLbl = typeof bnSalMonth === 'function' ? bnSalMonth(cm) : cm;
+    const paidCur = typeof getTeacherMonthPaid === 'function' ? getTeacherMonthPaid(tidU, cm) : 0;
+    const fixCur = Number(t.salary) || 0;
+    const remCur = Math.max(0, fixCur - paidCur);
+    const sched = getTchSchedDaysV54(tidU);
+    const today = todayStr();
+    const firstOfMonth = today.slice(0, 8) + '01';
+    const calc = typeof calcTeacherAutoSalary === 'function'
+      ? calcTeacherAutoSalary(tidU, firstOfMonth, today)
+      : { totalSchedDays: 0, perDayRate: 0, regularDays: 0, proxyDays: 0, earnedSalary: 0 };
+    const safeName = String(t.name || '').replace(/'/g, "\\'");
+    const qrSrc = 'https://quickchart.io/qr?size=200&text=' + encodeURIComponent('TCH:' + tidU);
+
+    m.innerHTML = `
+      <div class="v54-file-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1.5px solid var(--border);padding-bottom:13px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <div class="v54-tch-avatar" style="width:62px;height:62px;font-size:24px;">
+              ${photo ? `<img src="${photo}" alt="${t.name}">` : String(t.name || 'T').charAt(0).toUpperCase()}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:19px;font-weight:800;color:var(--accent-light);line-height:1.2;">${t.name}</div>
+              <div style="font-size:12.5px;color:var(--text-2);font-weight:700;margin-top:2px;">ID: ${tidU} • ${t.subjects || 'All Subjects'}</div>
+              ${qual ? `<div style="font-size:12px;color:var(--success);font-weight:700;margin-top:2px;">🎓 ${qual}</div>` : ''}
+            </div>
+          </div>
+          <button type="button" class="close-btn" style="width:38px;height:38px;font-size:17px;" onclick="closeTeacherFileModalV54()">✕</button>
+        </div>
+
+        <!-- BIG PRIMARY ACTION BUTTONS -->
+        <div class="row-2" style="margin-bottom:14px;">
+          <button type="button" class="v54-big-btn" style="background:linear-gradient(135deg,#059669,#047857);color:#ffffff;" onclick="payTeacherSalaryUI('${tidU}','${safeName}','${t.mobile || ''}')">
+            💸 Pay Salary
+          </button>
+          <button type="button" class="v54-big-btn" style="background:var(--accent-grad);color:var(--accent-text);" onclick="downloadTeacherQrIdCard('${tidU}')">
+            🪪 Download ID Card
+          </button>
+        </div>
+
+        <!-- CURRENT MONTH SALARY STATUS -->
+        <div class="v54-sec-box" style="background:var(--accent-soft);border-color:var(--accent-border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-size:12px;color:var(--muted);font-weight:700;">${cmLbl} স্যালারি স্ট্যাটাস</div>
+              <div style="font-size:17px;font-weight:800;color:var(--text);margin-top:2px;">জমা: ₹${paidCur} / ₹${fixCur}</div>
+            </div>
+            <span class="${remCur === 0 ? 'badge-ok' : 'badge-due'}" style="font-size:13px;padding:6px 12px;">${remCur === 0 ? 'Full Paid ✓' : 'বাকি ₹' + remCur}</span>
+          </div>
+        </div>
+
+        <!-- FIXED CLASS DAYS & AUTO SALARY -->
+        <div class="v54-sec-box">
+          <div class="v54-sec-title">📅 নির্ধারিত ক্লাসের দিন (Fixed Days) ও অটো স্যালারি</div>
+          <div style="font-size:13px;color:var(--text-2);margin-bottom:10px;line-height:1.5;">
+            এই মাসে উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong> + Proxy: <strong>${calc.proxyDays} দিন</strong> • প্রতিদিন: <strong>₹${calc.perDayRate}</strong><br>
+            আনুমানিক প্রাপ্য স্যালারি: <strong style="color:var(--accent-light);font-size:15px;">₹${calc.earnedSalary}</strong>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            ${DAYS_BN.map((dBn, idx) => `
+              <label class="v54-day-pill">
+                <input type="checkbox" id="v54_day_${tidU}_${idx}" ${sched.includes(idx) ? 'checked' : ''}> ${dBn}
+              </label>
+            `).join('')}
+          </div>
+          <button type="button" class="v54-big-btn" style="background:var(--success);color:#061121;" onclick="saveTeacherDaysFromFileV54('${tidU}')">
+            💾 Save Fixed Class Days
+          </button>
+        </div>
+
+        <!-- ID CARD QR PREVIEW -->
+        <div class="v54-sec-box" style="text-align:center;">
+          <div class="v54-sec-title" style="text-align:left;">🪪 Teacher QR Code &amp; ID Preview</div>
+          <div style="display:inline-block;padding:10px;background:#fff;border:2px solid #061121;border-radius:14px;margin-bottom:10px;">
+            <img src="${qrSrc}" alt="QR" style="width:150px;height:150px;display:block;">
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">ID: <strong>${tidU}</strong> • Mobile: <strong>${t.mobile || '-'}</strong> • PIN: <strong>${t.pin}</strong></div>
+          <button type="button" class="v54-big-btn" style="background:var(--accent-grad);color:var(--accent-text);" onclick="downloadTeacherQrIdCard('${tidU}')">
+            📥 Download Print-Ready ID Card (PNG)
+          </button>
+        </div>
+
+        <!-- EDIT DETAILS & PERMISSIONS -->
+        <div class="v54-sec-box">
+          <div class="v54-sec-title">✏️ Edit Salary, Qualification &amp; Permissions</div>
+          <div class="row-2" style="margin-bottom:10px;">
+            <div>
+              <label style="font-size:12.5px;">Fixed Salary (₹)</label>
+              <input type="number" id="sal_${tidU}" value="${t.salary || 0}" style="padding:11px;font-size:15px;">
+            </div>
+            <div>
+              <label style="font-size:12.5px;">Subjects</label>
+              <input type="text" id="sub_${tidU}" value="${String(t.subjects || '').replace(/"/g, '&quot;')}" style="padding:11px;font-size:15px;">
+            </div>
+          </div>
+          <div class="row-2" style="margin-bottom:10px;">
+            <div>
+              <label style="font-size:12.5px;">🎓 Qualification</label>
+              <input type="text" id="qual_${tidU}" value="${String(qual).replace(/"/g, '&quot;')}" placeholder="e.g. B.Sc, B.Ed" style="padding:11px;font-size:15px;">
+            </div>
+            <div>
+              <label style="font-size:12.5px;">🎂 Birthday</label>
+              <input type="date" id="dob_${tidU}" value="${dobVal}" style="padding:11px;font-size:15px;">
+            </div>
+          </div>
+          ${!isSA ? `
+          <div style="font-size:12.5px;font-weight:800;color:var(--accent-light);margin:8px 0 6px;">Permissions (অন/অফ):</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <label class="v54-day-pill"><input type="checkbox" id="p_qr_${tidU}" ${p.qr ? 'checked' : ''}> QR</label>
+            <label class="v54-day-pill"><input type="checkbox" id="p_vid_${tidU}" ${p.video ? 'checked' : ''}> Video</label>
+            <label class="v54-day-pill"><input type="checkbox" id="p_qa_${tidU}" ${p.qa ? 'checked' : ''}> Q&amp;A</label>
+            <label class="v54-day-pill"><input type="checkbox" id="p_not_${tidU}" ${p.notice ? 'checked' : ''}> Notice</label>
+            <label class="v54-day-pill"><input type="checkbox" id="p_fee_${tidU}" ${p.fees ? 'checked' : ''}> Admin/Fees</label>
+            <label class="v54-day-pill"><input type="checkbox" id="p_cal_${tidU}" ${p.caller ? 'checked' : ''}> Caller</label>
+          </div>` : ''}
+          <button type="button" class="v54-big-btn" style="background:var(--accent-grad);color:var(--accent-text);" onclick="saveTeacherChanges('${tidU}', ${isSA})">
+            💾 Save All Changes
+          </button>
+        </div>
+
+        <!-- DEVICE & ACCOUNT CONTROLS -->
+        ${!isSA ? `
+        <div class="v54-sec-box">
+          <div class="v54-sec-title">⚙️ Device &amp; Account Controls</div>
+          <div style="display:grid;gap:10px;">
+            <button type="button" class="v54-big-btn" style="background:#0284c7;color:#ffffff;" onclick="resetTeacherDevUI('${tidU}')">
+              🔓 Reset Device Lock (${t.deviceLocked ? 'Currently Locked' : 'Open'})
+            </button>
+            <div class="row-2">
+              <button type="button" class="v54-big-btn" style="background:${t.status === 'ACTIVE' ? '#d97706' : '#059669'};color:#ffffff;" onclick="toggleTeacherStatus('${tidU}','${t.status === 'ACTIVE' ? 'BLOCK' : 'ACTIVE'}')">
+                ${t.status === 'ACTIVE' ? '🚫 Block Teacher' : '✅ Unblock Teacher'}
+              </button>
+              <button type="button" class="v54-big-btn" style="background:var(--danger-soft);color:var(--danger);border:1.5px solid var(--danger);" onclick="deleteTeacherUI('${tidU}'); closeTeacherFileModalV54();">
+                🗑️ Delete
+              </button>
+            </div>
+          </div>
+        </div>` : ''}
+      </div>
+    `;
+    m.classList.add('open');
+  };
+
+  window.saveTeacherDaysFromFileV54 = function (tid) {
+    const tidU = String(tid).toUpperCase();
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cb = document.getElementById(`v54_day_${tidU}_${d}`);
+      if (cb && cb.checked) days.push(d);
+    }
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}'); } catch (e) {}
+    all[tidU] = days;
+    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(all));
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `[TCH_SCHED_V42] ${tidU}`,
+          message: JSON.stringify({ teacherId: tidU, days }),
+          link: ''
+        })
+      }).catch(() => {});
+    }
+    toast(`✅ ${tidU}-এর নির্ধারিত দিন সেভ হয়েছে!`);
+    openTeacherFileModalV54(tidU);
+  };
+
+  // Override renderSuperAdmin to render BIG clean Teacher Name Cards one after another!
+  const _origRenderSaV54 = window.renderSuperAdmin;
+  if (_origRenderSaV54) {
+    window.renderSuperAdmin = function () {
+      _origRenderSaV54();
+      const box = document.getElementById('saTeacherList');
+      if (!box || !Array.isArray(teachersList)) return;
+      if (!teachersList.length) return;
+
+      const cm = typeof getDefaultSalaryMonthKey === 'function' ? getDefaultSalaryMonthKey() : 'Jan_2027';
+      box.innerHTML = teachersList.map(t => {
+        const tidU = String(t.id || '').toUpperCase();
+        const isSA = t.role === 'SUPER_ADMIN';
+        const photo = getTchPhotoSafeV54(tidU);
+        const paidCur = typeof getTeacherMonthPaid === 'function' ? getTeacherMonthPaid(tidU, cm) : 0;
+        const fixCur = Number(t.salary) || 0;
+        const remCur = Math.max(0, fixCur - paidCur);
+
+        return `
+        <div class="v54-tch-card" onclick="openTeacherFileModalV54('${tidU}')">
+          <div style="display:flex;align-items:center;gap:13px;min-width:0;flex:1;">
+            <div class="v54-tch-avatar">
+              ${photo ? `<img src="${photo}" alt="${t.name}">` : String(t.name || 'T').charAt(0).toUpperCase()}
+            </div>
+            <div style="min-width:0;flex:1;">
+              <div class="v54-tch-name">${t.name}</div>
+              <div class="v54-tch-meta">${tidU} • ${t.subjects || 'All Subjects'} ${isSA ? '• 👑 Admin' : ''}</div>
+              <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+                <span class="${remCur === 0 && fixCur > 0 ? 'badge-ok' : 'badge-due'}" style="font-size:11px;padding:3px 9px;">
+                  ${fixCur > 0 ? (remCur === 0 ? 'Paid ✓' : 'বাকি ₹' + remCur) : 'Salary ₹0'}
+                </span>
+                ${t.status !== 'ACTIVE' ? '<span class="badge-due" style="font-size:11px;padding:3px 9px;">BLOCKED</span>' : ''}
+              </div>
+            </div>
+          </div>
+          <div style="font-size:20px;font-weight:800;color:var(--accent-light);flex-shrink:0;">❯</div>
+        </div>`;
+      }).join('');
+
+      if (activeTeacherFileId && document.getElementById('v54TeacherFileModal')?.classList.contains('open')) {
+        openTeacherFileModalV54(activeTeacherFileId);
+      }
     };
   }
 })();
