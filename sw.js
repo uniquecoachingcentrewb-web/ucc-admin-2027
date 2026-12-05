@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v62-offline-qr';
+const CACHE_NAME = 'ucc-teacher-v63-auto-update';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,23 @@ self.addEventListener('fetch', event => {
   const url = req.url || '';
   if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) return;
 
+  const isHtmlNav = req.mode === 'navigate' || url.endsWith('/') || url.includes('index.html');
+
+  if (isHtmlNav) {
+    // Network-First for HTML: Teachers automatically get the latest update online, with offline fallback!
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).then(res => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req).then(c => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for assets (icons, QR library, etc.)
   event.respondWith(
     caches.match(req).then(cached => {
       const netFetch = fetch(req).then(res => {
