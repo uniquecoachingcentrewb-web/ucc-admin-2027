@@ -812,8 +812,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v58)</span>
-      <span class="side-pill">v58</span>
+      <span class="side-left">🔄 Force Refresh App (v60)</span>
+      <span class="side-pill">v60</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -906,12 +906,14 @@
   <!-- TAB 1: CLASSES -->
   <div id="page-classes" class="page">
     <div id="classGridView">
+      <button type="button" class="btn btn-accent" style="margin-bottom:12px;padding:13px;font-size:14.5px;border-radius:15px;" onclick="openCreateStudentFromClasses('')">➕ Create Student Profile (নতুন স্টুডেন্ট অ্যাড)</button>
       <div class="form-group"><input type="text" id="globalSearch" placeholder="Search Name, UCC ID or Mobile..." oninput="debouncedGlobalSearch()"></div>
       <div id="globalSearchResults"></div>
       <div class="class-grid" id="classGrid"></div>
     </div>
     <div id="classListView" style="display:none;">
       <div class="list-header" style="justify-content:space-between;"><div style="display:flex;align-items:center;gap:10px;"><button class="back-btn" onclick="closeClassView()">← Classes</button><div style="font-weight:800;font-size:17px;color:var(--accent-light);" id="activeClassTitle"></div></div><button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:7px 11px;" onclick="downloadClassRosterPdf()">📥 Class PDF</button></div>
+      <button type="button" id="clsAddStBtn" class="btn btn-accent" style="margin-bottom:11px;padding:11.5px;font-size:13.5px;border-radius:14px;" onclick="openCreateStudentFromClasses(activeClass)">➕ Create Student Profile (এই ক্লাসে অ্যাড)</button>
       <div class="form-group"><input type="text" id="classSearch" placeholder="Search in this class..." oninput="debouncedClassSearch()"></div>
       <div id="classStudentList"></div>
     </div>
@@ -1695,7 +1697,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v58_big_payroll_hub_and_big_add_form';
+    const UI_BUILD = 'ucc_teacher_v60_create_student_inside_classes';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2002,7 +2004,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=58').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=60').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -10928,6 +10930,212 @@ document.addEventListener('DOMContentLoaded', function () {
   window.renderSuperAdmin = function () {
     if (_origRenderSaV58) _origRenderSaV58();
     ensurePayrollHubV58();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V59: FIX PROXY DUPLICATE-ID BUG + 1-TAP SWAP + CLEAN SHEET RESYNC =====
+(function () {
+  const TAG_PROXY_V59 = '[TCH_PROXY_V42]';
+
+  function getActiveProxiesV59() {
+    const today = todayStr();
+    const map = {};
+    try {
+      (JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]') || []).forEach(p => {
+        if (p && p.id) map[p.id] = p;
+      });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(TAG_PROXY_V59)) return;
+      try {
+        const p = JSON.parse(n.message || '{}');
+        if (p && p.id) map[p.id] = { ...p, noticeId: n.id };
+      } catch (e) {}
+    });
+    return Object.values(map).filter(p => p.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  window.swapProxyTeachersV59 = function () {
+    const selFor = document.getElementById('pxForTeacherV59');
+    const selBy  = document.getElementById('pxByTeacherV59');
+    if (!selFor || !selBy) return;
+    const tmp = selFor.value;
+    selFor.value = selBy.value;
+    selBy.value = tmp;
+    toast('🔄 টিচার অল্টারনেট (Swap) হয়েছে!');
+  };
+
+  window.grantProxyPermissionV59 = function (e) {
+    e.preventDefault();
+    const date = (document.getElementById('pxDateV59') && document.getElementById('pxDateV59').value) || '';
+    const forT = (document.getElementById('pxForTeacherV59') && document.getElementById('pxForTeacherV59').value) || '';
+    const byT  = (document.getElementById('pxByTeacherV59') && document.getElementById('pxByTeacherV59').value) || '';
+    if (!date || !forT || !byT) {
+      toast('তারিখ ও টিচার সিলেক্ট করুন!');
+      return;
+    }
+    if (forT === byT) {
+      toast('কার বদলে এবং কে ক্লাস নেবেন—দুজনেই এক টিচার হতে পারে না! আলাদা টিচার বাছুন।');
+      return;
+    }
+
+    const pObj = {
+      id: 'PX' + Date.now(),
+      date,
+      forTeacherId: forT,
+      proxyTeacherId: byT,
+      grantedBy: getCurrentAdmin() || 'Super Admin'
+    };
+
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_proxies_v40') || '[]') || [];
+      loc.push(pObj);
+      localStorage.setItem('ucc_tch_proxies_v40', JSON.stringify(loc));
+    } catch (err) {}
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${TAG_PROXY_V59} ${date} ${byT}`,
+          message: JSON.stringify(pObj),
+          link: ''
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d);
+      }).catch(() => {});
+    }
+
+    renderProxyPaneV56();
+    toast(`✅ বদলি কনফার্ম: ${forT}-এর বদলে ${byT} (${date})`);
+  };
+
+  // Override renderProxyPaneV56 with unique IDs + Swap button + auto different 2nd teacher
+  window.renderProxyPaneV56 = function () {
+    const pane = document.getElementById('saPayPane_proxy');
+    if (!pane) return;
+    const today = todayStr();
+    const proxies = getActiveProxiesV59();
+    const list = teachersList || [];
+    const tOpts1 = list.map((t, idx) => `<option value="${t.id}" ${idx === 0 ? 'selected' : ''}>${t.name} (${t.id})</option>`).join('');
+    const tOpts2 = list.map((t, idx) => `<option value="${t.id}" ${idx === (list.length > 1 ? 1 : 0) ? 'selected' : ''}>${t.name} (${t.id})</option>`).join('');
+
+    pane.innerHTML = `
+      <div class="card" style="border:1.5px solid #0284c7;">
+        <div class="card-title" style="font-size:17px;">🔄 টিচার বদলি সেট করুন (Proxy Pass)</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">কোনো টিচার না এলে তার বদলে অন্য যে টিচার ক্লাস নেবেন, তাকে এখান থেকে সেট করুন।</div>
+        <form onsubmit="grantProxyPermissionV59(event)">
+          <div class="form-group">
+            <label>তারিখ (Date) *</label>
+            <input type="date" id="pxDateV59" value="${today}" required>
+          </div>
+          <div class="form-group">
+            <label>কার বদলে (Absent Teacher) *</label>
+            <select id="pxForTeacherV59">${tOpts1}</select>
+          </div>
+          <div style="text-align:center;margin:-4px 0 12px;">
+            <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1.5px solid var(--accent-border);padding:8px 16px;font-size:13px;" onclick="swapProxyTeachersV59()">⇅ অল্টারনেট / Swap করুন</button>
+          </div>
+          <div class="form-group">
+            <label>কে ক্লাস নেবেন (Proxy Teacher) *</label>
+            <select id="pxByTeacherV59">${tOpts2}</select>
+          </div>
+          <button type="submit" class="btn btn-accent">✓ বদলি (Proxy) কনফার্ম করুন</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="font-size:15.5px;">📋 অ্যাক্টিভ বদলি লিস্ট (${proxies.length})</div>
+        ${proxies.length ? proxies.map(p => `
+          <div class="v56-hist-card">
+            <div>
+              <div style="font-size:15px;font-weight:800;color:var(--accent-light);">📅 ${p.date}</div>
+              <div style="font-size:13.5px;color:var(--text);margin-top:3px;"><strong>${p.forTeacherId}</strong>-এর বদলে <strong>${p.proxyTeacherId}</strong></div>
+            </div>
+            <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);padding:9px 13px;font-size:13px;" onclick="deleteProxyPassV40('${p.id}','${p.noticeId || ''}')">🗑️ Delete</button>
+          </div>
+        `).join('') : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:12px 0;">কোনো অ্যাক্টিভ বদলি (Proxy) নেই।</div>'}
+      </div>
+    `;
+  };
+
+  // Add "Clean Local Cache & Fresh Sync from Sheet" card inside Control Panel
+  window.clearLocalDataAndSyncFreshV59 = function () {
+    if (!confirm('অ্যাপের পুরোনো লোকাল ডেটা (Test Data) মুছে সরাসরি Google Sheet থেকে ফ্রেশ ডেটা লোড করবেন?
+
+(লগইন থাকবে, শুধু Google Sheet-এ যা আছে তাই দেখাবে)')) return;
+    const keysToClear = [
+      'ucc_students', 'ucc_attendance', 'ucc_payment_log', 'ucc_online_reqs',
+      'ucc_absent_log', 'ucc_notices', 'ucc_classes_content', 'ucc_queue',
+      'ucc_salary_log', 'ucc_sa_totals', 'ucc_tch_attendance_v40',
+      'ucc_tch_proxies_v40', 'ucc_tch_schedules_v40', 'ucc_server_ver',
+      'ucc_results_v34', 'ucc_festivals_v36', 'ucc_weekly_routines_v31'
+    ];
+    keysToClear.forEach(k => localStorage.removeItem(k));
+    toast('🧹 লোকাল ক্যাশ ক্লিয়ার! Google Sheet থেকে ফ্রেশ ডেটা লোড হচ্ছে...');
+    setTimeout(() => { window.location.reload(); }, 500);
+  };
+
+  function injectCleanResetCardV59() {
+    const vCtrl = document.getElementById('saFolderView_control');
+    if (!vCtrl || document.getElementById('v59CleanSyncCard')) return;
+    const card = document.createElement('div');
+    card.id = 'v59CleanSyncCard';
+    card.className = 'card';
+    card.style.border = '1.5px solid #0284c7';
+    card.innerHTML = `
+      <div class="card-title">🧹 Fresh Reset (Google Sheet ক্লিয়ার করার পর)</div>
+      <div style="font-size:12.5px;color:var(--text-2);margin-bottom:10px;line-height:1.45;">
+        Google Sheet থেকে টেস্ট ডেটা/পেমেন্ট ডিলিট করার পর এই বাটনে চাপলে অ্যাপের পুরোনো ক্যাশ পুরো মুছে গিয়ে ফ্রেশ ২০২৭ সিস্টেম রেডি হয়ে যাবে।
+      </div>
+      <button type="button" class="btn btn-accent" style="padding:11px;font-size:13px;" onclick="clearLocalDataAndSyncFreshV59()">🧹 Clear Local Cache &amp; Sync Fresh</button>
+    `;
+    vCtrl.appendChild(card);
+  }
+
+  const _origRenderSaV59 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV59) _origRenderSaV59();
+    injectCleanResetCardV59();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V60: CREATE STUDENT PROFILE INSIDE CLASSES (REMOVE SEPARATE + ENTRY TILE FROM HOME) =====
+(function () {
+  window.openCreateStudentFromClasses = function (preClass) {
+    openPage('entry', null);
+    const clsSel = document.getElementById('fClass');
+    if (clsSel && preClass) {
+      clsSel.value = preClass;
+      const f = getClassMonthlyFee(preClass);
+      const amtEl = document.getElementById('fAmt');
+      if (amtEl) amtEl.placeholder = String(f);
+    }
+    const titleEl = document.getElementById('subpageTitle');
+    if (titleEl) titleEl.textContent = preClass ? `Create Student (${preClass})` : 'Create Student Profile';
+  };
+
+  // Remove the separate "+ Entry" tile from Home Dashboard since it's now inside Classes
+  const _origRenderHomeV60 = window.renderHomeDashboard;
+  window.renderHomeDashboard = function () {
+    if (_origRenderHomeV60) _origRenderHomeV60();
+    const grid = document.getElementById('dashTilesGrid');
+    if (!grid) return;
+    Array.from(grid.querySelectorAll('.dash-tile')).forEach(tile => {
+      const oc = tile.getAttribute('onclick') || '';
+      if (oc.includes("'entry'")) {
+        tile.remove();
+      }
+    });
   };
 })();
 </script>
