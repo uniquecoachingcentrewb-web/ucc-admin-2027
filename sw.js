@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v63-auto-update';
+const CACHE_NAME = 'ucc-teacher-v64-serial-id';
 const CORE_ASSETS = [
   './',
   './index.html',
