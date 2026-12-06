@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v80-ultra-smooth';
+const CACHE_NAME = 'ucc-teacher-v80-zero-blink';
 const CORE_ASSETS = [
   './',
   './index.html',
