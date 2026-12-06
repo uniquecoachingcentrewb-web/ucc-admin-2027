@@ -102,7 +102,7 @@
       transition: background 0.35s ease, color 0.25s ease;
     }
     /* Heavy blur glow removed for 60fps superfast mobile performance */
-    input, select, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+    input, select, textarea { user-select: text; }
     svg { flex-shrink: 0; }
     option { background: var(--bg-input); color: var(--text); }
 
@@ -737,13 +737,13 @@
       <div style="font-size:12px;font-weight:700;color:var(--accent-light);text-align:center;margin-bottom:10px;background:var(--accent-soft);padding:7px 10px;border-radius:10px;border:1px solid var(--accent-border);">
         📝 নতুন টিচার সাইন-আপ ফর্ম (Super Admin অ্যাপ্রুভ করলে চালু হবে)
       </div>
-      <div class="form-group"><label>Full Name (পুরো নাম) *</label><input type="text" id="tsName" required autocomplete="off" autocorrect="off" spellcheck="false" placeholder="আপনার পুরো নাম লিখুন"></div>
-      <div class="form-group"><label>Qualification (শিক্ষাগত যোগ্যতা) *</label><input type="text" id="tsQual" required autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. B.Sc (Math), B.Ed / M.A"></div>
+      <div class="form-group"><label>Full Name (পুরো নাম) *</label><input type="text" id="tsName" required placeholder="আপনার পুরো নাম লিখুন"></div>
+      <div class="form-group"><label>Qualification (শিক্ষাগত যোগ্যতা) *</label><input type="text" id="tsQual" required placeholder="e.g. B.Sc (Math), B.Ed / M.A"></div>
       <div class="row-2">
         <div class="form-group"><label>Mobile Number *</label><input type="tel" id="tsMob" required maxlength="10" placeholder="10-digit mobile"></div>
         <div class="form-group"><label>Create PIN (4-digit) *</label><input type="text" id="tsPin" required maxlength="8" placeholder="e.g. 1234"></div>
       </div>
-      <div class="form-group"><label>Subjects (কোন বিষয় পড়ান) *</label><input type="text" id="tsSub" required autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. Math, Science / Bengali"></div>
+      <div class="form-group"><label>Subjects (কোন বিষয় পড়ান) *</label><input type="text" id="tsSub" required placeholder="e.g. Math, Science / Bengali"></div>
       <button type="submit" id="tsSubmitBtn" class="btn btn-accent" style="margin-top:4px;">Submit Sign Up Request</button>
       <button type="button" class="btn" style="margin-top:8px;padding:9px;font-size:12.5px;" onclick="toggleTeacherSignupMode(false)">← Back to Login</button>
     </form>
@@ -823,8 +823,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v74)</span>
-      <span class="side-pill">v74</span>
+      <span class="side-left">🔄 Force Refresh App (v73)</span>
+      <span class="side-pill">v73</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1714,7 +1714,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v74_fast_signup_input_fix';
+    const UI_BUILD = 'ucc_teacher_v73_mobile_login_wa_approve';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -4946,8 +4946,6 @@
     const BRAND_NAMES = ['U.C.C', 'U.C.C Institute', 'Unique Coaching Centre'];
     let idx = 0;
     function cycleBrand() {
-      const ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
       idx = (idx + 1) % BRAND_NAMES.length;
       const nextText = BRAND_NAMES[idx];
       const targets = [
@@ -13719,19 +13717,13 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.textContent = 'Submitting Request...';
 
     try {
-      // 1. Use cached teachersList if available (saves 1 full round-trip), fetch only if empty
+      // 1. Fetch latest teachers list to compute exact next serial ID (T01, T02, ...)
       let latestTeachers = teachersList || [];
-      if (!latestTeachers.length) {
-        try {
-          const r0 = await fetch(API_URL, { cache: 'no-store' });
-          const d0 = await r0.json();
-          if (d0 && Array.isArray(d0.teachers)) {
-            latestTeachers = d0.teachers;
-            teachersList = latestTeachers;
-            localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-          }
-        } catch (ex) {}
-      }
+      try {
+        const r0 = await fetch(API_URL + '?force=1', { cache: 'no-store' });
+        const d0 = await r0.json();
+        if (d0 && Array.isArray(d0.teachers)) latestTeachers = d0.teachers;
+      } catch (ex) {}
 
       // Prevent duplicate mobile signup
       const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
@@ -13745,7 +13737,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const newId = generateNextTeacherIdV72(latestTeachers);
       const subWithQual = qual ? `${sub} (${qual})` : sub;
-      btn.textContent = 'Creating ID (' + newId + ')...';
 
       // 2. Add teacher to Google Sheet Teachers list (all permissions OFF initially)
       const resAdd = await fetch(API_URL, {
@@ -13777,9 +13768,14 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
 
-      btn.textContent = 'Sending Request...';
+      // 3. Keep status BLOCK until Super Admin approves & grants permissions
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'updateTeacher', id: newId, status: 'BLOCK' })
+      }).catch(() => {});
 
-      // 3 & 4. Run BLOCK status + Super Admin notification IN PARALLEL (2x faster)
+      // 4. Send hidden pending notification tag for Super Admin popup
       const pendingPayload = {
         id: newId,
         name: name,
@@ -13790,24 +13786,17 @@ document.addEventListener('DOMContentLoaded', function () {
         date: todayStr(),
         time: bnNowTime()
       };
-      await Promise.all([
-        fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'updateTeacher', id: newId, status: 'BLOCK' })
-        }).catch(() => {}),
-        fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'addNotice',
-            targetClass: 'ALL',
-            title: `${PENDING_TCH_TAG} ${newId}`,
-            message: JSON.stringify(pendingPayload),
-            link: ''
-          })
-        }).catch(() => {})
-      ]);
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${PENDING_TCH_TAG} ${newId}`,
+          message: JSON.stringify(pendingPayload),
+          link: ''
+        })
+      }).catch(() => {});
 
       e.target.reset();
       toggleTeacherSignupMode(false);
