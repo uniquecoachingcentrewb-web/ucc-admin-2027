@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v82)</span>
-      <span class="side-pill">v82</span>
+      <span class="side-left">🔄 Force Refresh App (v83)</span>
+      <span class="side-pill">v83</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v82_full_ios_premium';
+    const UI_BUILD = 'ucc_teacher_v83_clean_payroll_deduct';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=82').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=83').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -15308,6 +15308,400 @@ ${rawMsg}
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35) !important;
   }
 </style>
+
+
+<script>
+// ===== V83: CLEAN TEACHER CARDS (PAY + ID + TEACHER INFO DRAWER) + PERMANENT DEDUCTION ACCOUNTING + CLEAR NOTIFICATIONS =====
+(function () {
+  // 1. Helper to extract deducted amount from a salary log entry's remarks
+  window.extractDeductFromLogV83 = function (log) {
+    const rem = String((log && log.remarks) || '');
+    const m = rem.match(/-?Deduction:\s*₹\s*(\d+)/i);
+    return m ? (parseInt(m[1], 10) || 0) : 0;
+  };
+
+  window.getTeacherMonthDeductedV83 = function (teacherId, monthKey) {
+    return getTeacherMonthLogs(teacherId, monthKey).reduce((sum, x) => sum + extractDeductFromLogV83(x), 0);
+  };
+
+  // 2. Override populateSalaryMonthDropdown so Deducted is permanently subtracted from Remaining!
+  window.populateSalaryMonthDropdown = function (selectedKey) {
+    if (!activeSalaryTeacher) return;
+    const sel = document.getElementById('spMonthSel');
+    if (!sel) return;
+    const fix = activeSalaryTeacher.fixedSalary;
+    sel.innerHTML = SALARY_MONTHS.map(([k, bn]) => {
+      const paid = getTeacherMonthPaid(activeSalaryTeacher.id, k);
+      const ded = getTeacherMonthDeductedV83(activeSalaryTeacher.id, k);
+      const settled = paid + ded;
+      const rem = Math.max(0, fix - settled);
+      let tag = '';
+      if (fix > 0) {
+        if (settled === 0) tag = ` — বাকি ₹${fix}`;
+        else if (rem > 0) tag = ` — জমা ₹${paid}${ded > 0 ? ' | কাটা -₹' + ded : ''} | বাকি ₹${rem}`;
+        else tag = ` — Settled ✓ (জমা ₹${paid}${ded > 0 ? ', কাটা -₹' + ded : ''})`;
+      } else if (paid > 0) {
+        tag = ` — জমা ₹${paid}`;
+      }
+      return `<option value="${k}" ${k === selectedKey ? 'selected' : ''}>${bn}${tag}</option>`;
+    }).join('');
+  };
+
+  // 3. Override onSalaryMonthChange to show Fixed | Paid | Deducted (-₹) | Remaining (with Deduction permanently subtracted!)
+  const _origOnSalMonthV83 = window.onSalaryMonthChange;
+  window.onSalaryMonthChange = function () {
+    if (_origOnSalMonthV83) _origOnSalMonthV83();
+    if (!activeSalaryTeacher) return;
+    const monthKey = document.getElementById('spMonthSel').value;
+    const fix = activeSalaryTeacher.fixedSalary;
+    const logs = getTeacherMonthLogs(activeSalaryTeacher.id, monthKey);
+    const paid = logs.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+    const ded = logs.reduce((sum, x) => sum + extractDeductFromLogV83(x), 0);
+    const rem = Math.max(0, fix - paid - ded);
+
+    document.getElementById('spFixedVal').textContent = '₹' + fix;
+    document.getElementById('spPaidVal').textContent = ded > 0 ? `₹${paid} (-₹${ded})` : ('₹' + paid);
+    const remEl = document.getElementById('spRemVal');
+    remEl.textContent = (rem === 0 && fix > 0) ? '₹0 ✓' : ('₹' + rem);
+    remEl.style.color = rem > 0 ? 'var(--danger)' : 'var(--success)';
+
+    const qBox = document.getElementById('spQuickBtns');
+    if (qBox) {
+      if (rem > 0) {
+        const presets = [rem, 500, 300, 200, 1000].filter((v, idx, arr) => v > 0 && v <= rem && arr.indexOf(v) === idx);
+        qBox.innerHTML = presets.map((v, i) => `<button type="button" class="btn-sm" style="background:${i===0?'var(--accent-grad)':'var(--bg-subcard)'};color:${i===0?'var(--accent-text)':'var(--accent-light)'};border:1px solid var(--accent-border);" onclick="setQuickSalAmt(${v})">${i===0?'বাকি পুরোটা ₹'+v:'₹'+v}</button>`).join('');
+      } else {
+        qBox.innerHTML = '';
+      }
+    }
+    const amtInp = document.getElementById('spAmtInp');
+    if (amtInp) amtInp.value = rem > 0 ? rem : '';
+    validateSalaryAmtUI();
+  };
+
+  // 4. Override validateSalaryAmtUI so Deduction permanently settles that portion (not remaining!)
+  window.validateSalaryAmtUI = function () {
+    if (!activeSalaryTeacher) return;
+    const monthKey = document.getElementById('spMonthSel').value;
+    const fix = activeSalaryTeacher.fixedSalary;
+    const paid = getTeacherMonthPaid(activeSalaryTeacher.id, monthKey);
+    const prevDed = getTeacherMonthDeductedV83(activeSalaryTeacher.id, monthKey);
+    const rem = Math.max(0, fix - paid - prevDed);
+
+    const grossAmt = Math.max(0, Number(document.getElementById('spAmtInp').value) || 0);
+    const dedOpen = document.getElementById('spDeductWrap') && document.getElementById('spDeductWrap').style.display !== 'none';
+    const extOpen = document.getElementById('spExtraBoxWrap') && document.getElementById('spExtraBoxWrap').style.display !== 'none';
+    const dedAmt = dedOpen ? Math.max(0, Number(document.getElementById('spDeductInp').value) || 0) : 0;
+    const dedReason = dedOpen ? (document.getElementById('spDeductReasonInp').value.trim()) : '';
+    const extAmt = extOpen ? Math.max(0, Number(document.getElementById('spExtraAmtInp').value) || 0) : 0;
+    const extReason = extOpen ? (document.getElementById('spExtraReasonInp').value.trim()) : '';
+
+    const netAmt = Math.max(0, grossAmt + extAmt - dedAmt);
+    const remAfterThis = Math.max(0, rem - grossAmt);
+    const allowExtra = document.getElementById('spExtraChk').checked || extAmt > 0;
+
+    const fullBox = document.getElementById('spFullNotice');
+    const warnBox = document.getElementById('spAmtWarn');
+    const extraWrap = document.getElementById('spExtraWrap');
+    const netBox = document.getElementById('spNetPreview');
+    const btn = document.getElementById('spSubmitBtn');
+
+    if (netBox) {
+      if ((dedAmt > 0 || extAmt > 0) && (grossAmt > 0 || extAmt > 0)) {
+        const lines = [`মূল স্যালারি (Gross): <strong>₹${grossAmt}</strong>`];
+        if (extAmt > 0) lines.push(`<span style="color:var(--success);">➕ Extra / Bonus: +₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}</span>`);
+        if (dedAmt > 0) lines.push(`<span style="color:var(--danger);">➖ Deduction (কাটা): -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''} <em>(পরে দেওয়া হবে না)</em></span>`);
+        lines.push(`<strong style="color:var(--accent-light);font-size:13.5px;">✅ নেট প্রদেয় (Net Pay): ₹${netAmt}</strong> • এই পেমেন্টের পর বাকি: <strong>₹${remAfterThis}</strong>`);
+        netBox.innerHTML = lines.join('<br>');
+        netBox.style.display = 'block';
+      } else {
+        netBox.style.display = 'none';
+      }
+    }
+
+    if (dedAmt > 0 && dedAmt >= (grossAmt + extAmt) && (grossAmt + extAmt) > 0) {
+      warnBox.textContent = `ডিডাকশন (₹${dedAmt}) মূল টাকার (₹${grossAmt + extAmt}) চেয়ে কম হতে হবে!`;
+      warnBox.style.display = 'block';
+      btn.disabled = true;
+      btn.textContent = 'সঠিক ডিডাকশন দিন';
+      return;
+    }
+
+    if (fix > 0 && rem === 0 && extAmt === 0) {
+      fullBox.textContent = `✅ ${bnSalMonth(monthKey)}-এর হিসাব সম্পূর্ণ! (জমা: ₹${paid}${prevDed > 0 ? ', কাটা হয়েছে: -₹' + prevDed : ''})`;
+      fullBox.style.display = 'block';
+      extraWrap.style.display = 'flex';
+      warnBox.style.display = 'none';
+      btn.disabled = !allowExtra || netAmt <= 0;
+      btn.textContent = allowExtra ? `⚡ Pay Bonus / Extra ₹${netAmt || 0}` : 'Full Settled ✓';
+    } else {
+      fullBox.style.display = 'none';
+      if (fix > 0 && grossAmt > rem && extAmt === 0) {
+        extraWrap.style.display = 'flex';
+        if (!allowExtra) {
+          warnBox.textContent = `বাকি আছে মাত্র ₹${rem}! (জমা ₹${paid}${prevDed > 0 ? ', কাটা -₹' + prevDed : ''})। এর বেশি দিতে চাইলে Bonus/Extra টিক দিন।`;
+          warnBox.style.display = 'block';
+          btn.disabled = true;
+          btn.textContent = `সর্বোচ্চ ₹${rem} দিতে পারবেন`;
+          return;
+        }
+      } else {
+        extraWrap.style.display = 'none';
+      }
+      warnBox.style.display = 'none';
+      btn.disabled = netAmt <= 0;
+      btn.textContent = netAmt > 0 ? `⚡ Pay ₹${netAmt} Now (${bnSalMonth(monthKey)})` : 'টাকার পরিমাণ লিখুন';
+    }
+  };
+
+  // 5. Override submitTeacherSalaryFast so Deduction permanently reduces remaining & WhatsApp/Notification has full details
+  window.submitTeacherSalaryFast = async function () {
+    if (!activeSalaryTeacher || salarySubmitting) return;
+    if (!navigator.onLine) { toast('স্যালারি পেমেন্ট করতে ইন্টারনেট অন রাখুন।'); return; }
+    const { id: teacherId, name: teacherName, mobile, fixedSalary } = activeSalaryTeacher;
+    const month = document.getElementById('spMonthSel').value;
+    const grossAmt = Math.max(0, Number(document.getElementById('spAmtInp').value) || 0);
+    const dedOpen = document.getElementById('spDeductWrap') && document.getElementById('spDeductWrap').style.display !== 'none';
+    const extOpen = document.getElementById('spExtraBoxWrap') && document.getElementById('spExtraBoxWrap').style.display !== 'none';
+    const dedAmt = dedOpen ? Math.max(0, Number(document.getElementById('spDeductInp').value) || 0) : 0;
+    const dedReason = dedOpen ? (document.getElementById('spDeductReasonInp').value.trim()) : '';
+    const extAmt = extOpen ? Math.max(0, Number(document.getElementById('spExtraAmtInp').value) || 0) : 0;
+    const extReason = extOpen ? (document.getElementById('spExtraReasonInp').value.trim()) : '';
+
+    const amount = Math.max(0, grossAmt + extAmt - dedAmt);
+    const baseNote = document.getElementById('spNoteInp').value.trim();
+    const allowExtra = document.getElementById('spExtraChk').checked || extAmt > 0;
+    const paidBefore = getTeacherMonthPaid(teacherId, month);
+    const dedBefore = getTeacherMonthDeductedV83(teacherId, month);
+    const remBefore = Math.max(0, fixedSalary - paidBefore - dedBefore);
+
+    if (amount <= 0) { toast('সঠিক টাকার পরিমাণ লিখুন!'); return; }
+    if (fixedSalary > 0 && !allowExtra && grossAmt > remBefore) {
+      toast(`এই মাসে আর মাত্র ₹${remBefore} বাকি আছে!`); return;
+    }
+
+    const rParts = [];
+    if (baseNote) rParts.push(baseNote);
+    if (extAmt > 0) rParts.push(`+Extra: ₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}`);
+    if (dedAmt > 0) rParts.push(`-Deduction: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}`);
+    if (extAmt > 0 || dedAmt > 0) rParts.push(`Main: ₹${grossAmt}`);
+    const remarks = rParts.join(' • ');
+
+    const newPaid = paidBefore + amount;
+    const newDed = dedBefore + dedAmt;
+    const newRem = Math.max(0, fixedSalary - newPaid - newDed);
+
+    const confLines = [
+      'আপনি কি কনফার্ম?',
+      '',
+      `Teacher: ${teacherName} (${teacherId})`,
+      `Month: ${bnSalMonth(month)}`,
+      `মূল স্যালারি: ₹${grossAmt}`
+    ];
+    if (extAmt > 0) confLines.push(`+ Extra / Bonus: ₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}`);
+    if (dedAmt > 0) confLines.push(`- Deduction (কাটা): -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}`);
+    confLines.push(`নেট পেমেন্ট (Net Pay): ₹${amount}`);
+    confLines.push(`এই পেমেন্টের পর বাকি: ₹${newRem}`);
+    if (baseNote) confLines.push(`Note: ${baseNote}`);
+    confLines.push('', 'OK চাপলে স্যালারি পেমেন্ট সেভ হয়ে যাবে।');
+    if (!confirm(confLines.join('\n'))) return;
+
+    salarySubmitting = true;
+    const btn = document.getElementById('spSubmitBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    const tempSalId = 'SAL' + Date.now();
+    const newEntry = {
+      salaryId: tempSalId,
+      date: todayStr(),
+      time: bnNowTime(),
+      month,
+      teacherId,
+      teacherName,
+      amount,
+      paidBy: getCurrentAdmin() || 'Prolay Sannigrahi',
+      remarks,
+      status: 'PENDING',
+      acceptedAt: ''
+    };
+    salaryLog.push(newEntry);
+    saTotals.sal = (Number(saTotals.sal) || 0) + amount;
+    saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+    localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+    localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+
+    document.getElementById('spNoteInp').value = '';
+    toggleSalDeductBox(false);
+    toggleSalExtraBox(false);
+    populateSalaryMonthDropdown(month);
+    onSalaryMonthChange();
+    renderSuperAdmin();
+    renderSalaryNotifications();
+
+    const mob = String(mobile || '').replace(/\D/g, '');
+    const waBox = document.getElementById('spDoneBar');
+    document.getElementById('spDoneMsg').textContent = `✅ ₹${amount} পেইড (${bnSalMonth(month)})!${newDed > 0 ? ' কাটা: -₹' + newDed + ' •' : ''} বাকি: ₹${newRem}`;
+    const waLink = document.getElementById('spDoneWaLink');
+    if (mob) {
+      const msgLines = [
+        `ইউ.সি.সি ইনস্টিটিউট (স্যালারি বিবরণ):`,
+        `নমস্কার ${teacherName}, আপনার ${bnSalMonth(month)} মাসের স্যালারি পাঠানো হয়েছে।`,
+        `• মূল টাকা: ₹${grossAmt}`
+      ];
+      if (extAmt > 0) msgLines.push(`• Extra / Bonus: +₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}`);
+      if (dedAmt > 0) msgLines.push(`• Deduction (কাটা হয়েছে): -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}`);
+      msgLines.push(`• নেট প্রদেয় (জমা): ₹${amount}`);
+      if (fixedSalary > 0) msgLines.push(`• এই মাসে বাকি: ₹${newRem}${newRem === 0 ? ' (সম্পূর্ণ)' : ''}`);
+      msgLines.push(`• তারিখ: ${formatBnDate(todayStr())}`);
+      msgLines.push(`অ্যাপে ঢুকে Accept করুন। ধন্যবাদ।`);
+      waLink.href = `https://wa.me/91${mob}?text=${encodeURIComponent(msgLines.join('\n'))}`;
+      waLink.style.display = 'block';
+    } else {
+      waLink.style.display = 'none';
+    }
+    waBox.style.display = 'block';
+    toast(`✅ ₹${amount} পেইড! বাকি ₹${newRem}`);
+
+    try {
+      const data = await fetchFastJson(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'payTeacherSalary',
+          salaryId: tempSalId,
+          teacherId,
+          teacherName,
+          month,
+          amount,
+          remarks,
+          paidBy: getCurrentAdmin(),
+          allowDuplicate: true,
+          allowExtra
+        })
+      }, 15000);
+      if (data && data.status === 'ok') {
+        applyServerPayload(data, true);
+        if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+      } else {
+        salaryLog = salaryLog.filter(x => x.salaryId !== tempSalId);
+        saTotals.sal = Math.max(0, (Number(saTotals.sal) || 0) - amount);
+        saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+        localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+        localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+        renderSuperAdmin();
+        if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+        waBox.style.display = 'none';
+        toast((data && data.message) || 'Payment failed!');
+      }
+    } catch (e) {
+      salaryLog = salaryLog.filter(x => x.salaryId !== tempSalId);
+      saTotals.sal = Math.max(0, (Number(saTotals.sal) || 0) - amount);
+      saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+      localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+      localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+      renderSuperAdmin();
+      if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+      waBox.style.display = 'none';
+      toast('Network error! আবার চেষ্টা করুন।');
+    } finally {
+      salarySubmitting = false;
+      if (activeSalaryTeacher) validateSalaryAmtUI();
+    }
+  };
+
+  // 6. Clean, Uncluttered Teacher Cards in Super Admin: Photo + Name + [Pay Salary] + [ID Card] + [Teacher Info ▾]
+  const _origRenderSuperV83 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSuperV83) _origRenderSuperV83();
+    const box = document.getElementById('saTeacherList');
+    if (!box || !teachersList.length) return;
+
+    box.innerHTML = teachersList.map(t => {
+      const isSA = t.role === 'SUPER_ADMIN';
+      const p = t.perms || {};
+      const tid = String(t.id).toUpperCase();
+      const safeName = String(t.name || '').replace(/'/g, "\'");
+      const photo = (typeof getTeacherPhoto === 'function') ? getTeacherPhoto(tid) : '';
+
+      const cm = getDefaultSalaryMonthKey();
+      const cmLbl = bnSalMonth(cm);
+      const paidCur = getTeacherMonthPaid(tid, cm);
+      const dedCur = getTeacherMonthDeductedV83(tid, cm);
+      const fixCur = Number(t.salary) || 0;
+      const remCur = Math.max(0, fixCur - paidCur - dedCur);
+
+      return `
+      <div class="req-card" style="margin-bottom:12px;padding:13px;">
+        <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px;">
+          <div style="width:46px;height:46px;border-radius:14px;overflow:hidden;border:2px solid var(--accent);background:var(--bg-subcard);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:var(--accent-light);flex-shrink:0;">
+            ${photo ? `<img src="${photo}" alt="${t.name}" style="width:100%;height:100%;object-fit:cover;">` : String(t.name || 'T').charAt(0).toUpperCase()}
+          </div>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:14.5px;color:var(--accent-light);">${t.name}</strong>
+              <span style="font-size:11px;color:var(--muted);font-weight:700;">(${tid})</span>
+              ${isSA ? '<span class="badge-ok" style="font-size:9.5px;padding:2px 6px;">👑 SA</span>' : `<span class="${t.status==='ACTIVE'?'badge-ok':'badge-due'}" style="font-size:9.5px;padding:2px 6px;">${t.status}</span>`}
+            </div>
+            <div style="font-size:11px;color:var(--text-2);margin-top:3px;">
+              ${cmLbl}: <strong style="color:var(--success);">₹${paidCur}</strong>${dedCur > 0 ? ` • <strong style="color:var(--danger);">কাটা -₹${dedCur}</strong>` : ''} • <strong style="color:${remCur === 0 ? 'var(--success)' : 'var(--danger)'};">${remCur === 0 && fixCur > 0 ? 'বাকি ₹0 ✓' : 'বাকি ₹' + remCur}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIMARY ROW: PAY SALARY + SMALL ID CARD -->
+        <div style="display:grid;grid-template-columns:1.5fr 0.9fr;gap:8px;margin-bottom:9px;">
+          <button type="button" class="btn-sm" style="background:var(--success);color:#061121;padding:10px 8px;font-size:12.5px;border-radius:12px;" onclick="payTeacherSalaryUI('${tid}','${safeName}','${t.mobile || ''}')">💸 Pay Salary</button>
+          <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:10px 8px;font-size:12px;border-radius:12px;" onclick="downloadTeacherQrIdCard('${tid}')">🪪 ID Card</button>
+        </div>
+
+        <!-- COLLAPSIBLE TEACHER INFO DRAWER -->
+        <details style="background:var(--bg-subcard);border:1px solid var(--border);border-radius:13px;padding:9px 11px;">
+          <summary style="font-size:12px;font-weight:800;color:var(--accent-light);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>📋 Teacher Info (বিস্তারিত ও সেটিংস)</span>
+            <span style="font-size:11px;color:var(--muted);">▼</span>
+          </summary>
+          <div style="margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);">
+            <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">
+              📱 Mobile: <strong>${t.mobile || '-'}</strong> • 🔑 PIN: <strong>${t.pin}</strong> • ${t.deviceLocked ? '🔒 Locked' : '🔓 Open'}
+            </div>
+            <div class="row-2" style="margin-bottom:8px;">
+              <div>
+                <label style="font-size:10.5px;margin-bottom:3px;">Fixed Salary (₹)</label>
+                <input type="number" id="sal_${tid}" value="${t.salary || 0}" style="padding:7px 10px;font-size:13px;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;margin-bottom:3px;">Subjects</label>
+                <input type="text" id="sub_${tid}" value="${t.subjects || ''}" style="padding:7px 10px;font-size:13px;">
+              </div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:10.5px;margin-bottom:3px;">🎂 Birthday</label>
+              <input type="date" id="dob_${tid}" value="${t.dob || localStorage.getItem('ucc_teacher_dob_' + tid) || ''}" style="padding:7px 10px;font-size:13px;">
+            </div>
+            ${!isSA ? `
+            <div style="display:flex;flex-wrap:wrap;gap:9px;margin:8px 0;font-size:11.5px;font-weight:700;background:var(--bg-card);padding:8px;border-radius:10px;border:1px solid var(--border);">
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qr_${tid}" ${p.qr?'checked':''} style="width:15px;height:15px;"> QR</label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_vid_${tid}" ${p.video?'checked':''} style="width:15px;height:15px;"> Video</label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qa_${tid}" ${p.qa?'checked':''} style="width:15px;height:15px;"> Q&amp;A</label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_not_${tid}" ${p.notice?'checked':''} style="width:15px;height:15px;"> Notice</label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_fee_${tid}" ${p.fees?'checked':''} style="width:15px;height:15px;"> Admin/Fees</label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_cal_${tid}" ${p.caller?'checked':''} style="width:15px;height:15px;"> Caller</label>
+            </div>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="saveTeacherChanges('${tid}', ${isSA})">💾 Save</button>
+              ${typeof triggerTeacherPhotoUpload === 'function' ? `<button type="button" class="btn-sm" style="background:#7c3aed;color:#fff;" onclick="triggerTeacherPhotoUpload('${tid}')">📷 Photo</button>` : ''}
+              ${typeof openTeacherAttendanceCalendar === 'function' ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff;" onclick="openTeacherAttendanceCalendar('${tid}')">📅 Calendar</button>` : ''}
+              ${!isSA ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff;" onclick="resetTeacherDevUI('${tid}')">🔓 Reset Device</button>` : ''}
+              ${!isSA ? `<button type="button" class="btn-sm" style="background:${t.status==='ACTIVE'?'#d97706':'#059669'};color:#fff;" onclick="toggleTeacherStatus('${tid}','${t.status==='ACTIVE'?'BLOCK':'ACTIVE'}')">${t.status==='ACTIVE'?'🚫 Block':'✅ Unblock'}</button>` : ''}
+              ${!isSA ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteTeacherUI('${tid}')">🗑️ Delete</button>` : ''}
+            </div>
+          </div>
+        </details>
+      </div>`;
+    }).join('');
+  };
+})();
+</script>
 
 </body>
 </html>
