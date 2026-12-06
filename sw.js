@@ -1,10 +1,10 @@
-const CACHE_NAME = 'ucc-teacher-v73-offline-qr';
+const CACHE_NAME = 'ucc-teacher-v76-instant-bg';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './logo.png',
-  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+  'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
 
 self.addEventListener('install', event => {
@@ -28,26 +28,11 @@ self.addEventListener('fetch', event => {
   const url = req.url || '';
   if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) return;
 
-  const isHtmlNav = req.mode === 'navigate' || url.endsWith('/') || url.includes('index.html');
-
-  if (isHtmlNav) {
-    // Network-First for HTML: Teachers automatically get the latest update online, with offline fallback!
-    event.respondWith(
-      fetch(req, { cache: 'no-store' }).then(res => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match(req).then(c => c || caches.match('./index.html')))
-    );
-    return;
-  }
-
-  // Stale-While-Revalidate for assets (icons, QR library, etc.)
+  // Stale-While-Revalidate for ALL files including HTML:
+  // Opens in 0ms from cache immediately, while updating silently in background (zero waiting, zero mid-session reload!)
   event.respondWith(
     caches.match(req).then(cached => {
-      const netFetch = fetch(req).then(res => {
+      const netFetch = fetch(req, { cache: 'no-store' }).then(res => {
         if (res && res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
