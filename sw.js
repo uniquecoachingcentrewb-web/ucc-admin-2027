@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v80-smart-salary-pay';
+const CACHE_NAME = 'ucc-teacher-v82-full-ios-premium';
 const CORE_ASSETS = [
   './',
   './index.html',
