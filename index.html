@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v83)</span>
-      <span class="side-pill">v83</span>
+      <span class="side-left">🔄 Force Refresh App (v84)</span>
+      <span class="side-pill">v84</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v83_clean_payroll_deduct';
+    const UI_BUILD = 'ucc_teacher_v84_teacher_3folder_hub';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=83').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=84').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -15310,21 +15310,103 @@ ${rawMsg}
 </style>
 
 
+
+
+
+<style>
+  /* ===== V84: BIG CLEAN TEACHER HUB (PAY SALARY / TEACHER DETAILS / TEACHER CONDITION) ===== */
+  .v84-tch-card {
+    display: flex; align-items: center; gap: 13px;
+    background: var(--bg-card); border: 1.5px solid var(--border);
+    border-radius: 20px; padding: 14px 15px; margin-bottom: 11px;
+    cursor: pointer; box-shadow: var(--ios-shadow, var(--shadow-card));
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease;
+  }
+  .v84-tch-card:active { transform: scale(0.96); border-color: var(--accent); }
+  .v84-tch-av {
+    width: 56px; height: 56px; border-radius: 17px; overflow: hidden;
+    border: 2.5px solid var(--accent); background: var(--bg-subcard);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800; color: var(--accent-light); flex-shrink: 0;
+  }
+  .v84-tch-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .v84-folder-big {
+    width: 100%; text-align: left; cursor: pointer;
+    background: var(--bg-card); border: 1.5px solid var(--border);
+    border-radius: 22px; padding: 18px 16px; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: var(--ios-shadow, var(--shadow-card));
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease;
+  }
+  .v84-folder-big:active { transform: scale(0.96); border-color: var(--accent); }
+  .v84-folder-big.primary {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(15, 118, 110, 0.10) 100%);
+    border: 2px solid var(--success);
+  }
+  .v84-folder-ic {
+    width: 56px; height: 56px; border-radius: 17px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27px; flex-shrink: 0;
+  }
+  .v84-day-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 8px 12px; border-radius: 12px;
+    background: var(--bg-card); border: 1.5px solid var(--border);
+    font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer;
+  }
+  .v84-att-date-list {
+    margin-top: 8px; max-height: 120px; overflow-y: auto;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 8px; font-size: 11px;
+  }
+</style>
+
 <script>
-// ===== V83: CLEAN TEACHER CARDS (PAY + ID + TEACHER INFO DRAWER) + PERMANENT DEDUCTION ACCOUNTING + CLEAR NOTIFICATIONS =====
+// ===== V84: CLEAN 3-FOLDER TEACHER HUB + PERMANENT DEDUCTION + DATE-WISE PAYROLL BREAKDOWN =====
 (function () {
-  // 1. Helper to extract deducted amount from a salary log entry's remarks
-  window.extractDeductFromLogV83 = function (log) {
+  const DAYS_BN_V84 = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+  let activeHubTid = null;
+
+  // 1. Permanent Deduction Helpers
+  window.extractDeductFromLogV84 = function (log) {
     const rem = String((log && log.remarks) || '');
     const m = rem.match(/-?Deduction:\s*₹\s*(\d+)/i);
     return m ? (parseInt(m[1], 10) || 0) : 0;
   };
-
-  window.getTeacherMonthDeductedV83 = function (teacherId, monthKey) {
-    return getTeacherMonthLogs(teacherId, monthKey).reduce((sum, x) => sum + extractDeductFromLogV83(x), 0);
+  window.getTeacherMonthDeductedV84 = function (teacherId, monthKey) {
+    return getTeacherMonthLogs(teacherId, monthKey).reduce((sum, x) => sum + extractDeductFromLogV84(x), 0);
   };
 
-  // 2. Override populateSalaryMonthDropdown so Deducted is permanently subtracted from Remaining!
+  function getTchSchedulesV84() {
+    const map = {};
+    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_SCHED_V42]')) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && Array.isArray(obj.days)) map[String(obj.teacherId).toUpperCase()] = obj.days;
+      } catch (e) {}
+    });
+    return map;
+  }
+
+  function getTchAttendanceListV84() {
+    const map = {};
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_attendance_v40') || '[]');
+      loc.forEach(a => { if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a; });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith('[TCH_ATT_V42]')) return;
+      try {
+        const a = JSON.parse(n.message || '{}');
+        if (a && a.date && a.teacherId) map[a.date + '_' + String(a.teacherId).toUpperCase()] = a;
+      } catch (e) {}
+    });
+    return Object.values(map);
+  }
+
+  // 2. Override populateSalaryMonthDropdown, onSalaryMonthChange, validateSalaryAmtUI, submitTeacherSalaryFast (Permanent Deduction)
   window.populateSalaryMonthDropdown = function (selectedKey) {
     if (!activeSalaryTeacher) return;
     const sel = document.getElementById('spMonthSel');
@@ -15332,7 +15414,7 @@ ${rawMsg}
     const fix = activeSalaryTeacher.fixedSalary;
     sel.innerHTML = SALARY_MONTHS.map(([k, bn]) => {
       const paid = getTeacherMonthPaid(activeSalaryTeacher.id, k);
-      const ded = getTeacherMonthDeductedV83(activeSalaryTeacher.id, k);
+      const ded = getTeacherMonthDeductedV84(activeSalaryTeacher.id, k);
       const settled = paid + ded;
       const rem = Math.max(0, fix - settled);
       let tag = '';
@@ -15347,16 +15429,46 @@ ${rawMsg}
     }).join('');
   };
 
-  // 3. Override onSalaryMonthChange to show Fixed | Paid | Deducted (-₹) | Remaining (with Deduction permanently subtracted!)
-  const _origOnSalMonthV83 = window.onSalaryMonthChange;
+  // Enhance updateSalaryAutoCalcInModal to show Date-wise & Day-wise breakdown inside Pay Salary!
+  const _origUpdateAutoV84 = window.updateSalaryAutoCalcInModal;
+  window.updateSalaryAutoCalcInModal = function () {
+    if (_origUpdateAutoV84) _origUpdateAutoV84();
+    if (!activeSalaryTeacher) return;
+    const infoEl = document.getElementById('spAutoCalcInfo');
+    const fromVal = (document.getElementById('spCalcFrom') && document.getElementById('spCalcFrom').value) || todayStr().slice(0, 8) + '01';
+    const toVal = (document.getElementById('spCalcTo') && document.getElementById('spCalcTo').value) || todayStr();
+    if (!infoEl) return;
+
+    const tid = String(activeSalaryTeacher.id).toUpperCase();
+    const logs = getTchAttendanceListV84()
+      .filter(a => String(a.teacherId).toUpperCase() === tid && a.date >= fromVal && a.date <= toVal)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    let dateListHtml = '';
+    if (logs.length) {
+      dateListHtml = `<div class="v84-att-date-list">${logs.map((l, i) => {
+        const dIdx = new Date(l.date + 'T00:00:00').getDay();
+        const isPx = l.mode === 'PROXY';
+        return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--border);">
+          <span><strong>${i + 1}.</strong> ${l.date} (${DAYS_BN_V84[dIdx] || ''})</span>
+          <span style="color:${isPx ? '#0284c7' : 'var(--success)'};font-weight:700;">${isPx ? 'Proxy' : 'Present ✓'}</span>
+        </div>`;
+      }).join('')}</div>`;
+    } else {
+      dateListHtml = `<div style="font-size:11px;color:var(--muted);margin-top:4px;">এই তারিখের মধ্যে কোনো হাজিরা পাওয়া যায়নি।</div>`;
+    }
+    infoEl.innerHTML += dateListHtml;
+  };
+
+  const _origOnSalMonthV84 = window.onSalaryMonthChange;
   window.onSalaryMonthChange = function () {
-    if (_origOnSalMonthV83) _origOnSalMonthV83();
+    if (_origOnSalMonthV84) _origOnSalMonthV84();
     if (!activeSalaryTeacher) return;
     const monthKey = document.getElementById('spMonthSel').value;
     const fix = activeSalaryTeacher.fixedSalary;
     const logs = getTeacherMonthLogs(activeSalaryTeacher.id, monthKey);
     const paid = logs.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
-    const ded = logs.reduce((sum, x) => sum + extractDeductFromLogV83(x), 0);
+    const ded = logs.reduce((sum, x) => sum + extractDeductFromLogV84(x), 0);
     const rem = Math.max(0, fix - paid - ded);
 
     document.getElementById('spFixedVal').textContent = '₹' + fix;
@@ -15379,13 +15491,12 @@ ${rawMsg}
     validateSalaryAmtUI();
   };
 
-  // 4. Override validateSalaryAmtUI so Deduction permanently settles that portion (not remaining!)
   window.validateSalaryAmtUI = function () {
     if (!activeSalaryTeacher) return;
     const monthKey = document.getElementById('spMonthSel').value;
     const fix = activeSalaryTeacher.fixedSalary;
     const paid = getTeacherMonthPaid(activeSalaryTeacher.id, monthKey);
-    const prevDed = getTeacherMonthDeductedV83(activeSalaryTeacher.id, monthKey);
+    const prevDed = getTeacherMonthDeductedV84(activeSalaryTeacher.id, monthKey);
     const rem = Math.max(0, fix - paid - prevDed);
 
     const grossAmt = Math.max(0, Number(document.getElementById('spAmtInp').value) || 0);
@@ -15410,8 +15521,8 @@ ${rawMsg}
       if ((dedAmt > 0 || extAmt > 0) && (grossAmt > 0 || extAmt > 0)) {
         const lines = [`মূল স্যালারি (Gross): <strong>₹${grossAmt}</strong>`];
         if (extAmt > 0) lines.push(`<span style="color:var(--success);">➕ Extra / Bonus: +₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}</span>`);
-        if (dedAmt > 0) lines.push(`<span style="color:var(--danger);">➖ Deduction (কাটা): -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''} <em>(পরে দেওয়া হবে না)</em></span>`);
-        lines.push(`<strong style="color:var(--accent-light);font-size:13.5px;">✅ নেট প্রদেয় (Net Pay): ₹${netAmt}</strong> • এই পেমেন্টের পর বাকি: <strong>₹${remAfterThis}</strong>`);
+        if (dedAmt > 0) lines.push(`<span style="color:var(--danger);">➖ Deduction (কাটা): -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''} <em>(স্থায়ীভাবে বাদ)</em></span>`);
+        lines.push(`<strong style="color:var(--accent-light);font-size:13.5px;">✅ হাতে পাবেন (Net Pay): ₹${netAmt}</strong> • বাকি থাকবে: <strong>₹${remAfterThis}</strong>`);
         netBox.innerHTML = lines.join('<br>');
         netBox.style.display = 'block';
       } else {
@@ -15454,7 +15565,6 @@ ${rawMsg}
     }
   };
 
-  // 5. Override submitTeacherSalaryFast so Deduction permanently reduces remaining & WhatsApp/Notification has full details
   window.submitTeacherSalaryFast = async function () {
     if (!activeSalaryTeacher || salarySubmitting) return;
     if (!navigator.onLine) { toast('স্যালারি পেমেন্ট করতে ইন্টারনেট অন রাখুন।'); return; }
@@ -15472,7 +15582,7 @@ ${rawMsg}
     const baseNote = document.getElementById('spNoteInp').value.trim();
     const allowExtra = document.getElementById('spExtraChk').checked || extAmt > 0;
     const paidBefore = getTeacherMonthPaid(teacherId, month);
-    const dedBefore = getTeacherMonthDeductedV83(teacherId, month);
+    const dedBefore = getTeacherMonthDeductedV84(teacherId, month);
     const remBefore = Math.max(0, fixedSalary - paidBefore - dedBefore);
 
     if (amount <= 0) { toast('সঠিক টাকার পরিমাণ লিখুন!'); return; }
@@ -15609,94 +15719,269 @@ ${rawMsg}
     }
   };
 
-  // 6. Clean, Uncluttered Teacher Cards in Super Admin: Photo + Name + [Pay Salary] + [ID Card] + [Teacher Info ▾]
-  const _origRenderSuperV83 = window.renderSuperAdmin;
+  // 3. Teacher Hub Modal (3 BIG Folders: Pay Salary | Teacher Details (+ID Card) | Teacher Condition)
+  function ensureTeacherHubModalV84() {
+    if (document.getElementById('v84TeacherHubModal')) return;
+    const m = document.createElement('div');
+    m.id = 'v84TeacherHubModal';
+    m.className = 'modal-bg';
+    m.style.zIndex = '95';
+    m.onclick = function (e) { if (e.target === m) closeTeacherHubV84(); };
+    m.innerHTML = `<div class="modal-sheet" id="v84TeacherHubSheet"></div>`;
+    document.body.appendChild(m);
+  }
+
+  window.closeTeacherHubV84 = function () {
+    activeHubTid = null;
+    const m = document.getElementById('v84TeacherHubModal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.openTeacherHubV84 = function (tid) {
+    ensureTeacherHubModalV84();
+    activeHubTid = String(tid || '').toUpperCase();
+    renderTeacherHubMainV84();
+    document.getElementById('v84TeacherHubModal').classList.add('open');
+  };
+
+  window.renderTeacherHubMainV84 = function () {
+    const sheet = document.getElementById('v84TeacherHubSheet');
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === activeHubTid);
+    if (!sheet || !t) return;
+    const tid = String(t.id).toUpperCase();
+    const photo = (typeof getTeacherPhoto === 'function') ? getTeacherPhoto(tid) : '';
+    const cm = getDefaultSalaryMonthKey();
+    const paidCur = getTeacherMonthPaid(tid, cm);
+    const dedCur = getTeacherMonthDeductedV84(tid, cm);
+    const fixCur = Number(t.salary) || 0;
+    const remCur = Math.max(0, fixCur - paidCur - dedCur);
+    const sched = (getTchSchedulesV84()[tid] || [1, 3, 5]).map(d => DAYS_BN_V84[d]).join(', ');
+    const safeName = String(t.name || '').replace(/'/g, "\'");
+
+    sheet.innerHTML = `
+      <div class="modal-top">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="v84-tch-av" style="width:52px;height:52px;">
+            ${photo ? `<img src="${photo}" alt="${t.name}">` : String(t.name || 'T').charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <div style="font-size:18px;font-weight:800;color:var(--accent-light);">${t.name}</div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;">${tid} • ${t.subjects || 'Faculty'} • Fixed ₹${fixCur}</div>
+          </div>
+        </div>
+        <button class="close-btn" onclick="closeTeacherHubV84()">✕</button>
+      </div>
+
+      <!-- FOLDER 1: PAY SALARY (BIGGEST & TOP) -->
+      <button type="button" class="v84-folder-big primary" onclick="closeTeacherHubV84(); payTeacherSalaryUI('${tid}','${safeName}','${t.mobile || ''}');">
+        <div class="v84-folder-ic" style="background:rgba(16,185,129,0.2);color:var(--success);">💸</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:16.5px;font-weight:800;color:var(--text);">Pay Salary (স্যালারি পেমেন্ট)</div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:3px;">
+            ${bnSalMonth(cm)}: জমা <strong>₹${paidCur}</strong>${dedCur > 0 ? ` • কাটা <strong style="color:var(--danger);">-₹${dedCur}</strong>` : ''} • বাকি <strong style="color:${remCur===0?'var(--success)':'var(--danger)'};">₹${remCur}</strong>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">অটো হাজিরা হিসাব, তারিখ অনুযায়ী বিবরণ, ডিডাকশন ও পেমেন্ট</div>
+        </div>
+        <span style="font-size:18px;font-weight:800;color:var(--success);">→</span>
+      </button>
+
+      <!-- FOLDER 2: TEACHER DETAILS (+ ID CARD INSIDE) -->
+      <button type="button" class="v84-folder-big" onclick="renderTeacherDetailsFolderV84('${tid}')">
+        <div class="v84-folder-ic" style="background:rgba(37,99,235,0.16);color:#3b82f6;">👤</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:16px;font-weight:800;color:var(--text);">Teacher Details (টিচার ডিটেইলস)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">নাম, ছবি আপলোড, মোবাইল, PIN, ID Card ও এডিট অপশন</div>
+        </div>
+        <span style="font-size:18px;font-weight:800;color:var(--accent-light);">→</span>
+      </button>
+
+      <!-- FOLDER 3: TEACHER CONDITION (WORK DAYS & SALARY RATE) -->
+      <button type="button" class="v84-folder-big" onclick="renderTeacherConditionFolderV84('${tid}')">
+        <div class="v84-folder-ic" style="background:rgba(245,158,11,0.16);color:#f59e0b;">📅</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:16px;font-weight:800;color:var(--text);">Teacher Condition (টিচার কন্ডিশন)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">নির্ধারিত বার: <strong>${sched || 'Not Set'}</strong> • Fixed স্যালারি ও ক্যালেন্ডার</div>
+        </div>
+        <span style="font-size:18px;font-weight:800;color:var(--accent-light);">→</span>
+      </button>
+    `;
+  };
+
+  // FOLDER 2 VIEW: TEACHER DETAILS (+ ID CARD)
+  window.renderTeacherDetailsFolderV84 = function (tid) {
+    const sheet = document.getElementById('v84TeacherHubSheet');
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid);
+    if (!sheet || !t) return;
+    const isSA = t.role === 'SUPER_ADMIN';
+    const p = t.perms || {};
+    const photo = (typeof getTeacherPhoto === 'function') ? getTeacherPhoto(tid) : '';
+
+    sheet.innerHTML = `
+      <div class="modal-top">
+        <div style="display:flex;align-items:center;gap:9px;">
+          <button type="button" class="back-btn" style="padding:6px 11px;" onclick="renderTeacherHubMainV84()">← Back</button>
+          <div style="font-size:16.5px;font-weight:800;color:var(--accent-light);">👤 Teacher Details</div>
+        </div>
+        <button class="close-btn" onclick="closeTeacherHubV84()">✕</button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:14px;background:var(--bg-card);border:1px solid var(--border);border-radius:18px;padding:13px;margin-bottom:12px;">
+        <div class="v84-tch-av" style="width:66px;height:66px;font-size:26px;">
+          ${photo ? `<img src="${photo}" alt="${t.name}">` : String(t.name || 'T').charAt(0).toUpperCase()}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <strong style="font-size:16px;color:var(--text);">${t.name} (${tid})</strong>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">📱 ${t.mobile || '-'} • 🔑 PIN: ${t.pin}</div>
+          <div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap;">
+            ${typeof triggerTeacherPhotoUpload === 'function' ? `<button type="button" class="btn-sm" style="background:#7c3aed;color:#fff;padding:7px 11px;" onclick="triggerTeacherPhotoUpload('${tid}')">📷 Upload Photo</button>` : ''}
+            <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:7px 11px;" onclick="downloadTeacherQrIdCard('${tid}')">🪪 Download ID Card</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:13px;margin-bottom:10px;">
+        <div class="row-2" style="margin-bottom:8px;">
+          <div>
+            <label style="font-size:11px;">Subjects / Qualification</label>
+            <input type="text" id="sub_${tid}" value="${t.subjects || ''}" style="padding:8px 10px;font-size:13px;">
+          </div>
+          <div>
+            <label style="font-size:11px;">Fixed Salary (₹)</label>
+            <input type="number" id="sal_${tid}" value="${t.salary || 0}" style="padding:8px 10px;font-size:13px;">
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="font-size:11px;">🎂 Birthday</label>
+          <input type="date" id="dob_${tid}" value="${t.dob || localStorage.getItem('ucc_teacher_dob_' + tid) || ''}" style="padding:8px 10px;font-size:13px;">
+        </div>
+        ${!isSA ? `
+        <div style="font-size:11px;font-weight:700;color:var(--accent-light);margin-bottom:5px;">Permissions:</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;font-size:12px;font-weight:700;background:var(--bg-subcard);padding:9px;border-radius:12px;border:1px solid var(--border);">
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qr_${tid}" ${p.qr?'checked':''} style="width:15px;height:15px;"> QR</label>
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_vid_${tid}" ${p.video?'checked':''} style="width:15px;height:15px;"> Video</label>
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qa_${tid}" ${p.qa?'checked':''} style="width:15px;height:15px;"> Q&amp;A</label>
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_not_${tid}" ${p.notice?'checked':''} style="width:15px;height:15px;"> Notice</label>
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_fee_${tid}" ${p.fees?'checked':''} style="width:15px;height:15px;"> Admin/Fees</label>
+          <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_cal_${tid}" ${p.caller?'checked':''} style="width:15px;height:15px;"> Caller</label>
+        </div>` : ''}
+        <button type="button" class="btn btn-accent" style="padding:11px;" onclick="saveTeacherChanges('${tid}', ${isSA})">💾 Save Teacher Details</button>
+      </div>
+
+      ${!isSA ? `
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
+        <button type="button" class="btn-sm" style="background:#0284c7;color:#fff;padding:10px 6px;" onclick="resetTeacherDevUI('${tid}')">🔓 Reset Device</button>
+        <button type="button" class="btn-sm" style="background:${t.status==='ACTIVE'?'#d97706':'#059669'};color:#fff;padding:10px 6px;" onclick="toggleTeacherStatus('${tid}','${t.status==='ACTIVE'?'BLOCK':'ACTIVE'}')">${t.status==='ACTIVE'?'🚫 Block':'✅ Unblock'}</button>
+        <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);padding:10px 6px;" onclick="deleteTeacherUI('${tid}');closeTeacherHubV84();">🗑️ Delete</button>
+      </div>` : ''}
+    `;
+  };
+
+  // FOLDER 3 VIEW: TEACHER CONDITION (ASSIGNED DAYS + PER-DAY RATE + CALENDAR)
+  window.renderTeacherConditionFolderV84 = function (tid) {
+    const sheet = document.getElementById('v84TeacherHubSheet');
+    const t = (teachersList || []).find(x => String(x.id).toUpperCase() === tid);
+    if (!sheet || !t) return;
+    const sc = getTchSchedulesV84()[tid] || [1, 3, 5];
+    const today = todayStr();
+    const firstOfMonth = today.slice(0, 8) + '01';
+    const calc = (typeof calcTeacherAutoSalary === 'function')
+      ? calcTeacherAutoSalary(tid, firstOfMonth, today)
+      : { fixedSalary: Number(t.salary) || 0, totalSchedDays: 0, perDayRate: 0, regularDays: 0, proxyDays: 0, earnedSalary: 0 };
+
+    sheet.innerHTML = `
+      <div class="modal-top">
+        <div style="display:flex;align-items:center;gap:9px;">
+          <button type="button" class="back-btn" style="padding:6px 11px;" onclick="renderTeacherHubMainV84()">← Back</button>
+          <div style="font-size:16.5px;font-weight:800;color:var(--accent-light);">📅 Teacher Condition</div>
+        </div>
+        <button class="close-btn" onclick="closeTeacherHubV84()">✕</button>
+      </div>
+
+      <div class="stat-grid" style="margin-bottom:12px;">
+        <div class="stat-box"><div class="stat-num" style="color:var(--accent-light);">₹${calc.fixedSalary}</div><div class="stat-lbl">Fixed Monthly</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#0284c7;">${calc.totalSchedDays} দিন</div><div class="stat-lbl">মাসে নির্ধারিত দিন</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--success);">₹${calc.perDayRate}</div><div class="stat-lbl">প্রতিদিনের রেট</div></div>
+      </div>
+
+      <div class="card" style="padding:14px;margin-bottom:12px;">
+        <div style="font-size:13px;font-weight:800;color:var(--accent-light);margin-bottom:9px;">সপ্তাহে কী কী বার পড়াবেন (Work Days):</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          ${DAYS_BN_V84.map((dBn, dIdx) => `
+            <label class="v84-day-chip">
+              <input type="checkbox" id="v84_day_${tid}_${dIdx}" ${sc.includes(dIdx) ? 'checked' : ''} style="width:16px;height:16px;margin:0;">
+              <span>${dBn}</span>
+            </label>
+          `).join('')}
+        </div>
+        <button type="button" class="btn btn-accent" style="padding:11px;" onclick="saveTeacherConditionDaysV84('${tid}')">💾 Save Work Days</button>
+      </div>
+
+      ${typeof openTeacherAttendanceCalendar === 'function' ? `
+      <button type="button" class="btn" style="padding:12px;border-color:#0284c7;color:#0284c7;" onclick="closeTeacherHubV84(); openTeacherAttendanceCalendar('${tid}');">
+        📆 Full Attendance Calendar দেখুন
+      </button>` : ''}
+    `;
+  };
+
+  window.saveTeacherConditionDaysV84 = function (tid) {
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cb = document.getElementById(`v84_day_${tid}_${d}`);
+      if (cb && cb.checked) days.push(d);
+    }
+    const tidU = String(tid).toUpperCase();
+    const all = getTchSchedulesV84();
+    all[tidU] = days;
+    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(all));
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice', targetClass: 'ALL',
+          title: `[TCH_SCHED_V42] ${tidU}`,
+          message: JSON.stringify({ teacherId: tidU, days }), link: ''
+        })
+      }).then(r => r.json()).then(d => { if (d && d.status === 'ok') applyServerPayload(d); }).catch(() => {});
+    }
+    toast(`✅ ${tidU}-এর নির্ধারিত বার সেভ হয়েছে!`);
+    renderTeacherConditionFolderV84(tidU);
+  };
+
+  // 4. Clean Big Teacher Cards in Super Admin -> Teachers list (Tap teacher -> Opens 3-Folder Hub)
+  const _origRenderSuperV84 = window.renderSuperAdmin;
   window.renderSuperAdmin = function () {
-    if (_origRenderSuperV83) _origRenderSuperV83();
+    if (_origRenderSuperV84) _origRenderSuperV84();
     const box = document.getElementById('saTeacherList');
     if (!box || !teachersList.length) return;
 
     box.innerHTML = teachersList.map(t => {
       const isSA = t.role === 'SUPER_ADMIN';
-      const p = t.perms || {};
       const tid = String(t.id).toUpperCase();
-      const safeName = String(t.name || '').replace(/'/g, "\'");
       const photo = (typeof getTeacherPhoto === 'function') ? getTeacherPhoto(tid) : '';
-
       const cm = getDefaultSalaryMonthKey();
-      const cmLbl = bnSalMonth(cm);
       const paidCur = getTeacherMonthPaid(tid, cm);
-      const dedCur = getTeacherMonthDeductedV83(tid, cm);
+      const dedCur = getTeacherMonthDeductedV84(tid, cm);
       const fixCur = Number(t.salary) || 0;
       const remCur = Math.max(0, fixCur - paidCur - dedCur);
 
       return `
-      <div class="req-card" style="margin-bottom:12px;padding:13px;">
-        <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px;">
-          <div style="width:46px;height:46px;border-radius:14px;overflow:hidden;border:2px solid var(--accent);background:var(--bg-subcard);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:var(--accent-light);flex-shrink:0;">
-            ${photo ? `<img src="${photo}" alt="${t.name}" style="width:100%;height:100%;object-fit:cover;">` : String(t.name || 'T').charAt(0).toUpperCase()}
+      <div class="v84-tch-card" onclick="openTeacherHubV84('${tid}')">
+        <div class="v84-tch-av">
+          ${photo ? `<img src="${photo}" alt="${t.name}">` : String(t.name || 'T').charAt(0).toUpperCase()}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:15.5px;color:var(--text);">${t.name}</strong>
+            <span style="font-size:11.5px;color:var(--muted);font-weight:700;">(${tid})</span>
+            ${isSA ? '<span class="badge-ok" style="font-size:9.5px;padding:2px 6px;">👑 SA</span>' : `<span class="${t.status==='ACTIVE'?'badge-ok':'badge-due'}" style="font-size:9.5px;padding:2px 6px;">${t.status}</span>`}
           </div>
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:14.5px;color:var(--accent-light);">${t.name}</strong>
-              <span style="font-size:11px;color:var(--muted);font-weight:700;">(${tid})</span>
-              ${isSA ? '<span class="badge-ok" style="font-size:9.5px;padding:2px 6px;">👑 SA</span>' : `<span class="${t.status==='ACTIVE'?'badge-ok':'badge-due'}" style="font-size:9.5px;padding:2px 6px;">${t.status}</span>`}
-            </div>
-            <div style="font-size:11px;color:var(--text-2);margin-top:3px;">
-              ${cmLbl}: <strong style="color:var(--success);">₹${paidCur}</strong>${dedCur > 0 ? ` • <strong style="color:var(--danger);">কাটা -₹${dedCur}</strong>` : ''} • <strong style="color:${remCur === 0 ? 'var(--success)' : 'var(--danger)'};">${remCur === 0 && fixCur > 0 ? 'বাকি ₹0 ✓' : 'বাকি ₹' + remCur}</strong>
-            </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${t.subjects || 'Faculty'} • Fixed ₹${fixCur}</div>
+          <div style="font-size:11.5px;color:var(--text-2);margin-top:3px;">
+            ${bnSalMonth(cm)}: <strong style="color:var(--success);">₹${paidCur}</strong>${dedCur > 0 ? ` • <strong style="color:var(--danger);">কাটা -₹${dedCur}</strong>` : ''} • <strong style="color:${remCur===0?'var(--success)':'var(--danger)'};">${remCur===0 && fixCur>0 ? 'বাকি ₹0 ✓' : 'বাকি ₹' + remCur}</strong>
           </div>
         </div>
-
-        <!-- PRIMARY ROW: PAY SALARY + SMALL ID CARD -->
-        <div style="display:grid;grid-template-columns:1.5fr 0.9fr;gap:8px;margin-bottom:9px;">
-          <button type="button" class="btn-sm" style="background:var(--success);color:#061121;padding:10px 8px;font-size:12.5px;border-radius:12px;" onclick="payTeacherSalaryUI('${tid}','${safeName}','${t.mobile || ''}')">💸 Pay Salary</button>
-          <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:10px 8px;font-size:12px;border-radius:12px;" onclick="downloadTeacherQrIdCard('${tid}')">🪪 ID Card</button>
-        </div>
-
-        <!-- COLLAPSIBLE TEACHER INFO DRAWER -->
-        <details style="background:var(--bg-subcard);border:1px solid var(--border);border-radius:13px;padding:9px 11px;">
-          <summary style="font-size:12px;font-weight:800;color:var(--accent-light);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;">
-            <span>📋 Teacher Info (বিস্তারিত ও সেটিংস)</span>
-            <span style="font-size:11px;color:var(--muted);">▼</span>
-          </summary>
-          <div style="margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);">
-            <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">
-              📱 Mobile: <strong>${t.mobile || '-'}</strong> • 🔑 PIN: <strong>${t.pin}</strong> • ${t.deviceLocked ? '🔒 Locked' : '🔓 Open'}
-            </div>
-            <div class="row-2" style="margin-bottom:8px;">
-              <div>
-                <label style="font-size:10.5px;margin-bottom:3px;">Fixed Salary (₹)</label>
-                <input type="number" id="sal_${tid}" value="${t.salary || 0}" style="padding:7px 10px;font-size:13px;">
-              </div>
-              <div>
-                <label style="font-size:10.5px;margin-bottom:3px;">Subjects</label>
-                <input type="text" id="sub_${tid}" value="${t.subjects || ''}" style="padding:7px 10px;font-size:13px;">
-              </div>
-            </div>
-            <div style="margin-bottom:8px;">
-              <label style="font-size:10.5px;margin-bottom:3px;">🎂 Birthday</label>
-              <input type="date" id="dob_${tid}" value="${t.dob || localStorage.getItem('ucc_teacher_dob_' + tid) || ''}" style="padding:7px 10px;font-size:13px;">
-            </div>
-            ${!isSA ? `
-            <div style="display:flex;flex-wrap:wrap;gap:9px;margin:8px 0;font-size:11.5px;font-weight:700;background:var(--bg-card);padding:8px;border-radius:10px;border:1px solid var(--border);">
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qr_${tid}" ${p.qr?'checked':''} style="width:15px;height:15px;"> QR</label>
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_vid_${tid}" ${p.video?'checked':''} style="width:15px;height:15px;"> Video</label>
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_qa_${tid}" ${p.qa?'checked':''} style="width:15px;height:15px;"> Q&amp;A</label>
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_not_${tid}" ${p.notice?'checked':''} style="width:15px;height:15px;"> Notice</label>
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_fee_${tid}" ${p.fees?'checked':''} style="width:15px;height:15px;"> Admin/Fees</label>
-              <label style="display:flex;align-items:center;gap:4px;margin:0;color:var(--text);"><input type="checkbox" id="p_cal_${tid}" ${p.caller?'checked':''} style="width:15px;height:15px;"> Caller</label>
-            </div>` : ''}
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);" onclick="saveTeacherChanges('${tid}', ${isSA})">💾 Save</button>
-              ${typeof triggerTeacherPhotoUpload === 'function' ? `<button type="button" class="btn-sm" style="background:#7c3aed;color:#fff;" onclick="triggerTeacherPhotoUpload('${tid}')">📷 Photo</button>` : ''}
-              ${typeof openTeacherAttendanceCalendar === 'function' ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff;" onclick="openTeacherAttendanceCalendar('${tid}')">📅 Calendar</button>` : ''}
-              ${!isSA ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff;" onclick="resetTeacherDevUI('${tid}')">🔓 Reset Device</button>` : ''}
-              ${!isSA ? `<button type="button" class="btn-sm" style="background:${t.status==='ACTIVE'?'#d97706':'#059669'};color:#fff;" onclick="toggleTeacherStatus('${tid}','${t.status==='ACTIVE'?'BLOCK':'ACTIVE'}')">${t.status==='ACTIVE'?'🚫 Block':'✅ Unblock'}</button>` : ''}
-              ${!isSA ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteTeacherUI('${tid}')">🗑️ Delete</button>` : ''}
-            </div>
-          </div>
-        </details>
+        <span style="font-size:18px;font-weight:800;color:var(--accent-light);">→</span>
       </div>`;
     }).join('');
   };
