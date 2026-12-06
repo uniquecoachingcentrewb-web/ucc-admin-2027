@@ -718,7 +718,7 @@
     <div class="login-title"><h2 id="loginBrandTitle">U.C.C Institute</h2><p>TEACHER PANEL • LEARN • GROW • SUCCEED</p></div>
     <div id="loginErr" class="login-err">Invalid User ID or Password!</div>
     <form onsubmit="handleLogin(event)">
-      <div class="form-group"><label>Teacher / Admin ID</label><input type="text" id="loginUser" required placeholder="T01 / T02..." autocomplete="username"></div>
+      <div class="form-group"><label>Teacher ID / Mobile Number</label><input type="text" id="loginUser" required placeholder="T01 বা 10 সংখ্যার মোবাইল নম্বর" autocomplete="username"></div>
       <div class="form-group"><label>PIN / Password</label>
         <div class="pass-wrap">
           <input type="password" id="loginPass" required placeholder="Enter your password" autocomplete="current-password" style="padding-right:52px;">
@@ -726,6 +726,26 @@
         </div>
       </div>
       <button type="submit" id="loginSubmitBtn" class="btn btn-accent" style="margin-top:8px;">Verify Device & Login</button>
+      <div style="margin-top:12px;padding-top:11px;border-top:1px dashed var(--border);text-align:center;">
+        <button type="button" class="btn" style="padding:9px 12px;font-size:12.5px;background:var(--accent-soft);" onclick="toggleTeacherSignupMode(true)">
+          ➕ New Teacher Sign Up (নতুন টিচার রেজিস্ট্রেশন)
+        </button>
+      </div>
+    </form>
+
+    <form id="teacherSignupForm" style="display:none;" onsubmit="handleNewTeacherSignupV72(event)">
+      <div style="font-size:12px;font-weight:700;color:var(--accent-light);text-align:center;margin-bottom:10px;background:var(--accent-soft);padding:7px 10px;border-radius:10px;border:1px solid var(--accent-border);">
+        📝 নতুন টিচার সাইন-আপ ফর্ম (Super Admin অ্যাপ্রুভ করলে চালু হবে)
+      </div>
+      <div class="form-group"><label>Full Name (পুরো নাম) *</label><input type="text" id="tsName" required placeholder="আপনার পুরো নাম লিখুন"></div>
+      <div class="form-group"><label>Qualification (শিক্ষাগত যোগ্যতা) *</label><input type="text" id="tsQual" required placeholder="e.g. B.Sc (Math), B.Ed / M.A"></div>
+      <div class="row-2">
+        <div class="form-group"><label>Mobile Number *</label><input type="tel" id="tsMob" required maxlength="10" placeholder="10-digit mobile"></div>
+        <div class="form-group"><label>Create PIN (4-digit) *</label><input type="text" id="tsPin" required maxlength="8" placeholder="e.g. 1234"></div>
+      </div>
+      <div class="form-group"><label>Subjects (কোন বিষয় পড়ান) *</label><input type="text" id="tsSub" required placeholder="e.g. Math, Science / Bengali"></div>
+      <button type="submit" id="tsSubmitBtn" class="btn btn-accent" style="margin-top:4px;">Submit Sign Up Request</button>
+      <button type="button" class="btn" style="margin-top:8px;padding:9px;font-size:12.5px;" onclick="toggleTeacherSignupMode(false)">← Back to Login</button>
     </form>
   </div>
 </div>
@@ -803,8 +823,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v68)</span>
-      <span class="side-pill">v68</span>
+      <span class="side-left">🔄 Force Refresh App (v73)</span>
+      <span class="side-pill">v73</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -864,6 +884,7 @@
 
   <!-- IN-APP SALARY NOTIFICATION BANNER (ACCEPT / গ্রহণ) -->
   <div id="salaryNotifBanner"></div>
+  <div id="saPendingTeacherBanner"></div>
   <!-- SUPER ADMIN MASTER EDIT MODE INDICATOR -->
   <div id="saEditModeBanner" style="display:none;background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;border:1.5px solid #fde047;border-radius:14px;padding:9px 13px;margin-bottom:12px;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;">
     <span>🛠️ SUPER ADMIN EDIT &amp; DELETE MODE: ON</span>
@@ -1676,23 +1697,6 @@
     <span id="callerPendingBadge" class="nav-badge">0</span>
   </button>
 </nav>
-<!-- DIRECT BOTTOM FLOATING INSTALL APP BAR (TEACHER APP) -->
-<div id="pwaInstallBar" class="pwa-install-bar">
-  <div class="pwa-inst-left" onclick="triggerMobileAppInstall()" style="cursor:pointer;">
-    <img src="logo.png?v=17" alt="U.C.C" class="pwa-inst-logo" onerror="this.style.display='none'">
-    <div style="min-width:0;">
-      <div class="pwa-inst-title">U.C.C Teacher App</div>
-      <div id="pwaInstallSubText" class="pwa-inst-sub">Install Now — সরাসরি মোবাইলে ইনস্টল করুন</div>
-    </div>
-  </div>
-  <div class="pwa-inst-actions">
-    <button type="button" class="pwa-inst-btn" onclick="triggerMobileAppInstall()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Install Now
-    </button>
-    <button type="button" class="pwa-inst-close" onclick="dismissInstallBar()" title="Close">✕</button>
-  </div>
-</div>
 <!-- BIG ANIMATED FESTIVAL GREETING POPUP (DURGA PUJA, KALI PUJA, ETC.) -->
 <div id="festivalPopupModal" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(2,8,18,0.82);justify-content:center;align-items:center;padding:18px;">
   <div style="width:100%;max-width:390px;background:linear-gradient(145deg,#7c2d12 0%,#b45309 48%,#0f766e 100%);color:#ffffff;border:2.5px solid #fde047;border-radius:28px;padding:28px 22px;text-align:center;box-shadow:0 22px 54px rgba(0,0,0,0.55);animation:popIn 0.28s cubic-bezier(0.22,1,0.36,1);">
@@ -1710,7 +1714,7 @@
 <script>
   // Auto-clear old Service Worker cache whenever a new UI build is deployed
   (function() {
-    const UI_BUILD = 'ucc_teacher_v68_teacher_edit_photo_bulk_qr_pdf';
+    const UI_BUILD = 'ucc_teacher_v73_mobile_login_wa_approve';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2017,7 +2021,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=68').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=69').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -2054,7 +2058,7 @@
   window.addEventListener('online', () => { updateNetUI(); if (getCurrentAdmin()) syncNow(true); });
   window.addEventListener('offline', updateNetUI);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine && getCurrentAdmin()) syncNow(true); });
-  setInterval(() => { if (!document.hidden && navigator.onLine && getCurrentAdmin()) syncNow(true); }, 12000);
+  setInterval(() => { if (!document.hidden && navigator.onLine && getCurrentAdmin()) syncNow(true); }, 30000);
 
   let teachersList = JSON.parse(localStorage.getItem('ucc_teachers') || '[]');
   let salaryLog = JSON.parse(localStorage.getItem('ucc_salary_log') || '[]');
@@ -2345,13 +2349,38 @@
 
   async function handleLogin(e) {
     e.preventDefault();
-    const tid = document.getElementById('loginUser').value.trim().toUpperCase();
+    let tid = document.getElementById('loginUser').value.trim().toUpperCase();
     const pin = document.getElementById('loginPass').value.trim();
     const errEl = document.getElementById('loginErr'), btn = document.getElementById('loginSubmitBtn');
-    if (!tid || !pin) { errEl.textContent = 'আইডি এবং পিন দিন!'; errEl.style.display = 'block'; return; }
+    if (!tid || !pin) { errEl.textContent = 'আইডি বা মোবাইল নম্বর এবং পিন দিন!'; errEl.style.display = 'block'; return; }
     if (!navigator.onLine) { errEl.textContent = 'প্রথমবার ডিভাইস ভেরিফাই করতে ইন্টারনেট অন রাখুন।'; errEl.style.display = 'block'; return; }
     btn.disabled = true; btn.textContent = 'Verifying Device...'; errEl.style.display = 'none';
     try {
+      // Support 10-digit Mobile Number login by resolving to Teacher ID
+      const digitsOnly = tid.replace(/\D/g, '');
+      if (digitsOnly.length >= 10 && /^\+?\d+$/.test(tid.replace(/\s+/g, ''))) {
+        const mob10 = digitsOnly.slice(-10);
+        let foundT = (teachersList || []).find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob10);
+        if (!foundT) {
+          try {
+            const rLook = await fetch(API_URL + '?force=1', { cache: 'no-store' });
+            const dLook = await rLook.json();
+            if (dLook && Array.isArray(dLook.teachers)) {
+              teachersList = dLook.teachers;
+              localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+              foundT = teachersList.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob10);
+            }
+          } catch (ex) {}
+        }
+        if (foundT && foundT.id) {
+          tid = String(foundT.id).toUpperCase();
+        } else {
+          errEl.textContent = 'এই মোবাইল নম্বরে কোনো টিচার অ্যাকাউন্ট পাওয়া যায়নি!';
+          errEl.style.display = 'block';
+          btn.disabled = false; btn.textContent = 'Verify Device & Login';
+          return;
+        }
+      }
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2400,8 +2429,7 @@
     students = (students || []).map(s => ({ ...s, totalDue: calcDueLocal(s) })); updateNetUI(); applyAdminUI(); renderAll();
     if (getCurrentAdmin()) { document.getElementById('loginScreen').style.display = 'none'; openDefaultAllowedPage(); if (navigator.onLine) syncNow(true); }
     else document.getElementById('loginScreen').style.display = 'flex';
-    if (isAppAlreadyInstalled()) hideAllInstallPrompts();
-    else setTimeout(showBottomInstallBar, 600);
+    hideAllInstallPrompts();
   };
 
   function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -4954,7 +4982,8 @@
            document.referrer.includes('android-app://');
   }
 
-  function showBottomInstallBar() {
+  function showBottomInstallBar() { return; // Disabled for APK build
+
     if (isAppAlreadyInstalled()) {
       hideAllInstallPrompts();
       return;
@@ -13464,6 +13493,527 @@ document.addEventListener('DOMContentLoaded', function () {
       toast('QR PDF তৈরি করতে সমস্যা হয়েছে!');
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '✂️ Download A4 QR Sticker Sheet (PDF)'; }
+    }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V69: AUTO-LOGOUT OLD PHONE ON DEVICE RESET OR NEW PHONE LOGIN =====
+(function () {
+  const TAG_SESS = '[TCH_SESSION_V69]';
+
+  function getLatestTeacherSessionV69(tid) {
+    const tidU = String(tid || '').toUpperCase();
+    let latest = null;
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(TAG_SESS)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && String(obj.teacherId || '').toUpperCase() === tidU && obj.deviceId) {
+          if (!latest || (Number(obj.ts) || 0) >= (Number(latest.ts) || 0)) latest = obj;
+        }
+      } catch (e) {}
+    });
+    return latest;
+  }
+
+  function publishTeacherSessionV69(tid) {
+    if (!navigator.onLine || !tid) return;
+    const tidU = String(tid).toUpperCase();
+    const payload = { teacherId: tidU, deviceId: getDeviceId(), ts: Date.now() };
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'addNotice',
+        targetClass: 'ALL',
+        title: `${TAG_SESS} ${tidU}`,
+        message: JSON.stringify(payload),
+        link: ''
+      })
+    }).catch(() => {});
+  }
+
+  // 1. After login on a new phone, broadcast this phone's deviceId as the sole active session
+  const _origLoginV69 = window.handleLogin;
+  window.handleLogin = async function (e) {
+    await _origLoginV69(e);
+    const u = getCurrentUserObj();
+    if (u && u.role !== 'SUPER_ADMIN') {
+      publishTeacherSessionV69(u.id);
+    }
+  };
+
+  // 2. On every sync payload, kick out old phone if device was reset OR another phone logged in
+  const _origApplyV69 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    _origApplyV69(data, forceRender);
+    const cur = getCurrentUserObj();
+    if (!cur || cur.role === 'SUPER_ADMIN') return;
+    const tidU = String(cur.id || '').toUpperCase();
+    const myDev = String(getDeviceId() || '');
+
+    const fresh = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
+    if (fresh) {
+      // If Super Admin reset the device, deviceLocked becomes false -> kick out old phone!
+      if (fresh.deviceLocked === false) {
+        toast('🔒 আপনার ডিভাইস রিসেট করা হয়েছে — পুনরায় লগইন করুন!');
+        lockApp();
+        return;
+      }
+      // If backend returns deviceId and it doesn't match this phone -> kick out!
+      if (fresh.deviceId && String(fresh.deviceId) !== myDev) {
+        toast('🔒 অন্য মোবাইলে লগইন হওয়ায় এই ফোন থেকে লগআউট করা হলো!');
+        lockApp();
+        return;
+      }
+    }
+
+    // Cross-device session check via hidden notice tag
+    const latestSess = getLatestTeacherSessionV69(tidU);
+    if (latestSess && latestSess.deviceId && String(latestSess.deviceId) !== myDev) {
+      toast('🔒 অন্য মোবাইলে লগইন হওয়ায় এই ফোন থেকে লগআউট করা হলো!');
+      lockApp();
+      return;
+    }
+  };
+})();
+</script>
+
+
+<style>
+  /* V70: Stop annoying blinking/flickering on background sync in Teacher App */
+  .dash-tile, .dash-stat-card, .dash-hero, .dash-highlight-banner, .page.active {
+    animation: none !important;
+  }
+</style>
+<script>
+// ===== V70: STRICT ADMISSION-DATE ATTENDANCE FILTER (NO OLD DELETED STUDENT COUNTS) + ZERO-BLINK =====
+(function () {
+  if (typeof window.getStudentAttendanceSummary === 'function') {
+    const _origSummaryV70 = window.getStudentAttendanceSummary;
+    window.getStudentAttendanceSummary = function (s) {
+      const sum = _origSummaryV70(s);
+      if (!s || !s.admissionDate) return sum;
+      const adm = String(s.admissionDate || '').trim();
+      if (adm.length < 10) return sum;
+
+      const cleanPresent = new Set();
+      sum.presentDates.forEach(dt => {
+        if (String(dt || '').trim() >= adm) cleanPresent.add(dt);
+      });
+
+      const cleanAbsent = new Set();
+      const cleanReasons = {};
+      sum.absentDates.forEach(dt => {
+        if (String(dt || '').trim() >= adm && !cleanPresent.has(dt)) {
+          cleanAbsent.add(dt);
+          if (sum.absentReasonMap && sum.absentReasonMap[dt]) {
+            cleanReasons[dt] = sum.absentReasonMap[dt];
+          }
+        }
+      });
+
+      return {
+        presentDates: cleanPresent,
+        absentDates: cleanAbsent,
+        absentReasonMap: cleanReasons
+      };
+    };
+  }
+})();
+</script>
+
+
+<!-- SUPER ADMIN NEW TEACHER APPROVAL POPUP MODAL (V72) -->
+<div class="rcpt-modal-bg" id="saNewTeacherPopup" onclick="if(event.target===this) closeSaNewTeacherPopup()">
+  <div class="rcpt-card" style="max-width:410px;padding:18px;border:2.5px solid #d4af37;background:var(--bg-solid);color:var(--text);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px;">
+      <div>
+        <div style="font-size:11px;font-weight:800;color:var(--danger);letter-spacing:0.6px;">🔔 NEW TEACHER SIGN UP</div>
+        <div id="saNtPopName" style="font-size:18px;font-weight:800;color:var(--accent-light);margin-top:2px;">Teacher Name</div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeSaNewTeacherPopup()">✕</button>
+    </div>
+
+    <div id="saNtPopInfo" style="background:var(--bg-card);border:1px solid var(--border);border-radius:13px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:12px;"></div>
+
+    <div class="form-group" style="margin-bottom:10px;">
+      <label>Fixed Monthly Salary (Rs.)</label>
+      <input type="number" id="saNtPopSal" value="1500" min="0" style="padding:9px 11px;">
+    </div>
+
+    <div style="font-size:12px;font-weight:800;color:var(--accent-light);margin-bottom:6px;">কী কী পারমিশন দেবেন (Select Permissions):</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:14px;font-size:12.5px;font-weight:700;">
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtQr" checked style="width:16px;height:16px;"> QR Scan</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtVid" checked style="width:16px;height:16px;"> Video / PDF</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtQa" checked style="width:16px;height:16px;"> Live Q&amp;A</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtNot" style="width:16px;height:16px;"> Notices</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtFee" style="width:16px;height:16px;"> Admin / Fees</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer;"><input type="checkbox" id="saNtCal" style="width:16px;height:16px;"> Absent Caller</label>
+    </div>
+
+    <div class="row-2" id="saNtActionRow">
+      <button type="button" id="saNtApproveBtn" class="btn btn-accent" style="padding:11px;font-size:13px;" onclick="approveNewTeacherV72()">✅ Approve</button>
+      <button type="button" id="saNtRejectBtn" class="btn btn-red" style="padding:11px;font-size:13px;" onclick="rejectNewTeacherV72()">❌ Reject</button>
+    </div>
+    <div id="saNtApprovedBox" style="display:none;background:var(--success-soft);border:1.5px solid var(--success);border-radius:13px;padding:12px;margin-top:8px;text-align:center;">
+      <div id="saNtApprovedMsg" style="font-size:12.5px;font-weight:800;color:var(--success);margin-bottom:9px;">✅ Approved!</div>
+      <a id="saNtWaLink" href="#" target="_blank" class="act-link" style="background:#059669;padding:11px;font-size:13px;margin-bottom:8px;">💬 WhatsApp-এ ID ও PIN পাঠান</a>
+      <button type="button" class="btn btn-sec" style="padding:9px;font-size:12.5px;" onclick="closeSaNewTeacherPopup()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== V72: NEW TEACHER SELF SIGN-UP + SUPER ADMIN NOTIFICATION & PERMISSION APPROVAL POPUP =====
+(function () {
+  const PENDING_TCH_TAG = '[TCH_PENDING_V72]';
+  let activePendingTeacherObj = null;
+
+  window.toggleTeacherSignupMode = function (showSignup) {
+    const loginForm = document.querySelector('#loginScreen form[onsubmit="handleLogin(event)"]');
+    const signupForm = document.getElementById('teacherSignupForm');
+    const errEl = document.getElementById('loginErr');
+    if (errEl) errEl.style.display = 'none';
+    if (loginForm) loginForm.style.display = showSignup ? 'none' : 'block';
+    if (signupForm) signupForm.style.display = showSignup ? 'block' : 'none';
+  };
+
+  function generateNextTeacherIdV72(list) {
+    let maxN = 0;
+    (list || []).forEach(t => {
+      const m = String((t && t.id) || '').trim().match(/^T(\d+)$/i);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    return 'T' + String(maxN + 1).padStart(2, '0');
+  }
+
+  window.handleNewTeacherSignupV72 = async function (e) {
+    e.preventDefault();
+    const name = document.getElementById('tsName').value.trim();
+    const qual = document.getElementById('tsQual').value.trim();
+    const mob = document.getElementById('tsMob').value.replace(/\D/g, '').slice(-10);
+    const pin = document.getElementById('tsPin').value.trim();
+    const sub = document.getElementById('tsSub').value.trim();
+    const errEl = document.getElementById('loginErr');
+    const btn = document.getElementById('tsSubmitBtn');
+
+    if (!name || !qual || mob.length < 10 || !pin) {
+      errEl.textContent = 'নাম, কোয়ালিফিকেশন, 10 সংখ্যার মোবাইল নম্বর এবং PIN সঠিকভাবে দিন!';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (!navigator.onLine) {
+      errEl.textContent = 'নতুন টিচার সাইন-আপ করতে ইন্টারনেট চালু রাখুন।';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Submitting Request...';
+
+    try {
+      // 1. Fetch latest teachers list to compute exact next serial ID (T01, T02, ...)
+      let latestTeachers = teachersList || [];
+      try {
+        const r0 = await fetch(API_URL + '?force=1', { cache: 'no-store' });
+        const d0 = await r0.json();
+        if (d0 && Array.isArray(d0.teachers)) latestTeachers = d0.teachers;
+      } catch (ex) {}
+
+      // Prevent duplicate mobile signup
+      const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
+      if (dup) {
+        errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! সরাসরি Login করুন।`;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Submit Sign Up Request';
+        return;
+      }
+
+      const newId = generateNextTeacherIdV72(latestTeachers);
+      const subWithQual = qual ? `${sub} (${qual})` : sub;
+
+      // 2. Add teacher to Google Sheet Teachers list (all permissions OFF initially)
+      const resAdd = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addTeacher',
+          id: newId,
+          pin: pin,
+          name: name,
+          mobile: mob,
+          salary: 0,
+          subjects: subWithQual,
+          dob: '',
+          qr: false,
+          video: false,
+          qa: false,
+          notice: false,
+          fees: false,
+          caller: false
+        })
+      });
+      const dataAdd = await resAdd.json();
+      if (!dataAdd || dataAdd.status !== 'ok') {
+        errEl.textContent = (dataAdd && dataAdd.message) || 'সাইন-আপ সেভ করতে সমস্যা হয়েছে!';
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Submit Sign Up Request';
+        return;
+      }
+
+      // 3. Keep status BLOCK until Super Admin approves & grants permissions
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'updateTeacher', id: newId, status: 'BLOCK' })
+      }).catch(() => {});
+
+      // 4. Send hidden pending notification tag for Super Admin popup
+      const pendingPayload = {
+        id: newId,
+        name: name,
+        qualification: qual,
+        mobile: mob,
+        pin: pin,
+        subjects: sub,
+        date: todayStr(),
+        time: bnNowTime()
+      };
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${PENDING_TCH_TAG} ${newId}`,
+          message: JSON.stringify(pendingPayload),
+          link: ''
+        })
+      }).catch(() => {});
+
+      e.target.reset();
+      toggleTeacherSignupMode(false);
+      document.getElementById('loginUser').value = newId;
+      alert(`✅ সাইন-আপ সফল হয়েছে!\n\nআপনার Teacher ID: ${newId}\nPIN: ${pin}\n\nSuper Admin আপনার রিকোয়েস্ট Approve করে পারমিশন দিলেই এই ID ও PIN দিয়ে লগইন করতে পারবেন।`);
+    } catch (err) {
+      errEl.textContent = 'Network error! আবার চেষ্টা করুন।';
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Submit Sign Up Request';
+    }
+  };
+
+  function getPendingNewTeachersV72() {
+    if (!isSuperAdmin()) return [];
+    const map = {};
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(PENDING_TCH_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.id) {
+          const tidU = String(obj.id).toUpperCase();
+          const tInList = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
+          // Show only if teacher exists and is not yet ACTIVE (or has no permissions yet)
+          if (tInList && String(tInList.status || '').toUpperCase() !== 'ACTIVE') {
+            map[tidU] = { ...obj, noticeId: n.id };
+          }
+        }
+      } catch (e) {}
+    });
+    return Object.values(map);
+  }
+
+  window.openSaNewTeacherPopup = function (tid) {
+    const list = getPendingNewTeachersV72();
+    const item = list.find(x => String(x.id).toUpperCase() === String(tid).toUpperCase()) || list[0];
+    if (!item) return;
+    activePendingTeacherObj = item;
+    document.getElementById('saNtPopName').textContent = `${item.name} (${item.id})`;
+    document.getElementById('saNtPopInfo').innerHTML = `
+      <div>🎓 <strong>Qualification:</strong> ${item.qualification || '-'}</div>
+      <div>📚 <strong>Subjects:</strong> ${item.subjects || '-'}</div>
+      <div>📱 <strong>Mobile:</strong> ${item.mobile || '-'} &nbsp;|&nbsp; 🔑 <strong>PIN:</strong> ${item.pin || '-'}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;">🕒 Signed up: ${item.date || ''} ${item.time || ''}</div>
+    `;
+    document.getElementById('saNtPopSal').value = '1500';
+    document.getElementById('saNtQr').checked = true;
+    document.getElementById('saNtVid').checked = true;
+    document.getElementById('saNtQa').checked = true;
+    document.getElementById('saNtNot').checked = false;
+    document.getElementById('saNtFee').checked = false;
+    document.getElementById('saNtCal').checked = false;
+    const actRow = document.getElementById('saNtActionRow');
+    if (actRow) actRow.style.display = 'grid';
+    const appBox = document.getElementById('saNtApprovedBox');
+    if (appBox) appBox.style.display = 'none';
+    document.getElementById('saNewTeacherPopup').classList.add('open');
+  };
+
+  window.closeSaNewTeacherPopup = function () {
+    const m = document.getElementById('saNewTeacherPopup');
+    if (m) m.classList.remove('open');
+  };
+
+  window.approveNewTeacherV72 = async function () {
+    if (!activePendingTeacherObj || !isSuperAdmin()) return;
+    if (!navigator.onLine) { toast('Approve করতে ইন্টারনেট চালু রাখুন।'); return; }
+    const item = activePendingTeacherObj;
+    const btn = document.getElementById('saNtApproveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Approving...';
+    try {
+      const salary = Number(document.getElementById('saNtPopSal').value) || 0;
+      const perms = {
+        qr: document.getElementById('saNtQr').checked,
+        video: document.getElementById('saNtVid').checked,
+        qa: document.getElementById('saNtQa').checked,
+        notice: document.getElementById('saNtNot').checked,
+        fees: document.getElementById('saNtFee').checked,
+        caller: document.getElementById('saNtCal').checked
+      };
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'updateTeacher',
+          id: item.id,
+          status: 'ACTIVE',
+          salary: salary,
+          perms: perms
+        })
+      });
+      const data = await res.json();
+      if (item.noticeId) {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteNotice', id: item.noticeId })
+        }).catch(() => {});
+      }
+      if (data && data.status === 'ok') applyServerPayload(data, true);
+      toast(`✅ ${item.name} (${item.id}) Approved ও পারমিশন সেট হয়েছে!`);
+      const mob10 = String(item.mobile || '').replace(/\D/g, '').slice(-10);
+      const waMsg = `ইউ.সি.সি ইনস্টিটিউট: নমস্কার ${item.name}, আপনার টিচার অ্যাকাউন্ট চালু (Approved) হয়েছে!\n\n🔑 Teacher ID: ${item.id}\n📱 Mobile: ${mob10 || '-'}\n🔒 PIN: ${item.pin}\n\nআপনি আপনার Teacher ID অথবা মোবাইল নম্বর এবং PIN দিয়ে U.C.C Teacher অ্যাপে লগইন করতে পারবেন। ধন্যবাদ।`;
+      const waLink = document.getElementById('saNtWaLink');
+      if (waLink) {
+        waLink.href = mob10 ? `https://wa.me/91${mob10}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
+      }
+      const msgEl = document.getElementById('saNtApprovedMsg');
+      if (msgEl) msgEl.textContent = `✅ ${item.name} (${item.id}) Approved! নিচে ট্যাপ করে WhatsApp-এ ID ও PIN পাঠিয়ে দিন:`;
+      const actRow = document.getElementById('saNtActionRow');
+      if (actRow) actRow.style.display = 'none';
+      const appBox = document.getElementById('saNtApprovedBox');
+      if (appBox) appBox.style.display = 'block';
+      syncNow(true);
+    } catch (e) {
+      toast('Network error! আবার চেষ্টা করুন।');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✅ Approve';
+    }
+  };
+
+  window.rejectNewTeacherV72 = async function () {
+    if (!activePendingTeacherObj || !isSuperAdmin()) return;
+    if (!navigator.onLine) { toast('Reject করতে ইন্টারনেট চালু রাখুন।'); return; }
+    const item = activePendingTeacherObj;
+    if (!confirm(`${item.name} (${item.id})-এর সাইন-আপ রিকোয়েস্ট Reject ও Delete করবেন?`)) return;
+    const btn = document.getElementById('saNtRejectBtn');
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'deleteTeacher', id: item.id })
+      });
+      if (item.noticeId) {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteNotice', id: item.noticeId })
+        }).catch(() => {});
+      }
+      closeSaNewTeacherPopup();
+      toast(`🗑️ ${item.name} (${item.id}) Rejected & Deleted!`);
+      syncNow(true);
+    } catch (e) {
+      toast('Network error!');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '❌ Reject';
+    }
+  };
+
+  function renderSaPendingTeacherAlertsV72() {
+    const banner = document.getElementById('saPendingTeacherBanner');
+    if (!banner) return;
+    const list = getPendingNewTeachersV72();
+    if (!list.length) {
+      banner.innerHTML = '';
+      return;
+    }
+
+    banner.innerHTML = list.map(item => `
+      <div class="card" style="background:linear-gradient(135deg,#7c2d12 0%,#b45309 100%);color:#fff;border:2px solid #fde047;margin-bottom:12px;box-shadow:0 10px 24px rgba(180,83,9,0.28);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="color:#fde047;font-size:13.5px;">🔔 নতুন টিচার সাইন-আপ করেছে!</strong>
+          <span class="badge-ok" style="background:#fde047;color:#061121;">${item.id}</span>
+        </div>
+        <div style="font-size:13px;margin:6px 0 10px;line-height:1.45;">
+          <strong>${item.name}</strong> • ${item.qualification || '-'}<br>
+          <span style="font-size:11.5px;opacity:0.92;">Subjects: ${item.subjects || '-'} • 📱 ${item.mobile || '-'}</span>
+        </div>
+        <button type="button" class="btn" style="background:#fde047;color:#061121;border:none;padding:9px;font-size:12.5px;" onclick="openSaNewTeacherPopup('${item.id}')">⚡ Review &amp; Give Permissions</button>
+      </div>
+    `).join('');
+
+    // Auto-popup once per session on Super Admin app open
+    const latest = list[list.length - 1];
+    const seenKey = 'ucc_sa_seen_nt_' + latest.id;
+    if (sessionStorage.getItem(seenKey) !== '1') {
+      sessionStorage.setItem(seenKey, '1');
+      if (typeof pushLocalPhoneNotif === 'function') {
+        pushLocalPhoneNotif('🔔 New Teacher Sign Up!', `${latest.name} (${latest.qualification || ''}) সাইন-আপ করেছেন। পারমিশন দিতে অ্যাপ খুলুন।`);
+      }
+      setTimeout(() => openSaNewTeacherPopup(latest.id), 350);
+    }
+  }
+
+  // Hook into renderAll & renderContentTab (to hide [TCH_PENDING_V72] from regular notices)
+  const _origRenderAllV72 = window.renderAll;
+  window.renderAll = function (keepReceipt = false) {
+    if (_origRenderAllV72) _origRenderAllV72(keepReceipt);
+    renderSaPendingTeacherAlertsV72();
+  };
+
+  const _origRenderContentV72 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (_origRenderContentV72) _origRenderContentV72();
+    const normalNotices = (notices || []).filter(n => {
+      const t = String((n && n.title) || '');
+      return !t.startsWith('[ROUTINE') &&
+             !t.startsWith('[RESULT') &&
+             !t.startsWith('[FESTIVAL') &&
+             !t.startsWith('[TCH_') &&
+             !t.startsWith('[V52_') &&
+             !t.startsWith('[V53_');
+    });
+    const nCnt = document.getElementById('notCount');
+    if (nCnt) nCnt.textContent = normalNotices.length;
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox) {
+      nBox.innerHTML = normalNotices.length
+        ? normalNotices.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
     }
   };
 })();
