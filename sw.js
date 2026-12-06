@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v76-instant-bg';
+const CACHE_NAME = 'ucc-teacher-v77-fixed-instant';
 const CORE_ASSETS = [
   './',
   './index.html',
