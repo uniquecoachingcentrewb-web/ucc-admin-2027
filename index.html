@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v77)</span>
-      <span class="side-pill">v77</span>
+      <span class="side-left">🔄 Force Refresh App (v80)</span>
+      <span class="side-pill">v80</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1539,18 +1539,69 @@
         <select id="spMonthSel" onchange="onSalaryMonthChange()"></select>
       </div>
 
+      <!-- AUTO ATTENDANCE SALARY CALCULATOR (DATE RANGE) -->
+      <div id="spAutoCalcBox" style="background:var(--bg-subcard);border:1.5px solid var(--accent-border);border-radius:12px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:11.5px;font-weight:800;color:var(--accent-light);margin-bottom:6px;">📅 অটো হাজিরা ও স্যালারি হিসাব (তারিখ অনুযায়ী)</div>
+        <div class="row-2" style="margin-bottom:7px;">
+          <div>
+            <label style="font-size:10.5px;margin-bottom:2px;">From Date (শুরু)</label>
+            <input type="date" id="spCalcFrom" style="padding:6px 8px;font-size:12px;" onchange="updateSalaryAutoCalcInModal()">
+          </div>
+          <div>
+            <label style="font-size:10.5px;margin-bottom:2px;">To Date (শেষ)</label>
+            <input type="date" id="spCalcTo" style="padding:6px 8px;font-size:12px;" onchange="updateSalaryAutoCalcInModal()">
+          </div>
+        </div>
+        <div id="spAutoCalcInfo" style="font-size:11.5px;color:var(--text-2);line-height:1.5;">হিসাব হচ্ছে...</div>
+        <button type="button" id="spUseAutoBtn" class="btn-sm" style="margin-top:7px;width:100%;background:var(--accent-grad);color:var(--accent-text);padding:7px;font-size:11.5px;" onclick="applyAutoCalcSalaryToInput()">⚡ অটো হিসাবের টাকা বসান</button>
+      </div>
+
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;" id="spQuickBtns"></div>
 
       <div class="row-2" style="margin-bottom:10px;">
         <div class="form-group" style="margin-bottom:0;">
-          <label>কত টাকা দেবেন (₹) *</label>
+          <label>মূল টাকা / Main Amount (₹) *</label>
           <input type="number" id="spAmtInp" min="1" placeholder="Amount" oninput="validateSalaryAmtUI()">
         </div>
         <div class="form-group" style="margin-bottom:0;">
-          <label>নোট (ঐচ্ছিক)</label>
-          <input type="text" id="spNoteInp" placeholder="যেমন: 1st part / Cash">
+          <label>নোট / Advance (ঐচ্ছিক)</label>
+          <input type="text" id="spNoteInp" placeholder="যেমন: Advance / 1st part">
         </div>
       </div>
+
+      <!-- OPTIONAL DEDUCTION & EXTRA/BONUS TOGGLES -->
+      <div class="row-2" style="margin-bottom:9px;">
+        <button type="button" id="spDeductToggleBtn" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger);padding:8px;font-size:11.5px;" onclick="toggleSalDeductBox()">➖ Deduction (কাটা)</button>
+        <button type="button" id="spExtraToggleBtn" class="btn-sm" style="background:var(--success-soft);color:var(--success);border:1px solid var(--success);padding:8px;font-size:11.5px;" onclick="toggleSalExtraBox()">➕ Extra / Bonus</button>
+      </div>
+
+      <div id="spDeductWrap" style="display:none;background:var(--danger-soft);border:1px solid var(--danger);border-radius:11px;padding:9px;margin-bottom:9px;">
+        <div class="row-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="color:var(--danger);font-size:11px;">➖ Deduction (₹)</label>
+            <input type="number" id="spDeductInp" min="0" value="0" placeholder="0" style="padding:7px 9px;font-size:13px;" oninput="validateSalaryAmtUI()">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="color:var(--danger);font-size:11px;">কী কারণে কাটা হলো *</label>
+            <input type="text" id="spDeductReasonInp" placeholder="যেমন: Advance / ছুটি / দেরি" style="padding:7px 9px;font-size:13px;" oninput="validateSalaryAmtUI()">
+          </div>
+        </div>
+      </div>
+
+      <div id="spExtraBoxWrap" style="display:none;background:var(--success-soft);border:1px solid var(--success);border-radius:11px;padding:9px;margin-bottom:9px;">
+        <div class="row-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="color:var(--success);font-size:11px;">➕ Extra / Bonus (₹)</label>
+            <input type="number" id="spExtraAmtInp" min="0" value="0" placeholder="0" style="padding:7px 9px;font-size:13px;" oninput="validateSalaryAmtUI()">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="color:var(--success);font-size:11px;">কী জন্য দেওয়া হচ্ছে *</label>
+            <input type="text" id="spExtraReasonInp" placeholder="যেমন: Puja Bonus / Extra Class" style="padding:7px 9px;font-size:13px;" oninput="validateSalaryAmtUI()">
+          </div>
+        </div>
+      </div>
+
+      <div id="spNetPreview" style="display:none;background:var(--bg-subcard);border:1.5px solid var(--accent-border);color:var(--text);padding:9px 11px;border-radius:11px;font-size:12px;font-weight:700;margin-bottom:10px;line-height:1.5;"></div>
 
       <div id="spFullNotice" style="display:none;background:var(--success-soft);border:1px solid var(--success);color:var(--success);padding:9px 11px;border-radius:11px;font-size:12px;font-weight:700;margin-bottom:10px;"></div>
       <div id="spAmtWarn" class="pay-warn" style="margin-bottom:10px;"></div>
@@ -1727,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v77_fixed_instant';
+    const UI_BUILD = 'ucc_teacher_v80_smart_salary_pay';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2022,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=77').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -2769,6 +2820,10 @@
     document.getElementById('spTeacherSub').textContent = `Fixed Monthly Salary: ₹${fixedSalary}${activeSalaryTeacher.mobile ? ' • 📱 ' + activeSalaryTeacher.mobile : ''}`;
     document.getElementById('spDoneBar').style.display = 'none';
     document.getElementById('spNoteInp').value = '';
+    if (document.getElementById('spDeductInp')) document.getElementById('spDeductInp').value = '0';
+    if (document.getElementById('spDeductReasonInp')) document.getElementById('spDeductReasonInp').value = '';
+    if (document.getElementById('spDeductInp')) document.getElementById('spDeductInp').value = '0';
+    if (document.getElementById('spDeductReasonInp')) document.getElementById('spDeductReasonInp').value = '';
     document.getElementById('spExtraChk').checked = false;
 
     populateSalaryMonthDropdown(getDefaultSalaryMonthKey());
@@ -2853,24 +2908,45 @@
     const fix = activeSalaryTeacher.fixedSalary;
     const paid = getTeacherMonthPaid(activeSalaryTeacher.id, monthKey);
     const rem = Math.max(0, fix - paid);
-    const amt = Number(document.getElementById('spAmtInp').value) || 0;
+    const grossAmt = Number(document.getElementById('spAmtInp').value) || 0;
+    const dedAmt = Math.max(0, Number(document.getElementById('spDeductInp') && document.getElementById('spDeductInp').value) || 0);
+    const dedReason = (document.getElementById('spDeductReasonInp') && document.getElementById('spDeductReasonInp').value.trim()) || '';
+    const netAmt = Math.max(0, grossAmt - dedAmt);
     const allowExtra = document.getElementById('spExtraChk').checked;
 
     const fullBox = document.getElementById('spFullNotice');
     const warnBox = document.getElementById('spAmtWarn');
     const extraWrap = document.getElementById('spExtraWrap');
+    const netBox = document.getElementById('spNetPreview');
     const btn = document.getElementById('spSubmitBtn');
+
+    if (netBox) {
+      if (dedAmt > 0 && grossAmt > 0) {
+        netBox.innerHTML = `মূল: ₹${grossAmt} &minus; <span style="color:var(--danger);">ডিডাকশন: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}</span> = <strong style="color:var(--success);font-size:13.5px;">নেট প্রদেয়: ₹${netAmt}</strong>`;
+        netBox.style.display = 'block';
+      } else {
+        netBox.style.display = 'none';
+      }
+    }
+
+    if (dedAmt > 0 && dedAmt >= grossAmt && grossAmt > 0) {
+      warnBox.textContent = `ডিডাকশন (₹${dedAmt}) মূল টাকার (₹${grossAmt}) চেয়ে কম হতে হবে!`;
+      warnBox.style.display = 'block';
+      btn.disabled = true;
+      btn.textContent = 'সঠিক ডিডাকশন দিন';
+      return;
+    }
 
     if (fix > 0 && rem === 0) {
       fullBox.textContent = `✅ ${bnSalMonth(monthKey)}-এর পুরো স্যালারি (₹${fix}) সম্পূর্ণ পেমেন্ট হয়ে গেছে!`;
       fullBox.style.display = 'block';
       extraWrap.style.display = 'flex';
       warnBox.style.display = 'none';
-      btn.disabled = !allowExtra || amt <= 0;
-      btn.textContent = allowExtra ? `⚡ Pay Bonus / Extra ₹${amt || 0}` : 'Full Salary Paid ✓';
+      btn.disabled = !allowExtra || netAmt <= 0;
+      btn.textContent = allowExtra ? `⚡ Pay Bonus / Extra ₹${netAmt || 0}` : 'Full Salary Paid ✓';
     } else {
       fullBox.style.display = 'none';
-      if (fix > 0 && amt > rem) {
+      if (fix > 0 && netAmt > rem) {
         extraWrap.style.display = 'flex';
         if (!allowExtra) {
           warnBox.textContent = `বাকি আছে মাত্র ₹${rem}! (আগেই দেওয়া হয়েছে ₹${paid})। এর বেশি দিতে চাইলে নিচে Bonus/Extra টিক দিন।`;
@@ -2883,8 +2959,8 @@
         extraWrap.style.display = 'none';
       }
       warnBox.style.display = 'none';
-      btn.disabled = amt <= 0;
-      btn.textContent = amt > 0 ? `⚡ Pay ₹${amt} Now (${bnSalMonth(monthKey)})` : 'টাকার পরিমাণ লিখুন';
+      btn.disabled = netAmt <= 0;
+      btn.textContent = netAmt > 0 ? `⚡ Pay ₹${netAmt} Now (${bnSalMonth(monthKey)})` : 'টাকার পরিমাণ লিখুন';
     }
   }
 
@@ -2893,8 +2969,13 @@
     if (!navigator.onLine) { toast('স্যালারি পেমেন্ট করতে ইন্টারনেট অন রাখুন।'); return; }
     const { id: teacherId, name: teacherName, mobile, fixedSalary } = activeSalaryTeacher;
     const month = document.getElementById('spMonthSel').value;
-    const amount = Number(document.getElementById('spAmtInp').value) || 0;
-    const remarks = document.getElementById('spNoteInp').value.trim();
+    const grossAmt = Number(document.getElementById('spAmtInp').value) || 0;
+    const dedAmt = Math.max(0, Number(document.getElementById('spDeductInp') && document.getElementById('spDeductInp').value) || 0);
+    const dedReason = (document.getElementById('spDeductReasonInp') && document.getElementById('spDeductReasonInp').value.trim()) || '';
+    const amount = Math.max(0, grossAmt - dedAmt);
+    const baseNote = document.getElementById('spNoteInp').value.trim();
+    const dedTag = dedAmt > 0 ? `Deduction: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''} | Gross: ₹${grossAmt}` : '';
+    const remarks = [baseNote, dedTag].filter(Boolean).join(' • ');
     const allowExtra = document.getElementById('spExtraChk').checked;
     const paidBefore = getTeacherMonthPaid(teacherId, month);
     const remBefore = Math.max(0, fixedSalary - paidBefore);
@@ -2903,7 +2984,7 @@
     if (fixedSalary > 0 && !allowExtra && amount > remBefore) {
       toast(`এই মাসে আর মাত্র ₹${remBefore} বাকি আছে!`); return;
     }
-    const okSal = confirm(`আপনি কি কনফার্ম?\n\nTeacher: ${teacherName} (${teacherId})\nMonth: ${bnSalMonth(month)}\nAmount: ₹${amount}${remarks ? ' (' + remarks + ')' : ''}\n\nOK চাপলে স্যালারি পেমেন্ট সেভ হয়ে যাবে।`);
+    const okSal = confirm(`আপনি কি কনফার্ম?\n\nTeacher: ${teacherName} (${teacherId})\nMonth: ${bnSalMonth(month)}${dedAmt > 0 ? `\nGross: ₹${grossAmt}\nDeduction: -₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}` : ''}\nNet Pay: ₹${amount}${baseNote ? ' (' + baseNote + ')' : ''}\n\nOK চাপলে স্যালারি পেমেন্ট সেভ হয়ে যাবে।`);
     if (!okSal) return;
 
     salarySubmitting = true;
@@ -6436,8 +6517,22 @@
     const tid = String(teacherId).toUpperCase();
     const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tid) || getCurrentUserObj();
     const fixedSalary = tObj ? (Number(tObj.salary) || 0) : 0;
-    const totalSchedDays = countScheduledDaysInRange(tid, fromDate, toDate);
-    const perDayRate = totalSchedDays > 0 ? Math.round(fixedSalary / totalSchedDays) : 0;
+
+    // Full-month scheduled days for accurate per-day rate (fixes mid-month inflation bug!)
+    const refDate = fromDate || todayStr();
+    const refY = parseInt(refDate.slice(0, 4), 10) || new Date().getFullYear();
+    const refM = parseInt(refDate.slice(5, 7), 10) || (new Date().getMonth() + 1);
+    const lastDayOfMonth = new Date(refY, refM, 0).getDate();
+    const monthStartIso = `${refY}-${String(refM).padStart(2, '0')}-01`;
+    const monthEndIso = `${refY}-${String(refM).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+    const sameMonth = fromDate && toDate && fromDate.slice(0, 7) === toDate.slice(0, 7);
+
+    const totalSchedDays = sameMonth
+      ? countScheduledDaysInRange(tid, monthStartIso, monthEndIso)
+      : countScheduledDaysInRange(tid, fromDate, toDate);
+
+    const exactPerDay = totalSchedDays > 0 ? (fixedSalary / totalSchedDays) : 0;
+    const perDayRate = Math.round(exactPerDay);
 
     const logs = getTchAttendance().filter(a =>
       String(a.teacherId).toUpperCase() === tid &&
@@ -6446,7 +6541,17 @@
     const regularDays = logs.filter(a => a.mode === 'REGULAR').length;
     const proxyDays = logs.filter(a => a.mode === 'PROXY').length;
     const totalPresent = regularDays + proxyDays;
-    const earnedSalary = Math.min(fixedSalary + (proxyDays * perDayRate), totalPresent * perDayRate);
+
+    let earnedSalary = 0;
+    if (totalSchedDays > 0 && totalPresent > 0) {
+      if (regularDays >= totalSchedDays && proxyDays === 0) {
+        earnedSalary = fixedSalary;
+      } else {
+        const regPay = Math.min(fixedSalary, Math.round(regularDays * exactPerDay));
+        const proxyPay = Math.round(proxyDays * exactPerDay);
+        earnedSalary = regPay + proxyPay;
+      }
+    }
 
     return { fixedSalary, totalSchedDays, perDayRate, regularDays, proxyDays, totalPresent, earnedSalary };
   };
@@ -14407,6 +14512,331 @@ ${rawMsg}
     renderContentTab();
     toast('🗑️ Notice Deleted.');
     enqueueBgPostsV76([{ action: 'deleteNotice', id }]);
+  };
+})();
+</script>
+
+
+<script>
+// ===== V80: SMART PAY SALARY MODAL (AUTO ATTENDANCE CALC + TOGGLEABLE DEDUCTION & EXTRA/BONUS) =====
+(function () {
+  const MONTH_NUM_MAP = { Jan:1, Feb:2, Mar:3, Apr:4, May:5, Jun:6, Jul:7, Aug:8, Sep:9, Oct:10, Nov:11, Dec:12 };
+  let lastAutoCalcObj = null;
+
+  function getRangeForSalaryMonthKey(monthKey) {
+    const today = todayStr();
+    const parts = String(monthKey || '').split('_');
+    const mNum = MONTH_NUM_MAP[parts[0]] || (new Date().getMonth() + 1);
+    const yNum = parseInt(parts[1], 10) || new Date().getFullYear();
+    const mm = String(mNum).padStart(2, '0');
+    const lastDay = new Date(yNum, mNum, 0).getDate();
+    const startIso = `${yNum}-${mm}-01`;
+    const endOfMonthIso = `${yNum}-${mm}-${String(lastDay).padStart(2, '0')}`;
+    const toIso = (today.slice(0, 7) === `${yNum}-${mm}`) ? today : endOfMonthIso;
+    return { startIso, toIso };
+  }
+
+  window.toggleSalDeductBox = function (forceState) {
+    const wrap = document.getElementById('spDeductWrap');
+    const btn = document.getElementById('spDeductToggleBtn');
+    if (!wrap) return;
+    const nextOpen = (typeof forceState === 'boolean') ? forceState : (wrap.style.display === 'none');
+    wrap.style.display = nextOpen ? 'block' : 'none';
+    if (!nextOpen) {
+      if (document.getElementById('spDeductInp')) document.getElementById('spDeductInp').value = '0';
+      if (document.getElementById('spDeductReasonInp')) document.getElementById('spDeductReasonInp').value = '';
+    }
+    if (btn) btn.textContent = nextOpen ? '✕ Deduction বন্ধ করুন' : '➖ Deduction (কাটা)';
+    validateSalaryAmtUI();
+  };
+
+  window.toggleSalExtraBox = function (forceState) {
+    const wrap = document.getElementById('spExtraBoxWrap');
+    const btn = document.getElementById('spExtraToggleBtn');
+    if (!wrap) return;
+    const nextOpen = (typeof forceState === 'boolean') ? forceState : (wrap.style.display === 'none');
+    wrap.style.display = nextOpen ? 'block' : 'none';
+    if (!nextOpen) {
+      if (document.getElementById('spExtraAmtInp')) document.getElementById('spExtraAmtInp').value = '0';
+      if (document.getElementById('spExtraReasonInp')) document.getElementById('spExtraReasonInp').value = '';
+    }
+    if (btn) btn.textContent = nextOpen ? '✕ Extra বন্ধ করুন' : '➕ Extra / Bonus';
+    validateSalaryAmtUI();
+  };
+
+  window.updateSalaryAutoCalcInModal = function () {
+    if (!activeSalaryTeacher || typeof calcTeacherAutoSalary !== 'function') return;
+    const fromEl = document.getElementById('spCalcFrom');
+    const toEl = document.getElementById('spCalcTo');
+    const infoEl = document.getElementById('spAutoCalcInfo');
+    const useBtn = document.getElementById('spUseAutoBtn');
+    if (!fromEl || !toEl || !infoEl) return;
+
+    const fromVal = fromEl.value || todayStr().slice(0, 8) + '01';
+    const toVal = toEl.value || todayStr();
+    const calc = calcTeacherAutoSalary(activeSalaryTeacher.id, fromVal, toVal);
+    lastAutoCalcObj = { ...calc, fromVal, toVal };
+
+    infoEl.innerHTML =
+      `মাসে নির্ধারিত দিন: <strong>${calc.totalSchedDays}</strong> • প্রতিদিনের রেট: <strong>₹${calc.perDayRate}</strong><br>` +
+      `উপস্থিত: <strong style="color:var(--success);">${calc.regularDays} দিন</strong>` +
+      (calc.proxyDays > 0 ? ` + Proxy: <strong style="color:#0284c7;">${calc.proxyDays} দিন</strong>` : '') +
+      ` → অটো প্রাপ্য: <strong style="color:var(--accent-light);font-size:13px;">₹${calc.earnedSalary}</strong>`;
+
+    if (useBtn) {
+      useBtn.textContent = `⚡ অটো হিসাবের টাকা বসান (₹${calc.earnedSalary})`;
+    }
+  };
+
+  window.applyAutoCalcSalaryToInput = function () {
+    if (!lastAutoCalcObj) return;
+    const inp = document.getElementById('spAmtInp');
+    if (inp) {
+      inp.value = lastAutoCalcObj.earnedSalary > 0 ? lastAutoCalcObj.earnedSalary : '';
+      validateSalaryAmtUI();
+      toast(`✓ অটো হিসাবের ₹${lastAutoCalcObj.earnedSalary} বসানো হয়েছে!`);
+    }
+  };
+
+  // Hook onSalaryMonthChange so From/To dates & Auto-Calc update automatically
+  const _origOnSalMonthV80 = window.onSalaryMonthChange;
+  window.onSalaryMonthChange = function () {
+    if (_origOnSalMonthV80) _origOnSalMonthV80();
+    const mSel = document.getElementById('spMonthSel');
+    if (mSel && activeSalaryTeacher) {
+      const { startIso, toIso } = getRangeForSalaryMonthKey(mSel.value);
+      const fEl = document.getElementById('spCalcFrom');
+      const tEl = document.getElementById('spCalcTo');
+      if (fEl) fEl.value = startIso;
+      if (tEl) tEl.value = toIso;
+      updateSalaryAutoCalcInModal();
+    }
+  };
+
+  // Hook payTeacherSalaryUI to reset toggleable boxes cleanly
+  const _origPaySalUiV80 = window.payTeacherSalaryUI;
+  window.payTeacherSalaryUI = function (teacherId, teacherName, mobile) {
+    if (_origPaySalUiV80) _origPaySalUiV80(teacherId, teacherName, mobile);
+    toggleSalDeductBox(false);
+    toggleSalExtraBox(false);
+    updateSalaryAutoCalcInModal();
+  };
+
+  // Override validateSalaryAmtUI to support Main + Extra - Deduction = Net Pay
+  window.validateSalaryAmtUI = function () {
+    if (!activeSalaryTeacher) return;
+    const monthKey = document.getElementById('spMonthSel').value;
+    const fix = activeSalaryTeacher.fixedSalary;
+    const paid = getTeacherMonthPaid(activeSalaryTeacher.id, monthKey);
+    const rem = Math.max(0, fix - paid);
+
+    const grossAmt = Math.max(0, Number(document.getElementById('spAmtInp').value) || 0);
+    const dedOpen = document.getElementById('spDeductWrap') && document.getElementById('spDeductWrap').style.display !== 'none';
+    const extOpen = document.getElementById('spExtraBoxWrap') && document.getElementById('spExtraBoxWrap').style.display !== 'none';
+    const dedAmt = dedOpen ? Math.max(0, Number(document.getElementById('spDeductInp').value) || 0) : 0;
+    const dedReason = dedOpen ? (document.getElementById('spDeductReasonInp').value.trim()) : '';
+    const extAmt = extOpen ? Math.max(0, Number(document.getElementById('spExtraAmtInp').value) || 0) : 0;
+    const extReason = extOpen ? (document.getElementById('spExtraReasonInp').value.trim()) : '';
+
+    const netAmt = Math.max(0, grossAmt + extAmt - dedAmt);
+    const allowExtra = document.getElementById('spExtraChk').checked || extAmt > 0;
+
+    const fullBox = document.getElementById('spFullNotice');
+    const warnBox = document.getElementById('spAmtWarn');
+    const extraWrap = document.getElementById('spExtraWrap');
+    const netBox = document.getElementById('spNetPreview');
+    const btn = document.getElementById('spSubmitBtn');
+
+    if (netBox) {
+      if ((dedAmt > 0 || extAmt > 0) && (grossAmt > 0 || extAmt > 0)) {
+        const parts = [`মূল: ₹${grossAmt}`];
+        if (extAmt > 0) parts.push(`<span style="color:var(--success);">+ Extra: ₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}</span>`);
+        if (dedAmt > 0) parts.push(`<span style="color:var(--danger);">&minus; Deduction: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}</span>`);
+        netBox.innerHTML = `${parts.join(' ')}<br><strong style="color:var(--accent-light);font-size:13.5px;">= নেট প্রদেয় (Net Pay): ₹${netAmt}</strong>`;
+        netBox.style.display = 'block';
+      } else {
+        netBox.style.display = 'none';
+      }
+    }
+
+    if (dedAmt > 0 && dedAmt >= (grossAmt + extAmt) && (grossAmt + extAmt) > 0) {
+      warnBox.textContent = `ডিডাকশন (₹${dedAmt}) মোট টাকার (₹${grossAmt + extAmt}) চেয়ে কম হতে হবে!`;
+      warnBox.style.display = 'block';
+      btn.disabled = true;
+      btn.textContent = 'সঠিক ডিডাকশন দিন';
+      return;
+    }
+
+    if (fix > 0 && rem === 0 && extAmt === 0) {
+      fullBox.textContent = `✅ ${bnSalMonth(monthKey)}-এর পুরো স্যালারি (₹${fix}) সম্পূর্ণ পেমেন্ট হয়ে গেছে!`;
+      fullBox.style.display = 'block';
+      extraWrap.style.display = 'flex';
+      warnBox.style.display = 'none';
+      btn.disabled = !allowExtra || netAmt <= 0;
+      btn.textContent = allowExtra ? `⚡ Pay Bonus / Extra ₹${netAmt || 0}` : 'Full Salary Paid ✓';
+    } else {
+      fullBox.style.display = 'none';
+      if (fix > 0 && netAmt > rem && extAmt === 0) {
+        extraWrap.style.display = 'flex';
+        if (!allowExtra) {
+          warnBox.textContent = `বাকি আছে মাত্র ₹${rem}! (আগেই দেওয়া হয়েছে ₹${paid})। এর বেশি দিতে চাইলে নিচে Bonus/Extra টিক দিন।`;
+          warnBox.style.display = 'block';
+          btn.disabled = true;
+          btn.textContent = `সর্বোচ্চ ₹${rem} দিতে পারবেন`;
+          return;
+        }
+      } else {
+        extraWrap.style.display = 'none';
+      }
+      warnBox.style.display = 'none';
+      btn.disabled = netAmt <= 0;
+      btn.textContent = netAmt > 0 ? `⚡ Pay ₹${netAmt} Now (${bnSalMonth(monthKey)})` : 'টাকার পরিমাণ লিখুন';
+    }
+  };
+
+  // Override submitTeacherSalaryFast with complete Main + Extra - Deduction + Attendance breakdown
+  window.submitTeacherSalaryFast = async function () {
+    if (!activeSalaryTeacher || salarySubmitting) return;
+    if (!navigator.onLine) { toast('স্যালারি পেমেন্ট করতে ইন্টারনেট অন রাখুন।'); return; }
+    const { id: teacherId, name: teacherName, mobile, fixedSalary } = activeSalaryTeacher;
+    const month = document.getElementById('spMonthSel').value;
+    const grossAmt = Math.max(0, Number(document.getElementById('spAmtInp').value) || 0);
+    const dedOpen = document.getElementById('spDeductWrap') && document.getElementById('spDeductWrap').style.display !== 'none';
+    const extOpen = document.getElementById('spExtraBoxWrap') && document.getElementById('spExtraBoxWrap').style.display !== 'none';
+    const dedAmt = dedOpen ? Math.max(0, Number(document.getElementById('spDeductInp').value) || 0) : 0;
+    const dedReason = dedOpen ? (document.getElementById('spDeductReasonInp').value.trim()) : '';
+    const extAmt = extOpen ? Math.max(0, Number(document.getElementById('spExtraAmtInp').value) || 0) : 0;
+    const extReason = extOpen ? (document.getElementById('spExtraReasonInp').value.trim()) : '';
+
+    const amount = Math.max(0, grossAmt + extAmt - dedAmt);
+    const baseNote = document.getElementById('spNoteInp').value.trim();
+    const allowExtra = document.getElementById('spExtraChk').checked || extAmt > 0;
+    const paidBefore = getTeacherMonthPaid(teacherId, month);
+    const remBefore = Math.max(0, fixedSalary - paidBefore);
+
+    if (amount <= 0) { toast('সঠিক টাকার পরিমাণ লিখুন!'); return; }
+    if (fixedSalary > 0 && !allowExtra && amount > remBefore) {
+      toast(`এই মাসে আর মাত্র ₹${remBefore} বাকি আছে!`); return;
+    }
+
+    const rParts = [];
+    if (baseNote) rParts.push(baseNote);
+    if (lastAutoCalcObj && lastAutoCalcObj.totalPresent > 0) {
+      rParts.push(`Present: ${lastAutoCalcObj.totalPresent}d (${lastAutoCalcObj.fromVal.slice(5)} to ${lastAutoCalcObj.toVal.slice(5)})`);
+    }
+    if (extAmt > 0) rParts.push(`+Extra: ₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}`);
+    if (dedAmt > 0) rParts.push(`-Deduction: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}`);
+    if (extAmt > 0 || dedAmt > 0) rParts.push(`Main: ₹${grossAmt}`);
+    const remarks = rParts.join(' • ');
+
+    const confLines = [
+      'আপনি কি কনফার্ম?',
+      '',
+      `Teacher: ${teacherName} (${teacherId})`,
+      `Month: ${bnSalMonth(month)}`,
+      `Main Amount: ₹${grossAmt}`
+    ];
+    if (extAmt > 0) confLines.push(`+ Extra / Bonus: ₹${extAmt}${extReason ? ' (' + extReason + ')' : ''}`);
+    if (dedAmt > 0) confLines.push(`- Deduction: ₹${dedAmt}${dedReason ? ' (' + dedReason + ')' : ''}`);
+    confLines.push(`Net Pay: ₹${amount}`);
+    if (baseNote) confLines.push(`Note: ${baseNote}`);
+    confLines.push('', 'OK চাপলে স্যালারি পেমেন্ট সেভ হয়ে যাবে।');
+    if (!confirm(confLines.join('\n'))) return;
+
+    salarySubmitting = true;
+    const btn = document.getElementById('spSubmitBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    const tempSalId = 'SAL' + Date.now();
+    const newEntry = {
+      salaryId: tempSalId,
+      date: todayStr(),
+      time: bnNowTime(),
+      month,
+      teacherId,
+      teacherName,
+      amount,
+      paidBy: getCurrentAdmin() || 'Prolay Sannigrahi',
+      remarks,
+      status: 'PENDING',
+      acceptedAt: ''
+    };
+    salaryLog.push(newEntry);
+    saTotals.sal = (Number(saTotals.sal) || 0) + amount;
+    saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+    localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+    localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+
+    const newPaid = paidBefore + amount;
+    const newRem = Math.max(0, fixedSalary - newPaid);
+
+    document.getElementById('spNoteInp').value = '';
+    toggleSalDeductBox(false);
+    toggleSalExtraBox(false);
+    populateSalaryMonthDropdown(month);
+    onSalaryMonthChange();
+    renderSuperAdmin();
+    renderSalaryNotifications();
+
+    const mob = String(mobile || '').replace(/\D/g, '');
+    const waBox = document.getElementById('spDoneBar');
+    document.getElementById('spDoneMsg').textContent = `✅ ₹${amount} পেইড (${bnSalMonth(month)})! মোট জমা: ₹${newPaid} • বাকি: ₹${newRem}`;
+    const waLink = document.getElementById('spDoneWaLink');
+    if (mob) {
+      const msg = `ইউ.সি.সি ইনস্টিটিউট: নমস্কার ${teacherName}, আপনার ${bnSalMonth(month)} মাসের স্যালারি বাবদ ₹${amount} পাঠানো হয়েছে${remarks ? ' (' + remarks + ')' : ''}। ওই মাসে মোট জমা: ₹${newPaid}${fixedSalary > 0 ? ' (বাকি: ₹' + newRem + ')' : ''}। তারিখ: ${formatBnDate(todayStr())}। ধন্যবাদ।`;
+      waLink.href = `https://wa.me/91${mob}?text=${encodeURIComponent(msg)}`;
+      waLink.style.display = 'block';
+    } else {
+      waLink.style.display = 'none';
+    }
+    waBox.style.display = 'block';
+    toast(`✅ ₹${amount} পেইড! বাকি ₹${newRem}`);
+
+    try {
+      const data = await fetchFastJson(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'payTeacherSalary',
+          salaryId: tempSalId,
+          teacherId,
+          teacherName,
+          month,
+          amount,
+          remarks,
+          paidBy: getCurrentAdmin(),
+          allowDuplicate: true,
+          allowExtra
+        })
+      }, 15000);
+      if (data && data.status === 'ok') {
+        applyServerPayload(data, true);
+        if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+      } else {
+        salaryLog = salaryLog.filter(x => x.salaryId !== tempSalId);
+        saTotals.sal = Math.max(0, (Number(saTotals.sal) || 0) - amount);
+        saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+        localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+        localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+        renderSuperAdmin();
+        if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+        waBox.style.display = 'none';
+        toast((data && data.message) || 'Payment failed!');
+      }
+    } catch (e) {
+      salaryLog = salaryLog.filter(x => x.salaryId !== tempSalId);
+      saTotals.sal = Math.max(0, (Number(saTotals.sal) || 0) - amount);
+      saTotals.net = (Number(saTotals.col) || 0) - saTotals.sal;
+      localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+      localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+      renderSuperAdmin();
+      if (activeSalaryTeacher) { populateSalaryMonthDropdown(month); onSalaryMonthChange(); }
+      waBox.style.display = 'none';
+      toast('Network error! আবার চেষ্টা করুন।');
+    } finally {
+      salarySubmitting = false;
+      if (activeSalaryTeacher) validateSalaryAmtUI();
+    }
   };
 })();
 </script>
