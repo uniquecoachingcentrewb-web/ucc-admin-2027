@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v80)</span>
-      <span class="side-pill">v80</span>
+      <span class="side-left">🔄 Force Refresh App (v80 Smooth)</span>
+      <span class="side-pill">v80s</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v80_smart_salary_pay';
+    const UI_BUILD = 'ucc_teacher_v80_smooth';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80s').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -3247,7 +3247,7 @@
     if (canFees) tiles.push({
       label: 'Hisab', sub: `Today ₹${todayCol}`, page: 'hisab', bg: 'rgba(245,158,11,0.16)', col: '#d97706',
       badge: pendOnline > 0 ? String(pendOnline) : '',
-      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>'
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M16 12h6v4h-6a2 2 0 0 1 0-4z"/><circle cx="17.5" cy="14" r="0.8" fill="currentColor"/></svg>'
     });
     if (canCaller) tiles.push({
       label: 'Absent Caller', sub: `${absentPendingCount} Pending`, page: 'caller', bg: 'rgba(13,148,136,0.14)', col: '#0d9488',
@@ -14840,6 +14840,52 @@ ${rawMsg}
   };
 })();
 </script>
+
+
+
+<style>
+  /* ===== V80 SMOOTH: ZERO-BLINK NATIVE APP FEEL ===== */
+  *, *::before, *::after {
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  html, body {
+    transition: none !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Kill all opacity:0 pop-in animations that cause blinking on every click/sync */
+  .dash-hero,
+  .dash-stat-card,
+  .dash-tile,
+  .dash-highlight-banner,
+  .subpage-bar,
+  .card,
+  .class-card,
+  .student-row,
+  .req-card {
+    animation: none !important;
+  }
+  /* Ultra-smooth, zero-blank-flash page switch */
+  @keyframes smoothPageSlide {
+    from { opacity: 0.94; transform: translate3d(0, 5px, 0); }
+    to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+  }
+  .page.active {
+    animation: smoothPageSlide 0.13s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform, opacity;
+  }
+  /* Smooth native tap feedback without flicker */
+  .dash-tile, .dash-stat-card, .class-card, .student-row, .btn, .side-item, .top-ic-btn {
+    transition: transform 0.1s ease-out !important;
+  }
+  .modal-sheet {
+    animation: smoothSheetSlide 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform;
+  }
+  @keyframes smoothSheetSlide {
+    from { transform: translate3d(0, 18px, 0); }
+    to   { transform: translate3d(0, 0, 0); }
+  }
+</style>
 
 </body>
 </html>
