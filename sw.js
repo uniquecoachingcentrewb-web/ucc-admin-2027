@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v83-clean-payroll-deduct';
+const CACHE_NAME = 'ucc-teacher-v85-big-profile-4folders';
 const CORE_ASSETS = [
   './',
   './index.html',
