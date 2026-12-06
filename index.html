@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v80 Smooth)</span>
-      <span class="side-pill">v80s</span>
+      <span class="side-left">🔄 Force Refresh App (v80 Fast)</span>
+      <span class="side-pill">v80f</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v80_smooth';
+    const UI_BUILD = 'ucc_teacher_v80_fast';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80s').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80f').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -6427,16 +6427,32 @@
 
   function getTchSchedules() {
     const map = {};
-    try { Object.assign(map, JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}')); } catch (e) {}
+    const tsMap = {};
     (notices || []).forEach(n => {
       if (!n || !String(n.title || '').startsWith(TAG_SCHED)) return;
       try {
         const obj = JSON.parse(n.message || '{}');
         if (obj && obj.teacherId && Array.isArray(obj.days)) {
-          map[String(obj.teacherId).toUpperCase()] = obj.days;
+          const k = String(obj.teacherId).toUpperCase();
+          const t = Number(obj.ts) || 0;
+          if (!tsMap[k] || t >= tsMap[k]) {
+            map[k] = obj.days;
+            tsMap[k] = t;
+          }
         }
       } catch (e) {}
     });
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}');
+      const locTs = JSON.parse(localStorage.getItem('ucc_tch_schedules_ts_v80') || '{}');
+      Object.keys(loc).forEach(k => {
+        const ku = String(k).toUpperCase();
+        const lt = Number(locTs[ku]) || 0;
+        if (!tsMap[ku] || lt >= tsMap[ku]) {
+          map[ku] = loc[k];
+        }
+      });
+    } catch (e) {}
     return map;
   }
   function saveTchSchedulesLocal(obj) {
@@ -14886,6 +14902,120 @@ ${rawMsg}
     to   { transform: translate3d(0, 0, 0); }
   }
 </style>
+
+
+<script>
+// ===== V80-FAST: 0ms INSTANT WORK-DAY PER-DAY SALARY RECALC + INSTANT OPTIMISTIC SAVE =====
+(function () {
+  // 1. Instant 0ms saveTeacherScheduleV40 (Updates local + notices + per-day rate immediately!)
+  window.saveTeacherScheduleV40 = function (tid) {
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cb = document.getElementById(`tsch_${tid}_${d}`);
+      if (cb && cb.checked) days.push(d);
+    }
+    const tidU = String(tid).toUpperCase();
+    const nowTs = Date.now();
+    let loc = {};
+    let locTs = {};
+    try { loc = JSON.parse(localStorage.getItem('ucc_tch_schedules_v40') || '{}'); } catch (e) {}
+    try { locTs = JSON.parse(localStorage.getItem('ucc_tch_schedules_ts_v80') || '{}'); } catch (e) {}
+    loc[tidU] = days;
+    locTs[tidU] = nowTs;
+    localStorage.setItem('ucc_tch_schedules_v40', JSON.stringify(loc));
+    localStorage.setItem('ucc_tch_schedules_ts_v80', JSON.stringify(locTs));
+
+    // Optimistically update notices array in memory so everything reads the new days at 0ms
+    const payloadObj = { teacherId: tidU, days, ts: nowTs };
+    if (Array.isArray(notices)) {
+      notices.push({
+        id: 'LOC_SCH_' + nowTs,
+        targetClass: 'ALL',
+        title: `[TCH_SCHED_V42] ${tidU}`,
+        message: JSON.stringify(payloadObj),
+        date: todayStr()
+      });
+      localStorage.setItem('ucc_notices', JSON.stringify(notices));
+    }
+
+    // Recalculate & refresh UI immediately (0ms!)
+    if (typeof renderTeacherAttendanceAdminBox === 'function') renderTeacherAttendanceAdminBox();
+    if (typeof updateSalaryAutoCalcInModal === 'function' && activeSalaryTeacher) updateSalaryAutoCalcInModal();
+
+    const today = todayStr();
+    const calc = (typeof calcTeacherAutoSalary === 'function')
+      ? calcTeacherAutoSalary(tidU, today.slice(0, 8) + '01', today)
+      : null;
+    toast(calc
+      ? `✅ সেভ হয়েছে! মাসে ${calc.totalSchedDays} দিন • প্রতিদিন ₹${calc.perDayRate}`
+      : `✅ ${tidU}-এর বার সেভ হয়েছে!`);
+
+    // Background sync to Google Sheet (non-blocking)
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `[TCH_SCHED_V42] ${tidU}`,
+          message: JSON.stringify(payloadObj),
+          link: ''
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d);
+      }).catch(() => {});
+    }
+  };
+
+  // 2. Instant 0ms Optimistic saveTeacherChanges (Fixed Salary / Subjects / Perms / Birthday)
+  window.saveTeacherChanges = function (id, isSA) {
+    const tidU = String(id).toUpperCase();
+    const dobEl = document.getElementById('dob_' + id);
+    const dobVal = dobEl ? dobEl.value.trim() : '';
+    const newSal = Number(document.getElementById('sal_' + id) && document.getElementById('sal_' + id).value) || 0;
+    const newSub = (document.getElementById('sub_' + id) && document.getElementById('sub_' + id).value.trim()) || '';
+
+    if (dobVal) localStorage.setItem('ucc_teacher_dob_' + tidU, dobVal);
+    else localStorage.removeItem('ucc_teacher_dob_' + tidU);
+
+    const payload = { action: 'updateTeacher', id, salary: newSal, subjects: newSub, dob: dobVal };
+    if (!isSA && document.getElementById('p_qr_' + id)) {
+      payload.perms = {
+        qr: document.getElementById('p_qr_' + id).checked,
+        video: document.getElementById('p_vid_' + id).checked,
+        qa: document.getElementById('p_qa_' + id).checked,
+        notice: document.getElementById('p_not_' + id).checked,
+        fees: document.getElementById('p_fee_' + id).checked,
+        caller: document.getElementById('p_cal_' + id).checked
+      };
+    }
+
+    // 0ms Instant Local Update
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tidU);
+    if (tObj) {
+      tObj.salary = newSal;
+      tObj.subjects = newSub;
+      tObj.dob = dobVal;
+      if (payload.perms) tObj.perms = payload.perms;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+    renderSuperAdmin();
+    toast('⚡ Saved!');
+
+    // Silent background sync to Google Sheet
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(r => r.json()).then(data => {
+        if (data && data.status === 'ok') applyServerPayload(data);
+      }).catch(() => {});
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
