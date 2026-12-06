@@ -105,7 +105,7 @@
     }
     html, body {
       margin: 0;
-      background: var(--bg-page) fixed;
+      background: var(--bg-page);
       background-color: var(--bg-solid);
       color: var(--text);
       padding-bottom: 92px;
@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v80 Fast)</span>
-      <span class="side-pill">v80f</span>
+      <span class="side-left">🔄 Force Refresh App (v80 Ultra Smooth)</span>
+      <span class="side-pill">v80u</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v80_fast';
+    const UI_BUILD = 'ucc_teacher_v80_ultra_smooth';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80f').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80u').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -5052,7 +5052,7 @@
           el.textContent = nextText;
           el.classList.remove('brand-exit');
           el.classList.add('brand-enter');
-          void el.offsetWidth;
+          /* reflow removed */
           el.classList.remove('brand-enter');
         });
       }, 340);
@@ -12351,7 +12351,7 @@ document.addEventListener('DOMContentLoaded', function () {
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (refreshingV63) return;
       refreshingV63 = true;
-      window.location.reload();
+      /* auto-reload disabled for zero-blink smoothness */
     });
     navigator.serviceWorker.getRegistration().then(reg => {
       if (reg) reg.update().catch(() => {});
@@ -14860,15 +14860,17 @@ ${rawMsg}
 
 
 <style>
-  /* ===== V80 SMOOTH: ZERO-BLINK NATIVE APP FEEL ===== */
+  /* ===== V80 ULTRA-SMOOTH: ZERO-BLINK NATIVE ENGINE ===== */
   *, *::before, *::after {
     -webkit-tap-highlight-color: transparent !important;
   }
   html, body {
+    background-attachment: scroll !important;
     transition: none !important;
+    overscroll-behavior-y: none;
     -webkit-overflow-scrolling: touch;
   }
-  /* Kill all opacity:0 pop-in animations that cause blinking on every click/sync */
+  /* Prevent GPU layer thrashing & opacity-0 flash on cards/tiles/sync */
   .dash-hero,
   .dash-stat-card,
   .dash-tile,
@@ -14877,31 +14879,67 @@ ${rawMsg}
   .card,
   .class-card,
   .student-row,
-  .req-card {
+  .req-card,
+  .brand-logo-pulse {
     animation: none !important;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
-  /* Ultra-smooth, zero-blank-flash page switch */
-  @keyframes smoothPageSlide {
-    from { opacity: 0.94; transform: translate3d(0, 5px, 0); }
-    to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+  /* Gentle, silky-smooth native slide-fade for page navigation (zero blank flash) */
+  @keyframes uccUltraSmoothIn {
+    0%   { opacity: 0.72; transform: translate3d(14px, 0, 0); }
+    100% { opacity: 1;    transform: translate3d(0, 0, 0); }
+  }
+  .page {
+    contain: layout style;
   }
   .page.active {
-    animation: smoothPageSlide 0.13s cubic-bezier(0.22, 1, 0.36, 1) !important;
-    will-change: transform, opacity;
+    display: block;
+    animation: uccUltraSmoothIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both !important;
   }
-  /* Smooth native tap feedback without flicker */
+  /* Smooth native bottom-sheet slide without backdrop flash */
+  @keyframes uccUltraSheetIn {
+    0%   { transform: translate3d(0, 28px, 0); opacity: 0.85; }
+    100% { transform: translate3d(0, 0, 0);    opacity: 1; }
+  }
+  .modal-bg.open .modal-sheet {
+    animation: uccUltraSheetIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  .rcpt-modal-bg.open .rcpt-card,
+  .rcpt-modal-bg.open .chat-card {
+    animation: uccUltraSheetIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  /* Instant crisp tap feedback */
   .dash-tile, .dash-stat-card, .class-card, .student-row, .btn, .side-item, .top-ic-btn {
-    transition: transform 0.1s ease-out !important;
-  }
-  .modal-sheet {
-    animation: smoothSheetSlide 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
-    will-change: transform;
-  }
-  @keyframes smoothSheetSlide {
-    from { transform: translate3d(0, 18px, 0); }
-    to   { transform: translate3d(0, 0, 0); }
+    transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
 </style>
+<script>
+// ===== V80 ULTRA-SMOOTH: SINGLE-FRAME rAF PAGE SWITCH & ZERO-BLINK RENDER GUARD =====
+(function () {
+  // Prevent background sync from wiping/blinking the screen while a modal or input is open
+  const _origRenderActiveU80 = window.renderActivePage;
+  window.renderActivePage = function (keepReceipt) {
+    const anyModalOpen = document.querySelector('.modal-bg.open, .rcpt-modal-bg.open');
+    const ae = document.activeElement;
+    const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+    if (anyModalOpen || isTyping) return;
+    if (_origRenderActiveU80) _origRenderActiveU80(keepReceipt);
+  };
+
+  // Batch openPage into a single animation frame so there is zero intermediate blank paint
+  const _origOpenPageU80 = window.openPage;
+  window.openPage = function (name, btn) {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (_origOpenPageU80) _origOpenPageU80(name, btn);
+      });
+    } else {
+      if (_origOpenPageU80) _origOpenPageU80(name, btn);
+    }
+  };
+})();
+</script>
 
 
 <script>
