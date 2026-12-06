@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v80 Ultra Smooth)</span>
-      <span class="side-pill">v80u</span>
+      <span class="side-left">🔄 Force Refresh App (v80 Zero-Blink)</span>
+      <span class="side-pill">v80z</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v80_ultra_smooth';
+    const UI_BUILD = 'ucc_teacher_v80_zero_blink';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80u').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80z').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -14887,7 +14887,7 @@ ${rawMsg}
   }
   /* Gentle, silky-smooth native slide-fade for page navigation (zero blank flash) */
   @keyframes uccUltraSmoothIn {
-    0%   { opacity: 0.72; transform: translate3d(14px, 0, 0); }
+    0%   { opacity: 1;    transform: translate3d(10px, 0, 0); }
     100% { opacity: 1;    transform: translate3d(0, 0, 0); }
   }
   .page {
@@ -14899,7 +14899,7 @@ ${rawMsg}
   }
   /* Smooth native bottom-sheet slide without backdrop flash */
   @keyframes uccUltraSheetIn {
-    0%   { transform: translate3d(0, 28px, 0); opacity: 0.85; }
+    0%   { transform: translate3d(0, 20px, 0); opacity: 1; }
     100% { transform: translate3d(0, 0, 0);    opacity: 1; }
   }
   .modal-bg.open .modal-sheet {
@@ -15051,6 +15051,61 @@ ${rawMsg}
         if (data && data.status === 'ok') applyServerPayload(data);
       }).catch(() => {});
     }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V80 ZERO-BLINK THEME & FONT STUDIO PATCH =====
+(function () {
+  function syncStudioActiveMarksOnly() {
+    const mode = (typeof getSavedDayNight === 'function') ? getSavedDayNight() : 'light';
+    const bL = document.getElementById('tsBtnLight');
+    const bD = document.getElementById('tsBtnDark');
+    if (bL) bL.classList.toggle('active', mode === 'light');
+    if (bD) bD.classList.toggle('active', mode === 'dark');
+
+    const activeTheme = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+    const grid = document.getElementById('tsThemeGrid');
+    if (grid && grid.children.length) {
+      grid.querySelectorAll('.ts-theme-card').forEach(btn => {
+        const oc = btn.getAttribute('onclick') || '';
+        const isAct = oc.includes("'" + activeTheme + "'");
+        btn.classList.toggle('active', isAct);
+        let chk = btn.querySelector('.ts-check');
+        if (isAct && !chk) {
+          chk = document.createElement('span');
+          chk.className = 'ts-check';
+          chk.textContent = '✓';
+          btn.insertBefore(chk, btn.firstChild);
+        } else if (!isAct && chk) {
+          chk.remove();
+        }
+      });
+    }
+
+    const activeFont = localStorage.getItem('ucc_app_font_v62') || 'outfit_hind';
+    const fBox = document.getElementById('tsFontList');
+    if (fBox && fBox.children.length) {
+      fBox.querySelectorAll('.ts-font-card').forEach(btn => {
+        const oc = btn.getAttribute('onclick') || '';
+        const isAct = oc.includes("'" + activeFont + "'");
+        btn.classList.toggle('active', isAct);
+      });
+    }
+  }
+
+  const _origRenderStudioZB = window.renderThemeStudioUI;
+  window.renderThemeStudioUI = function () {
+    const grid = document.getElementById('tsThemeGrid');
+    const fBox = document.getElementById('tsFontList');
+    // Only build innerHTML the very first time; after that, update active classes in-place (ZERO blank flash!)
+    if (grid && grid.children.length > 0 && fBox && fBox.children.length > 0) {
+      syncStudioActiveMarksOnly();
+      return;
+    }
+    if (_origRenderStudioZB) _origRenderStudioZB();
   };
 })();
 </script>
