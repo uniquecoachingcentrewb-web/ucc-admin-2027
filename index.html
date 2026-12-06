@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v76)</span>
-      <span class="side-pill">v76</span>
+      <span class="side-left">🔄 Force Refresh App (v77)</span>
+      <span class="side-pill">v77</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1727,7 +1727,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v76_instant_bg_zero_reload';
+    const UI_BUILD = 'ucc_teacher_v77_fixed_instant';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2022,7 +2022,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=76').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=77').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -4480,386 +4480,7 @@
           if (win) {
             win.document.write('<html><head><title>' + fileName + '</title><style>body{margin:0;background:#111;text-align:center;}img{max-width:100%;margin:8px auto;display:block;box-shadow:0 4px 20px #000;}@media print{body{background:#fff;}img{margin:0;box-shadow:none;page-break-after:always;}}</style></head><body>' +
               pages.map(p => `<img src="${p.canvas.toDataURL('image/png')}">`).join('') +
-              '<script>window.onload=function(){window.print();};<\/script>
-<script>
-// ===== V76: ZERO-RELOAD SILENT BACKGROUND PRELOADER + 0ms INSTANT OPTIMISTIC ACTIONS =====
-(function () {
-  const BG_Q_KEY = 'ucc_bg_tasks_v76';
-  let bgRunning = false;
-
-  function loadBgTasks() {
-    try { return JSON.parse(localStorage.getItem(BG_Q_KEY) || '[]'); } catch (e) { return []; }
-  }
-  function saveBgTasks(arr) {
-    try { localStorage.setItem(BG_Q_KEY, JSON.stringify(arr || [])); } catch (e) {}
-  }
-
-  window.enqueueBgPostsV76 = function (payloadList) {
-    const list = loadBgTasks();
-    (payloadList || []).forEach(p => { if (p) list.push(p); });
-    saveBgTasks(list);
-    flushBgTasksV76();
-  };
-
-  async function flushBgTasksV76() {
-    if (bgRunning || !navigator.onLine) return;
-    bgRunning = true;
-    try {
-      while (navigator.onLine) {
-        const list = loadBgTasks();
-        if (!list.length) break;
-        const item = list[0];
-        try {
-          const res = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(item)
-          });
-          const data = await res.json().catch(() => null);
-          const fresh = loadBgTasks();
-          fresh.shift();
-          saveBgTasks(fresh);
-          if (data && data.status === 'ok' && typeof applyServerPayload === 'function' && fresh.length === 0) {
-            applyServerPayload(data, false);
-          }
-        } catch (err) {
-          // Keep in queue and retry later when network stabilizes
-          break;
-        }
-      }
-    } finally {
-      bgRunning = false;
-    }
-  }
-
-  window.addEventListener('online', () => { flushBgTasksV76(); });
-
-  // Silent Background Preloader: loads QR Scanner + Teachers list in background without blocking UI or reloading!
-  function runSilentBackgroundPreloadV76() {
-    flushBgTasksV76();
-    if (!navigator.onLine) return;
-    // 1. Preload QR Scanner library silently in background for instant offline/online scanning
-    setTimeout(() => {
-      if (typeof ensureQrScannerLoaded === 'function') ensureQrScannerLoaded();
-    }, 500);
-    // 2. Warm up teachersList silently on login screen so Sign Up & Mobile Login are 0ms instant
-    if (!getCurrentAdmin()) {
-      setTimeout(() => {
-        fetch(API_URL, { cache: 'no-store' })
-          .then(r => r.json())
-          .then(d => {
-            if (d && Array.isArray(d.teachers)) {
-              teachersList = d.teachers;
-              localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-            }
-          }).catch(() => {});
-      }, 300);
-    }
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', runSilentBackgroundPreloadV76);
-  } else {
-    runSilentBackgroundPreloadV76();
-  }
-
-  function nextTeacherIdInstantV76(list) {
-    let maxN = 0;
-    (list || []).forEach(t => {
-      const m = String((t && t.id) || '').trim().match(/^T(\d+)$/i);
-      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
-    });
-    return 'T' + String(maxN + 1).padStart(2, '0');
-  }
-
-  // ===== 1. INSTANT 0ms NEW TEACHER SIGN-UP (NO WAITING!) =====
-  window.handleNewTeacherSignupV72 = function (e) {
-    e.preventDefault();
-    const name = document.getElementById('tsName').value.trim();
-    const qual = document.getElementById('tsQual').value.trim();
-    const mob = document.getElementById('tsMob').value.replace(/\D/g, '').slice(-10);
-    const pin = document.getElementById('tsPin').value.trim();
-    const sub = document.getElementById('tsSub').value.trim();
-    const errEl = document.getElementById('loginErr');
-
-    if (!name || !qual || mob.length < 10 || !pin) {
-      errEl.textContent = 'নাম, কোয়ালিফিকেশন, 10 সংখ্যার মোবাইল নম্বর এবং PIN সঠিকভাবে দিন!';
-      errEl.style.display = 'block';
-      return;
-    }
-
-    const latestTeachers = teachersList || [];
-    const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
-    if (dup) {
-      errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! সরাসরি Login করুন।`;
-      errEl.style.display = 'block';
-      return;
-    }
-
-    errEl.style.display = 'none';
-    const newId = nextTeacherIdInstantV76(latestTeachers);
-    const subWithQual = qual ? `${sub} (${qual})` : sub;
-
-    // Update local cache immediately (0ms)
-    teachersList.push({
-      id: newId, pin, name, mobile: mob, salary: 0, subjects: subWithQual,
-      dob: '', role: 'TEACHER', status: 'BLOCK', deviceLocked: false,
-      perms: { qr: false, video: false, qa: false, notice: false, fees: false, caller: false }
-    });
-    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-
-    // Queue all 3 server actions silently in background (never blocks UI!)
-    const pendingPayload = {
-      id: newId, name, qualification: qual, mobile: mob, pin, subjects: sub,
-      date: todayStr(), time: bnNowTime()
-    };
-    enqueueBgPostsV76([
-      {
-        action: 'addTeacher', id: newId, pin, name, mobile: mob, salary: 0,
-        subjects: subWithQual, dob: '', qr: false, video: false, qa: false,
-        notice: false, fees: false, caller: false
-      },
-      { action: 'updateTeacher', id: newId, status: 'BLOCK' },
-      {
-        action: 'addNotice', targetClass: 'ALL',
-        title: `[TCH_PENDING_V72] ${newId}`,
-        message: JSON.stringify(pendingPayload), link: ''
-      }
-    ]);
-
-    e.target.reset();
-    toggleTeacherSignupMode(false);
-    document.getElementById('loginUser').value = newId;
-    alert(`✅ সাইন-আপ সফল হয়েছে!
-
-আপনার Teacher ID: ${newId}
-Mobile: ${mob}
-PIN: ${pin}
-
-Super Admin Approve করলেই এই ID বা মোবাইল নম্বর ও PIN দিয়ে লগইন করতে পারবেন।`);
-  };
-
-  // ===== 2. INSTANT 0ms SUPER ADMIN APPROVE / REJECT TEACHER =====
-  window.approveNewTeacherV72 = function () {
-    if (!isSuperAdmin()) return;
-    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
-    const mId = nameTxt.match(/\((T\d+)\)/i);
-    const tid = mId ? mId[1].toUpperCase() : '';
-    if (!tid) return;
-
-    const salary = Number(document.getElementById('saNtPopSal').value) || 0;
-    const perms = {
-      qr: document.getElementById('saNtQr').checked,
-      video: document.getElementById('saNtVid').checked,
-      qa: document.getElementById('saNtQa').checked,
-      notice: document.getElementById('saNtNot').checked,
-      fees: document.getElementById('saNtFee').checked,
-      caller: document.getElementById('saNtCal').checked
-    };
-
-    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tid);
-    const tName = (tObj && tObj.name) || nameTxt.replace(/\s*\(T\d+\)\s*/i, '').trim() || tid;
-    const tMob = String((tObj && tObj.mobile) || '').replace(/\D/g, '').slice(-10);
-    const tPin = (tObj && tObj.pin) || '';
-    if (tObj) {
-      tObj.status = 'ACTIVE';
-      tObj.salary = salary;
-      tObj.perms = perms;
-      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-    }
-
-    // Find & remove pending notice locally right away
-    let delNoticeId = '';
-    notices = (notices || []).filter(n => {
-      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
-      if (isMatch && !delNoticeId) delNoticeId = n.id;
-      return !isMatch;
-    });
-    saveLocal();
-
-    // Immediately show 1-Click WhatsApp button (0ms!)
-    const waMsg = `ইউ.সি.সি ইনস্টিটিউট: নমস্কার ${tName}, আপনার টিচার অ্যাকাউন্ট চালু (Approved) হয়েছে!
-
-🔑 Teacher ID: ${tid}
-📱 Mobile: ${tMob || '-'}
-🔒 PIN: ${tPin}
-
-আপনি আপনার Teacher ID অথবা মোবাইল নম্বর এবং PIN দিয়ে U.C.C Teacher অ্যাপে লগইন করতে পারবেন। ধন্যবাদ।`;
-    const waLink = document.getElementById('saNtWaLink');
-    if (waLink) waLink.href = tMob ? `https://wa.me/91${tMob}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
-    const msgEl = document.getElementById('saNtApprovedMsg');
-    if (msgEl) msgEl.textContent = `✅ ${tName} (${tid}) Approved! নিচে ট্যাপ করে WhatsApp-এ ID ও PIN পাঠিয়ে দিন:`;
-    const actRow = document.getElementById('saNtActionRow');
-    if (actRow) actRow.style.display = 'none';
-    const appBox = document.getElementById('saNtApprovedBox');
-    if (appBox) appBox.style.display = 'block';
-
-    toast(`✅ ${tName} (${tid}) Approved হয়েছে!`);
-    renderAll(true);
-
-    const tasks = [{ action: 'updateTeacher', id: tid, status: 'ACTIVE', salary, perms }];
-    if (delNoticeId) tasks.push({ action: 'deleteNotice', id: delNoticeId });
-    enqueueBgPostsV76(tasks);
-  };
-
-  window.rejectNewTeacherV72 = function () {
-    if (!isSuperAdmin()) return;
-    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
-    const mId = nameTxt.match(/\((T\d+)\)/i);
-    const tid = mId ? mId[1].toUpperCase() : '';
-    if (!tid) return;
-    if (!confirm(`${nameTxt}-এর সাইন-আপ রিকোয়েস্ট Reject ও Delete করবেন?`)) return;
-
-    teachersList = (teachersList || []).filter(t => String(t.id || '').toUpperCase() !== tid);
-    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-    let delNoticeId = '';
-    notices = (notices || []).filter(n => {
-      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
-      if (isMatch && !delNoticeId) delNoticeId = n.id;
-      return !isMatch;
-    });
-    saveLocal();
-    closeSaNewTeacherPopup();
-    renderAll(true);
-    toast(`🗑️ ${tid} Rejected ও ডিলিট হয়েছে।`);
-
-    const tasks = [{ action: 'deleteTeacher', id: tid }];
-    if (delNoticeId) tasks.push({ action: 'deleteNotice', id: delNoticeId });
-    enqueueBgPostsV76(tasks);
-  };
-
-  // ===== 3. INSTANT 0ms SUPER ADMIN TEACHER MANAGEMENT =====
-  window.addNewTeacher = function (e) {
-    e.preventDefault();
-    const id = document.getElementById('ntId').value.trim().toUpperCase();
-    const pin = document.getElementById('ntPin').value.trim();
-    const name = document.getElementById('ntName').value.trim();
-    const mobile = document.getElementById('ntMob').value.trim();
-    const salary = Number(document.getElementById('ntSal').value) || 0;
-    const subRaw = document.getElementById('ntSub').value.trim();
-    const qualEl = document.getElementById('ntQual');
-    const qual = qualEl ? qualEl.value.trim() : '';
-    const subjects = qual ? (subRaw ? `${subRaw} (${qual})` : qual) : subRaw;
-    const dob = (document.getElementById('ntDob') && document.getElementById('ntDob').value) || '';
-    const perms = {
-      qr: document.getElementById('ntQr').checked,
-      video: document.getElementById('ntVid').checked,
-      qa: document.getElementById('ntQa').checked,
-      notice: document.getElementById('ntNot').checked,
-      fees: document.getElementById('ntFee').checked,
-      caller: document.getElementById('ntCaller').checked
-    };
-    if (!id || !pin || !name) return;
-
-    if (dob) localStorage.setItem('ucc_teacher_dob_' + id, dob);
-    teachersList.push({ id, pin, name, mobile, salary, subjects, dob, role: 'TEACHER', status: 'ACTIVE', deviceLocked: false, perms });
-    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-    e.target.reset();
-    renderSuperAdmin();
-    toast(`✅ নতুন টিচার ${name} (${id}) অ্যাড হয়েছে!`);
-
-    enqueueBgPostsV76([{
-      action: 'addTeacher', id, pin, name, mobile, salary, subjects, dob,
-      qr: perms.qr, video: perms.video, qa: perms.qa, notice: perms.notice, fees: perms.fees, caller: perms.caller
-    }]);
-  };
-
-  window.saveTeacherChanges = function (id, isSA) {
-    const dobEl = document.getElementById('dob_' + id);
-    const dobVal = dobEl ? dobEl.value.trim() : '';
-    const salary = Number(document.getElementById('sal_' + id).value) || 0;
-    const subjects = document.getElementById('sub_' + id).value.trim();
-    if (dobVal) localStorage.setItem('ucc_teacher_dob_' + String(id).toUpperCase(), dobVal);
-    else localStorage.removeItem('ucc_teacher_dob_' + String(id).toUpperCase());
-
-    const payload = { action: 'updateTeacher', id, salary, subjects, dob: dobVal };
-    if (!isSA) {
-      payload.perms = {
-        qr: document.getElementById('p_qr_' + id).checked,
-        video: document.getElementById('p_vid_' + id).checked,
-        qa: document.getElementById('p_qa_' + id).checked,
-        notice: document.getElementById('p_not_' + id).checked,
-        fees: document.getElementById('p_fee_' + id).checked,
-        caller: document.getElementById('p_cal_' + id).checked
-      };
-    }
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
-    if (tObj) {
-      tObj.salary = salary; tObj.subjects = subjects; tObj.dob = dobVal;
-      if (payload.perms) tObj.perms = payload.perms;
-      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-    }
-    renderSuperAdmin();
-    toast('✅ সেভ হয়েছে!');
-    enqueueBgPostsV76([payload]);
-  };
-
-  window.toggleTeacherStatus = function (id, nextStatus) {
-    if (!confirm(`${id}-কে ${nextStatus} করবেন?`)) return;
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
-    if (tObj) { tObj.status = nextStatus; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
-    renderSuperAdmin();
-    toast(`✅ Status: ${nextStatus}`);
-    enqueueBgPostsV76([{ action: 'updateTeacher', id, status: nextStatus }]);
-  };
-
-  window.resetTeacherDevUI = function (id) {
-    if (!confirm(`${id}-এর ডিভাইস লক খুলবেন? এতে তিনি নতুন ফোনে লগইন করতে পারবেন।`)) return;
-    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
-    if (tObj) { tObj.deviceLocked = false; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
-    renderSuperAdmin();
-    toast('🔓 Device Lock Reset ✓');
-    enqueueBgPostsV76([{ action: 'resetTeacherDevice', id }]);
-  };
-
-  window.deleteTeacherUI = function (id) {
-    if (!confirm(`${id}-কে স্থায়ীভাবে ডিলিট করবেন?`)) return;
-    teachersList = (teachersList || []).filter(t => String(t.id).toUpperCase() !== String(id).toUpperCase());
-    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-    renderSuperAdmin();
-    toast('🗑️ Teacher Deleted.');
-    enqueueBgPostsV76([{ action: 'deleteTeacher', id }]);
-  };
-
-  // ===== 4. INSTANT 0ms NOTICE POST & DELETE =====
-  window.postNotice = function (e) {
-    e.preventDefault();
-    const targetClass = document.getElementById('nClass').value;
-    const title = document.getElementById('nTitle').value.trim();
-    const rawMsg = document.getElementById('nMsg').value.trim();
-    const link = document.getElementById('nLink').value.trim();
-    const author = getCurrentAdmin() || 'Admin';
-    const message = `${rawMsg}
-— Posted by: ${author}`;
-
-    const tempId = 'NOT_' + Date.now();
-    notices.push({ id: tempId, date: todayStr(), targetClass, title, message, link });
-    saveLocal();
-    renderContentTab();
-
-    const waText = `📢 *U.C.C Institute Notice (${targetClass})*
-*${title}*
-${rawMsg}
-✍️ — ${author}${link ? '
-🔗 ' + link : ''}`;
-    document.getElementById('waNoticeShareLink').href = 'https://wa.me/?text=' + encodeURIComponent(waText);
-    document.getElementById('waNoticeShareBox').style.display = 'block';
-    e.target.reset();
-    toast(`✅ Notice Published by ${author}!`);
-    enqueueBgPostsV76([{ action: 'addNotice', targetClass, title, message, link }]);
-  };
-
-  window.deleteNotice = function (id) {
-    if (!confirm('Delete notice?')) return;
-    notices = (notices || []).filter(n => n.id !== id);
-    saveLocal();
-    renderContentTab();
-    toast('🗑️ Notice Deleted.');
-    enqueueBgPostsV76([{ action: 'deleteNotice', id }]);
-  };
-})();
-</script>
-
-</body></html>');
+              '<script>window.onload=function(){window.print();};<\/script></body></html>');
             win.document.close();
           } else {
             toast('PDF লাইব্রেরি লোড করতে একবার অনলাইন হয়ে Refresh করুন।');
@@ -14415,6 +14036,377 @@ document.addEventListener('DOMContentLoaded', function () {
         ? normalNotices.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
         : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
     }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V77: ZERO-RELOAD SILENT BACKGROUND PRELOADER + 0ms INSTANT OPTIMISTIC ACTIONS =====
+(function () {
+  const BG_Q_KEY = 'ucc_bg_tasks_v77';
+  let bgRunning = false;
+
+  function loadBgTasks() {
+    try { return JSON.parse(localStorage.getItem(BG_Q_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveBgTasks(arr) {
+    try { localStorage.setItem(BG_Q_KEY, JSON.stringify(arr || [])); } catch (e) {}
+  }
+
+  window.enqueueBgPostsV76 = function (payloadList) {
+    const list = loadBgTasks();
+    (payloadList || []).forEach(p => { if (p) list.push(p); });
+    saveBgTasks(list);
+    flushBgTasksV76();
+  };
+
+  async function flushBgTasksV76() {
+    if (bgRunning || !navigator.onLine) return;
+    bgRunning = true;
+    try {
+      while (navigator.onLine) {
+        const list = loadBgTasks();
+        if (!list.length) break;
+        const item = list[0];
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const data = await res.json().catch(() => null);
+          const fresh = loadBgTasks();
+          fresh.shift();
+          saveBgTasks(fresh);
+          if (data && data.status === 'ok' && typeof applyServerPayload === 'function' && fresh.length === 0) {
+            applyServerPayload(data, false);
+          }
+        } catch (err) {
+          break;
+        }
+      }
+    } finally {
+      bgRunning = false;
+    }
+  }
+
+  window.addEventListener('online', () => { flushBgTasksV76(); });
+
+  function runSilentBackgroundPreloadV76() {
+    flushBgTasksV76();
+    if (!navigator.onLine) return;
+    setTimeout(() => {
+      if (typeof ensureQrScannerLoaded === 'function') ensureQrScannerLoaded();
+    }, 500);
+    if (!getCurrentAdmin()) {
+      setTimeout(() => {
+        fetch(API_URL, { cache: 'no-store' })
+          .then(r => r.json())
+          .then(d => {
+            if (d && Array.isArray(d.teachers)) {
+              teachersList = d.teachers;
+              localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+            }
+          }).catch(() => {});
+      }, 300);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runSilentBackgroundPreloadV76);
+  } else {
+    runSilentBackgroundPreloadV76();
+  }
+
+  function nextTeacherIdInstantV76(list) {
+    let maxN = 0;
+    (list || []).forEach(t => {
+      const m = String((t && t.id) || '').trim().match(/^T(\d+)$/i);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    return 'T' + String(maxN + 1).padStart(2, '0');
+  }
+
+  // ===== 1. INSTANT 0ms NEW TEACHER SIGN-UP =====
+  window.handleNewTeacherSignupV72 = function (e) {
+    e.preventDefault();
+    const name = document.getElementById('tsName').value.trim();
+    const qual = document.getElementById('tsQual').value.trim();
+    const mob = document.getElementById('tsMob').value.replace(/\D/g, '').slice(-10);
+    const pin = document.getElementById('tsPin').value.trim();
+    const sub = document.getElementById('tsSub').value.trim();
+    const errEl = document.getElementById('loginErr');
+
+    if (!name || !qual || mob.length < 10 || !pin) {
+      errEl.textContent = 'নাম, কোয়ালিফিকেশন, 10 সংখ্যার মোবাইল নম্বর এবং PIN সঠিকভাবে দিন!';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const latestTeachers = teachersList || [];
+    const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
+    if (dup) {
+      errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! সরাসরি Login করুন।`;
+      errEl.style.display = 'block';
+      return;
+    }
+
+    errEl.style.display = 'none';
+    const newId = nextTeacherIdInstantV76(latestTeachers);
+    const subWithQual = qual ? `${sub} (${qual})` : sub;
+
+    teachersList.push({
+      id: newId, pin, name, mobile: mob, salary: 0, subjects: subWithQual,
+      dob: '', role: 'TEACHER', status: 'BLOCK', deviceLocked: false,
+      perms: { qr: false, video: false, qa: false, notice: false, fees: false, caller: false }
+    });
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+
+    const pendingPayload = {
+      id: newId, name, qualification: qual, mobile: mob, pin, subjects: sub,
+      date: todayStr(), time: bnNowTime()
+    };
+    enqueueBgPostsV76([
+      {
+        action: 'addTeacher', id: newId, pin, name, mobile: mob, salary: 0,
+        subjects: subWithQual, dob: '', qr: false, video: false, qa: false,
+        notice: false, fees: false, caller: false
+      },
+      { action: 'updateTeacher', id: newId, status: 'BLOCK' },
+      {
+        action: 'addNotice', targetClass: 'ALL',
+        title: `[TCH_PENDING_V72] ${newId}`,
+        message: JSON.stringify(pendingPayload), link: ''
+      }
+    ]);
+
+    e.target.reset();
+    toggleTeacherSignupMode(false);
+    document.getElementById('loginUser').value = newId;
+    alert(`✅ সাইন-আপ সফল হয়েছে!
+
+আপনার Teacher ID: ${newId}
+Mobile: ${mob}
+PIN: ${pin}
+
+Super Admin Approve করলেই এই ID বা মোবাইল নম্বর ও PIN দিয়ে লগইন করতে পারবেন।`);
+  };
+
+  // ===== 2. INSTANT 0ms SUPER ADMIN APPROVE / REJECT TEACHER =====
+  window.approveNewTeacherV72 = function () {
+    if (!isSuperAdmin()) return;
+    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
+    const mId = nameTxt.match(/\((T\d+)\)/i);
+    const tid = mId ? mId[1].toUpperCase() : '';
+    if (!tid) return;
+
+    const salary = Number(document.getElementById('saNtPopSal').value) || 0;
+    const perms = {
+      qr: document.getElementById('saNtQr').checked,
+      video: document.getElementById('saNtVid').checked,
+      qa: document.getElementById('saNtQa').checked,
+      notice: document.getElementById('saNtNot').checked,
+      fees: document.getElementById('saNtFee').checked,
+      caller: document.getElementById('saNtCal').checked
+    };
+
+    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tid);
+    const tName = (tObj && tObj.name) || nameTxt.replace(/\s*\(T\d+\)\s*/i, '').trim() || tid;
+    const tMob = String((tObj && tObj.mobile) || '').replace(/\D/g, '').slice(-10);
+    const tPin = (tObj && tObj.pin) || '';
+    if (tObj) {
+      tObj.status = 'ACTIVE';
+      tObj.salary = salary;
+      tObj.perms = perms;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+
+    let delNoticeId = '';
+    notices = (notices || []).filter(n => {
+      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
+      if (isMatch && !delNoticeId) delNoticeId = n.id;
+      return !isMatch;
+    });
+    saveLocal();
+
+    const waMsg = `ইউ.সি.সি ইনস্টিটিউট: নমস্কার ${tName}, আপনার টিচার অ্যাকাউন্ট চালু (Approved) হয়েছে!
+
+🔑 Teacher ID: ${tid}
+📱 Mobile: ${tMob || '-'}
+🔒 PIN: ${tPin}
+
+আপনি আপনার Teacher ID অথবা মোবাইল নম্বর এবং PIN দিয়ে U.C.C Teacher অ্যাপে লগইন করতে পারবেন। ধন্যবাদ।`;
+    const waLink = document.getElementById('saNtWaLink');
+    if (waLink) waLink.href = tMob ? `https://wa.me/91${tMob}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
+    const msgEl = document.getElementById('saNtApprovedMsg');
+    if (msgEl) msgEl.textContent = `✅ ${tName} (${tid}) Approved! নিচে ট্যাপ করে WhatsApp-এ ID ও PIN পাঠিয়ে দিন:`;
+    const actRow = document.getElementById('saNtActionRow');
+    if (actRow) actRow.style.display = 'none';
+    const appBox = document.getElementById('saNtApprovedBox');
+    if (appBox) appBox.style.display = 'block';
+
+    toast(`✅ ${tName} (${tid}) Approved হয়েছে!`);
+    renderAll(true);
+
+    const tasks = [{ action: 'updateTeacher', id: tid, status: 'ACTIVE', salary, perms }];
+    if (delNoticeId) tasks.push({ action: 'deleteNotice', id: delNoticeId });
+    enqueueBgPostsV76(tasks);
+  };
+
+  window.rejectNewTeacherV72 = function () {
+    if (!isSuperAdmin()) return;
+    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
+    const mId = nameTxt.match(/\((T\d+)\)/i);
+    const tid = mId ? mId[1].toUpperCase() : '';
+    if (!tid) return;
+    if (!confirm(`${nameTxt}-এর সাইন-আপ রিকোয়েস্ট Reject ও Delete করবেন?`)) return;
+
+    teachersList = (teachersList || []).filter(t => String(t.id || '').toUpperCase() !== tid);
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    let delNoticeId = '';
+    notices = (notices || []).filter(n => {
+      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
+      if (isMatch && !delNoticeId) delNoticeId = n.id;
+      return !isMatch;
+    });
+    saveLocal();
+    closeSaNewTeacherPopup();
+    renderAll(true);
+    toast(`🗑️ ${tid} Rejected ও ডিলিট হয়েছে।`);
+
+    const tasks = [{ action: 'deleteTeacher', id: tid }];
+    if (delNoticeId) tasks.push({ action: 'deleteNotice', id: delNoticeId });
+    enqueueBgPostsV76(tasks);
+  };
+
+  // ===== 3. INSTANT 0ms SUPER ADMIN TEACHER MANAGEMENT =====
+  window.addNewTeacher = function (e) {
+    e.preventDefault();
+    const id = document.getElementById('ntId').value.trim().toUpperCase();
+    const pin = document.getElementById('ntPin').value.trim();
+    const name = document.getElementById('ntName').value.trim();
+    const mobile = document.getElementById('ntMob').value.trim();
+    const salary = Number(document.getElementById('ntSal').value) || 0;
+    const subRaw = document.getElementById('ntSub').value.trim();
+    const qualEl = document.getElementById('ntQual');
+    const qual = qualEl ? qualEl.value.trim() : '';
+    const subjects = qual ? (subRaw ? `${subRaw} (${qual})` : qual) : subRaw;
+    const dob = (document.getElementById('ntDob') && document.getElementById('ntDob').value) || '';
+    const perms = {
+      qr: document.getElementById('ntQr').checked,
+      video: document.getElementById('ntVid').checked,
+      qa: document.getElementById('ntQa').checked,
+      notice: document.getElementById('ntNot').checked,
+      fees: document.getElementById('ntFee').checked,
+      caller: document.getElementById('ntCaller').checked
+    };
+    if (!id || !pin || !name) return;
+
+    if (dob) localStorage.setItem('ucc_teacher_dob_' + id, dob);
+    teachersList.push({ id, pin, name, mobile, salary, subjects, dob, role: 'TEACHER', status: 'ACTIVE', deviceLocked: false, perms });
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    e.target.reset();
+    renderSuperAdmin();
+    toast(`✅ নতুন টিচার ${name} (${id}) অ্যাড হয়েছে!`);
+
+    enqueueBgPostsV76([{
+      action: 'addTeacher', id, pin, name, mobile, salary, subjects, dob,
+      qr: perms.qr, video: perms.video, qa: perms.qa, notice: perms.notice, fees: perms.fees, caller: perms.caller
+    }]);
+  };
+
+  window.saveTeacherChanges = function (id, isSA) {
+    const dobEl = document.getElementById('dob_' + id);
+    const dobVal = dobEl ? dobEl.value.trim() : '';
+    const salary = Number(document.getElementById('sal_' + id).value) || 0;
+    const subjects = document.getElementById('sub_' + id).value.trim();
+    if (dobVal) localStorage.setItem('ucc_teacher_dob_' + String(id).toUpperCase(), dobVal);
+    else localStorage.removeItem('ucc_teacher_dob_' + String(id).toUpperCase());
+
+    const payload = { action: 'updateTeacher', id, salary, subjects, dob: dobVal };
+    if (!isSA) {
+      payload.perms = {
+        qr: document.getElementById('p_qr_' + id).checked,
+        video: document.getElementById('p_vid_' + id).checked,
+        qa: document.getElementById('p_qa_' + id).checked,
+        notice: document.getElementById('p_not_' + id).checked,
+        fees: document.getElementById('p_fee_' + id).checked,
+        caller: document.getElementById('p_cal_' + id).checked
+      };
+    }
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
+    if (tObj) {
+      tObj.salary = salary; tObj.subjects = subjects; tObj.dob = dobVal;
+      if (payload.perms) tObj.perms = payload.perms;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+    renderSuperAdmin();
+    toast('✅ সেভ হয়েছে!');
+    enqueueBgPostsV76([payload]);
+  };
+
+  window.toggleTeacherStatus = function (id, nextStatus) {
+    if (!confirm(`${id}-কে ${nextStatus} করবেন?`)) return;
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
+    if (tObj) { tObj.status = nextStatus; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
+    renderSuperAdmin();
+    toast(`✅ Status: ${nextStatus}`);
+    enqueueBgPostsV76([{ action: 'updateTeacher', id, status: nextStatus }]);
+  };
+
+  window.resetTeacherDevUI = function (id) {
+    if (!confirm(`${id}-এর ডিভাইস লক খুলবেন? এতে তিনি নতুন ফোনে লগইন করতে পারবেন।`)) return;
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === String(id).toUpperCase());
+    if (tObj) { tObj.deviceLocked = false; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
+    renderSuperAdmin();
+    toast('🔓 Device Lock Reset ✓');
+    enqueueBgPostsV76([{ action: 'resetTeacherDevice', id }]);
+  };
+
+  window.deleteTeacherUI = function (id) {
+    if (!confirm(`${id}-কে স্থায়ীভাবে ডিলিট করবেন?`)) return;
+    teachersList = (teachersList || []).filter(t => String(t.id).toUpperCase() !== String(id).toUpperCase());
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    renderSuperAdmin();
+    toast('🗑️ Teacher Deleted.');
+    enqueueBgPostsV76([{ action: 'deleteTeacher', id }]);
+  };
+
+  // ===== 4. INSTANT 0ms NOTICE POST & DELETE =====
+  window.postNotice = function (e) {
+    e.preventDefault();
+    const targetClass = document.getElementById('nClass').value;
+    const title = document.getElementById('nTitle').value.trim();
+    const rawMsg = document.getElementById('nMsg').value.trim();
+    const link = document.getElementById('nLink').value.trim();
+    const author = getCurrentAdmin() || 'Admin';
+    const message = `${rawMsg}
+— Posted by: ${author}`;
+
+    const tempId = 'NOT_' + Date.now();
+    notices.push({ id: tempId, date: todayStr(), targetClass, title, message, link });
+    saveLocal();
+    renderContentTab();
+
+    const waText = `📢 *U.C.C Institute Notice (${targetClass})*
+*${title}*
+${rawMsg}
+✍️ — ${author}${link ? '
+🔗 ' + link : ''}`;
+    document.getElementById('waNoticeShareLink').href = 'https://wa.me/?text=' + encodeURIComponent(waText);
+    document.getElementById('waNoticeShareBox').style.display = 'block';
+    e.target.reset();
+    toast(`✅ Notice Published by ${author}!`);
+    enqueueBgPostsV76([{ action: 'addNotice', targetClass, title, message, link }]);
+  };
+
+  window.deleteNotice = function (id) {
+    if (!confirm('Delete notice?')) return;
+    notices = (notices || []).filter(n => n.id !== id);
+    saveLocal();
+    renderContentTab();
+    toast('🗑️ Notice Deleted.');
+    enqueueBgPostsV76([{ action: 'deleteNotice', id }]);
   };
 })();
 </script>
