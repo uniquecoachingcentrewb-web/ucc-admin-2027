@@ -147,11 +147,11 @@
     .splash-bar { width: 124px; height: 3.5px; border-radius: 99px; background: var(--border); margin-top: 24px; overflow: hidden; }
     .splash-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--accent-grad); animation: loadBar 0.32s ease-out 0.05s forwards; }
 
-    @keyframes popIn { 0% { opacity: 0; transform: scale(0.65); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes popIn { 0% { opacity: 1; transform: scale(0.96); } 100% { opacity: 1; transform: scale(1); } }
     @keyframes slideUp { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
     @keyframes loadBar { to { width: 100%; } }
     @keyframes pageEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes sheetUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes sheetUp { from { opacity: 1; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
     @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.32); opacity: 0.45; } }
 
     /* ===== LOGIN GATE ===== */
@@ -581,8 +581,8 @@
       border-color: var(--accent);
     }
     @keyframes tilePop {
-      from { opacity: 0; transform: translateY(12px) scale(0.95); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      from { opacity: 1; transform: none; }
+      to { opacity: 1; transform: none; }
     }
     .dash-tile-circle {
       width: 68px; height: 68px; border-radius: 50%;
@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v88 Turbo)</span>
-      <span class="side-pill">v88</span>
+      <span class="side-left">🔄 Force Refresh App (v89)</span>
+      <span class="side-pill">v89</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v88_native_turbo';
+    const UI_BUILD = 'ucc_teacher_v89_true_zero_blink';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=88').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=89').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -7123,7 +7123,7 @@
     }
   ];
 
-  function setupSuperAdminFolders() {
+  window.setupSuperAdminFolders = function setupSuperAdminFolders() {
     const saPage = document.getElementById('page-superadmin');
     if (!saPage || saPage.dataset.foldersV44 === '1') return;
     saPage.dataset.foldersV44 = '1';
@@ -7216,7 +7216,7 @@
     moveQrBoxIntoFolder();
   }
 
-  function moveQrBoxIntoFolder() {
+  window.moveQrBoxIntoFolder = function moveQrBoxIntoFolder() {
     const qrWrap = document.getElementById('saTeacherQrSalaryCard');
     const qrCont = document.getElementById('saFolderView_qr');
     if (qrWrap && qrCont && qrWrap.parentElement !== qrCont) {
@@ -15162,7 +15162,7 @@ ${rawMsg}
     return getAllExpensesV86().reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
   };
 
-  function ensureExpenseFolderViewV86() {
+  window.ensureExpenseFolderViewV86 = function ensureExpenseFolderViewV86() {
     const modalBody = document.getElementById('saFolderModalBody');
     if (!modalBody) return;
     if (document.getElementById('saFolderView_expense')) return;
@@ -15486,10 +15486,7 @@ window.getRealNoticesList = function () {
   html, body, button, a, input, select, textarea, .dash-tile, .class-card, .student-row, .side-item {
     touch-action: manipulation;
   }
-  .student-row, .info-item, .req-card {
-    content-visibility: auto;
-    contain-intrinsic-size: 64px;
-  }
+  /* content-visibility removed to eliminate Android pop-in blink */
   /* Keep page transitions ultra-crisp, zero flash, zero layout jank */
   .page.active {
     animation: uccNativeSlide 0.14s cubic-bezier(0.22, 1, 0.36, 1) both !important;
@@ -15537,6 +15534,502 @@ window.getRealNoticesList = function () {
     } else {
       if (_origRenderActiveV88) _origRenderActiveV88(keepReceipt);
     }
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V89 MASTER ZERO-BLINK & NATIVE 60FPS SHEET ENGINE ===== */
+  .sa-folder-card,
+  .v58-hub-card,
+  .v54-tch-card,
+  .ts-theme-card,
+  .ts-font-card,
+  .dash-hero,
+  .dash-stat-card,
+  .dash-tile,
+  .dash-highlight-banner,
+  .subpage-bar,
+  .card,
+  .class-card,
+  .student-row,
+  .req-card,
+  .brand-logo-pulse {
+    animation: none !important;
+  }
+
+  /* Pure GPU slide with opacity: 1 at ALL frames — ZERO blink on Expense, Payroll, Theme Studio, New Teacher */
+  @keyframes v89SheetSlide {
+    0%   { opacity: 1; transform: translate3d(0, 14px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .modal-bg.open .modal-sheet,
+  .sa-folder-modal-bg.open .sa-folder-sheet,
+  .ts-modal-bg.open .ts-sheet,
+  .ac-modal-bg.open .ac-sheet,
+  #v54TeacherFileModal.open .v54-file-sheet {
+    animation: v89SheetSlide 0.14s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  .rcpt-modal-bg.open .rcpt-card,
+  .rcpt-modal-bg.open .chat-card {
+    animation: v89SheetSlide 0.13s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+
+  @keyframes v89PageSlide {
+    0%   { opacity: 1; transform: translate3d(7px, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .page.active {
+    animation: v89PageSlide 0.12s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+</style>
+<script>
+// ===== V89: SINGLE-FRAME ZERO-BLINK FOLDER OPENER + 0ms TEACHER ENGINE + STALE-SYNC PROTECTION =====
+(function () {
+  const V89_META = {
+    control:  { title: 'Control Panel',    sub: 'Edit Mode & PDF Export',     svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>' },
+    qr:       { title: 'QR & Auto Salary', sub: 'ID Cards, Days & Proxy',     svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-6"/></svg>' },
+    festival: { title: 'Festival & Popup', sub: 'Greetings & Alerts',         svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
+    payroll:  { title: 'Teachers & Pay',   sub: 'Staff, Add New & History',   svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
+    expense:  { title: 'Expenses (খরচ)',   sub: 'চক, বাজার ও মাসিক হিসাব',    svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' }
+  };
+
+  // 1. UNIFIED SINGLE-FRAME openSaFolder (PREPARE EVERYTHING BEFORE OPENING MODAL -> ZERO BLINK!)
+  window.openSaFolder = function (folderId) {
+    if (typeof window.setupSuperAdminFolders === 'function') window.setupSuperAdminFolders();
+    if (typeof window.moveQrBoxIntoFolder === 'function') window.moveQrBoxIntoFolder();
+    if (typeof window.ensureExpenseFolderViewV86 === 'function') window.ensureExpenseFolderViewV86();
+
+    const modal = document.getElementById('saFolderModal');
+    const body = document.getElementById('saFolderModalBody');
+    if (!modal || !body) return;
+
+    const meta = V89_META[folderId] || { title: 'Super Admin', sub: 'U.C.C Institute', svg: '' };
+    const hIcon = document.getElementById('saModalHeadIcon');
+    const hTitle = document.getElementById('saModalHeadTitle');
+    const hSub = document.getElementById('saModalHeadSub');
+    if (hIcon) hIcon.innerHTML = meta.svg;
+    if (hTitle) hTitle.textContent = meta.title;
+    if (hSub) hSub.textContent = meta.sub;
+
+    // Hide EVERY folder view first while modal is still closed
+    Array.from(body.children).forEach(ch => {
+      if (ch && ch.id && ch.id.startsWith('saFolderView_')) {
+        ch.style.display = 'none';
+      }
+    });
+
+    // Prepare exact target content BEFORE adding .open
+    if (folderId === 'expense') {
+      if (typeof window.renderExpenseListV86 === 'function') window.renderExpenseListV86();
+    } else if (folderId === 'payroll') {
+      if (typeof window.showPayrollHubV58 === 'function') window.showPayrollHubV58();
+    }
+
+    const targetView = document.getElementById('saFolderView_' + folderId);
+    if (targetView) targetView.style.display = 'block';
+
+    body.scrollTop = 0;
+    // Open modal LAST — browser paints final ready screen on Frame 1 with zero old-content flash!
+    modal.classList.add('open');
+  };
+
+  // 2. ANTI-STALE-SYNC GUARD + FAST PARALLEL BACKGROUND WORKER FOR TEACHER ACTIONS
+  window._uccLocalMutationUntil = 0;
+  function markLocalMutationV89(ms = 12000) {
+    window._uccLocalMutationUntil = Math.max(window._uccLocalMutationUntil || 0, Date.now() + ms);
+  }
+
+  function getDeletedTeachersGuard() {
+    try {
+      const obj = JSON.parse(localStorage.getItem('ucc_del_tch_guard_v89') || '{}');
+      const now = Date.now();
+      let changed = false;
+      Object.keys(obj).forEach(k => { if (now - obj[k] > 45000) { delete obj[k]; changed = true; } });
+      if (changed) localStorage.setItem('ucc_del_tch_guard_v89', JSON.stringify(obj));
+      return obj;
+    } catch (e) { return {}; }
+  }
+  function addDeletedTeacherGuard(tid) {
+    const obj = getDeletedTeachersGuard();
+    obj[String(tid).toUpperCase()] = Date.now();
+    localStorage.setItem('ucc_del_tch_guard_v89', JSON.stringify(obj));
+  }
+  function getTeacherOverridesGuard() {
+    try {
+      const obj = JSON.parse(localStorage.getItem('ucc_ovr_tch_guard_v89') || '{}');
+      const now = Date.now();
+      let changed = false;
+      Object.keys(obj).forEach(k => { if (now - (obj[k].ts || 0) > 45000) { delete obj[k]; changed = true; } });
+      if (changed) localStorage.setItem('ucc_ovr_tch_guard_v89', JSON.stringify(obj));
+      return obj;
+    } catch (e) { return {}; }
+  }
+  function setTeacherOverrideGuard(tid, patch) {
+    const obj = getTeacherOverridesGuard();
+    const k = String(tid).toUpperCase();
+    obj[k] = { ...(obj[k] || {}), ...patch, ts: Date.now() };
+    localStorage.setItem('ucc_ovr_tch_guard_v89', JSON.stringify(obj));
+  }
+
+  // Fast parallel fire-and-forget POST helper (runs independent tasks simultaneously instead of 9s sequential wait)
+  function fireParallelBgV89(taskList) {
+    markLocalMutationV89(12000);
+    if (!navigator.onLine) {
+      if (typeof window.enqueueBgPostsV76 === 'function') window.enqueueBgPostsV76(taskList);
+      return;
+    }
+    const jobs = (taskList || []).filter(Boolean).map(payload =>
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(r => r.json()).catch(() => {
+        if (typeof window.enqueueBgPostsV76 === 'function') window.enqueueBgPostsV76([payload]);
+        return null;
+      })
+    );
+    Promise.all(jobs).catch(() => {});
+  }
+
+  // Protect silent background syncNow from overwriting fresh local changes
+  const _origSyncNowV89 = window.syncNow;
+  window.syncNow = async function (silent = false) {
+    if (silent) {
+      let pendingBg = 0;
+      try { pendingBg = JSON.parse(localStorage.getItem('ucc_bg_tasks_v77') || '[]').length; } catch (e) {}
+      if (pendingBg > 0 || Date.now() < (window._uccLocalMutationUntil || 0)) {
+        return; // Let background writes finish first so UI never flickers or reverts!
+      }
+    }
+    if (_origSyncNowV89) return _origSyncNowV89(silent);
+  };
+
+  // Protect applyServerPayload so recently deleted/edited/approved teachers don't flicker back from stale sheet reads
+  const _origApplyPayloadV89 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    if (data && Array.isArray(data.teachers)) {
+      const delMap = getDeletedTeachersGuard();
+      const ovrMap = getTeacherOverridesGuard();
+      data.teachers = data.teachers
+        .filter(t => !delMap[String((t && t.id) || '').toUpperCase()])
+        .map(t => {
+          const k = String((t && t.id) || '').toUpperCase();
+          if (ovrMap[k]) {
+            const { ts, _isNew, ...rest } = ovrMap[k];
+            return { ...t, ...rest };
+          }
+          return t;
+        });
+      Object.keys(ovrMap).forEach(k => {
+        if (ovrMap[k]._isNew && !delMap[k]) {
+          const exists = data.teachers.some(t => String((t && t.id) || '').toUpperCase() === k);
+          if (!exists) {
+            const { ts, _isNew, ...rest } = ovrMap[k];
+            data.teachers.push(rest);
+          }
+        }
+      });
+    }
+    if (data && Array.isArray(data.notices)) {
+      const delMap = getDeletedTeachersGuard();
+      const ovrMap = getTeacherOverridesGuard();
+      data.notices = data.notices.filter(n => {
+        const title = String((n && n.title) || '');
+        if (!title.startsWith('[TCH_PENDING_V72]')) return true;
+        const m = title.match(/\b(T\d+)\b/i);
+        if (!m) return true;
+        const k = m[1].toUpperCase();
+        if (delMap[k]) return false;
+        if (ovrMap[k] && ovrMap[k].status === 'ACTIVE') return false;
+        return true;
+      });
+    }
+    if (_origApplyPayloadV89) return _origApplyPayloadV89(data, forceRender);
+  };
+
+  // 3. 0ms INSTANT TEACHER SIGN-UP (Add -> then parallel Block + Pending Notice)
+  window.handleNewTeacherSignupV72 = function (e) {
+    e.preventDefault();
+    const name = document.getElementById('tsName').value.trim();
+    const qual = document.getElementById('tsQual').value.trim();
+    const mob = document.getElementById('tsMob').value.replace(/\D/g, '').slice(-10);
+    const pin = document.getElementById('tsPin').value.trim();
+    const sub = document.getElementById('tsSub').value.trim();
+    const errEl = document.getElementById('loginErr');
+
+    if (!name || !qual || mob.length < 10 || !pin) {
+      errEl.textContent = 'নাম, কোয়ালিফিকেশন, 10 সংখ্যার মোবাইল নম্বর এবং PIN সঠিকভাবে দিন!';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const latestTeachers = teachersList || [];
+    const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
+    if (dup) {
+      errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! সরাসরি Login করুন।`;
+      errEl.style.display = 'block';
+      return;
+    }
+
+    errEl.style.display = 'none';
+    let maxN = 0;
+    latestTeachers.forEach(t => {
+      const m = String((t && t.id) || '').trim().match(/^T(\d+)$/i);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    const newId = 'T' + String(maxN + 1).padStart(2, '0');
+    const subWithQual = qual ? `${sub} (${qual})` : sub;
+
+    const newTchObj = {
+      id: newId, pin, name, mobile: mob, salary: 0, subjects: subWithQual,
+      dob: '', role: 'TEACHER', status: 'BLOCK', deviceLocked: false,
+      perms: { qr: false, video: false, qa: false, notice: false, fees: false, caller: false }
+    };
+    teachersList.push(newTchObj);
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    setTeacherOverrideGuard(newId, { ...newTchObj, _isNew: true });
+    markLocalMutationV89(15000);
+
+    const pendingPayload = {
+      id: newId, name, qualification: qual, mobile: mob, pin, subjects: sub,
+      date: todayStr(), time: bnNowTime()
+    };
+
+    e.target.reset();
+    toggleTeacherSignupMode(false);
+    document.getElementById('loginUser').value = newId;
+    toast(`✅ সাইন-আপ সফল! ID: ${newId}`);
+    setTimeout(() => {
+      alert(`✅ সাইন-আপ সফল হয়েছে!\n\nআপনার Teacher ID: ${newId}\nMobile: ${mob}\nPIN: ${pin}\n\nSuper Admin Approve করলেই এই ID বা মোবাইল নম্বর ও PIN দিয়ে লগইন করতে পারবেন।`);
+    }, 30);
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addTeacher', id: newId, pin, name, mobile: mob, salary: 0,
+          subjects: subWithQual, dob: '', qr: false, video: false, qa: false,
+          notice: false, fees: false, caller: false
+        })
+      }).then(() => {
+        fireParallelBgV89([
+          { action: 'updateTeacher', id: newId, status: 'BLOCK' },
+          {
+            action: 'addNotice', targetClass: 'ALL',
+            title: `[TCH_PENDING_V72] ${newId}`,
+            message: JSON.stringify(pendingPayload), link: ''
+          }
+        ]);
+      }).catch(() => {
+        if (typeof window.enqueueBgPostsV76 === 'function') {
+          window.enqueueBgPostsV76([
+            { action: 'addTeacher', id: newId, pin, name, mobile: mob, salary: 0, subjects: subWithQual, dob: '', qr: false, video: false, qa: false, notice: false, fees: false, caller: false },
+            { action: 'updateTeacher', id: newId, status: 'BLOCK' },
+            { action: 'addNotice', targetClass: 'ALL', title: `[TCH_PENDING_V72] ${newId}`, message: JSON.stringify(pendingPayload), link: '' }
+          ]);
+        }
+      });
+    }
+  };
+
+  // 4. 0ms INSTANT ADD NEW TEACHER (Super Admin)
+  window.addNewTeacher = function (e) {
+    e.preventDefault();
+    const id = document.getElementById('ntId').value.trim().toUpperCase();
+    const pin = document.getElementById('ntPin').value.trim();
+    const name = document.getElementById('ntName').value.trim();
+    const mobile = document.getElementById('ntMob').value.trim();
+    const salary = Number(document.getElementById('ntSal').value) || 0;
+    const subRaw = document.getElementById('ntSub').value.trim();
+    const qualEl = document.getElementById('ntQual');
+    const qual = qualEl ? qualEl.value.trim() : '';
+    const subjects = qual ? (subRaw ? `${subRaw} (${qual})` : qual) : subRaw;
+    const dob = (document.getElementById('ntDob') && document.getElementById('ntDob').value) || '';
+    const perms = {
+      qr: document.getElementById('ntQr').checked,
+      video: document.getElementById('ntVid').checked,
+      qa: document.getElementById('ntQa').checked,
+      notice: document.getElementById('ntNot').checked,
+      fees: document.getElementById('ntFee').checked,
+      caller: document.getElementById('ntCaller').checked
+    };
+    if (!id || !pin || !name) return;
+
+    if (dob) localStorage.setItem('ucc_teacher_dob_' + id, dob);
+    const newTchObj = { id, pin, name, mobile, salary, subjects, dob, role: 'TEACHER', status: 'ACTIVE', deviceLocked: false, perms };
+    teachersList.push(newTchObj);
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    setTeacherOverrideGuard(id, { ...newTchObj, _isNew: true });
+
+    e.target.reset();
+    renderSuperAdmin();
+    toast(`⚡ ${name} (${id}) অ্যাড হয়েছে!`);
+
+    fireParallelBgV89([{
+      action: 'addTeacher', id, pin, name, mobile, salary, subjects, dob,
+      qr: perms.qr, video: perms.video, qa: perms.qa, notice: perms.notice, fees: perms.fees, caller: perms.caller
+    }]);
+  };
+
+  // 5. 0ms INSTANT SAVE TEACHER CHANGES (No modal blink, no blocking fetch!)
+  window.saveTeacherChanges = function (id, isSA) {
+    const tidU = String(id).toUpperCase();
+    const dobEl = document.getElementById('dob_' + id);
+    const dobVal = dobEl ? dobEl.value.trim() : '';
+    const salary = Number(document.getElementById('sal_' + id) && document.getElementById('sal_' + id).value) || 0;
+    const subjects = (document.getElementById('sub_' + id) && document.getElementById('sub_' + id).value.trim()) || '';
+
+    if (dobVal) localStorage.setItem('ucc_teacher_dob_' + tidU, dobVal);
+    else localStorage.removeItem('ucc_teacher_dob_' + tidU);
+
+    const payload = { action: 'updateTeacher', id, salary, subjects, dob: dobVal };
+    if (!isSA && document.getElementById('p_qr_' + id)) {
+      payload.perms = {
+        qr: document.getElementById('p_qr_' + id).checked,
+        video: document.getElementById('p_vid_' + id).checked,
+        qa: document.getElementById('p_qa_' + id).checked,
+        notice: document.getElementById('p_not_' + id).checked,
+        fees: document.getElementById('p_fee_' + id).checked,
+        caller: document.getElementById('p_cal_' + id).checked
+      };
+    }
+
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tidU);
+    if (tObj) {
+      tObj.salary = salary;
+      tObj.subjects = subjects;
+      tObj.dob = dobVal;
+      if (payload.perms) tObj.perms = payload.perms;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+    setTeacherOverrideGuard(tidU, { salary, subjects, dob: dobVal, ...(payload.perms ? { perms: payload.perms } : {}) });
+    renderSuperAdmin();
+    toast('⚡ সেভ হয়েছে!');
+    fireParallelBgV89([payload]);
+  };
+
+  // 6. 0ms INSTANT APPROVE / REJECT / BLOCK / RESET / DELETE TEACHER
+  window.approveNewTeacherV72 = function () {
+    if (!isSuperAdmin()) return;
+    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
+    const mId = nameTxt.match(/\((T\d+)\)/i);
+    const tid = mId ? mId[1].toUpperCase() : '';
+    if (!tid) return;
+
+    const salary = Number(document.getElementById('saNtPopSal').value) || 0;
+    const perms = {
+      qr: document.getElementById('saNtQr').checked,
+      video: document.getElementById('saNtVid').checked,
+      qa: document.getElementById('saNtQa').checked,
+      notice: document.getElementById('saNtNot').checked,
+      fees: document.getElementById('saNtFee').checked,
+      caller: document.getElementById('saNtCal').checked
+    };
+
+    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tid);
+    const tName = (tObj && tObj.name) || nameTxt.replace(/\s*\(T\d+\)\s*/i, '').trim() || tid;
+    const tMob = String((tObj && tObj.mobile) || '').replace(/\D/g, '').slice(-10);
+    const tPin = (tObj && tObj.pin) || '';
+    if (tObj) {
+      tObj.status = 'ACTIVE';
+      tObj.salary = salary;
+      tObj.perms = perms;
+      localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    }
+    setTeacherOverrideGuard(tid, { status: 'ACTIVE', salary, perms });
+
+    let delNoticeId = '';
+    notices = (notices || []).filter(n => {
+      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
+      if (isMatch && !delNoticeId) delNoticeId = n.id;
+      return !isMatch;
+    });
+    saveLocal();
+
+    const waMsg = `ইউ.সি.সি ইনস্টিটিউট: নমস্কার ${tName}, আপনার টিচার অ্যাকাউন্ট চালু (Approved) হয়েছে!\n\n🔑 Teacher ID: ${tid}\n📱 Mobile: ${tMob || '-'}\n🔒 PIN: ${tPin}\n\nআপনি আপনার Teacher ID অথবা মোবাইল নম্বর এবং PIN দিয়ে U.C.C Teacher অ্যাপে লগইন করতে পারবেন। ধন্যবাদ।`;
+    const waLink = document.getElementById('saNtWaLink');
+    if (waLink) waLink.href = tMob ? `https://wa.me/91${tMob}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
+    const msgEl = document.getElementById('saNtApprovedMsg');
+    if (msgEl) msgEl.textContent = `✅ ${tName} (${tid}) Approved! নিচে ট্যাপ করে WhatsApp-এ ID ও PIN পাঠিয়ে দিন:`;
+    const actRow = document.getElementById('saNtActionRow');
+    if (actRow) actRow.style.display = 'none';
+    const appBox = document.getElementById('saNtApprovedBox');
+    if (appBox) appBox.style.display = 'block';
+
+    const banner = document.getElementById('saPendingTeacherBanner');
+    if (banner) banner.innerHTML = '';
+    toast(`⚡ ${tName} (${tid}) Approved হয়েছে!`);
+
+    const tasks = [{ action: 'updateTeacher', id: tid, status: 'ACTIVE', salary, perms }];
+    if (delNoticeId && !String(delNoticeId).startsWith('LOC_')) tasks.push({ action: 'deleteNotice', id: delNoticeId });
+    fireParallelBgV89(tasks);
+  };
+
+  window.rejectNewTeacherV72 = function () {
+    if (!isSuperAdmin()) return;
+    const nameTxt = (document.getElementById('saNtPopName') && document.getElementById('saNtPopName').textContent) || '';
+    const mId = nameTxt.match(/\((T\d+)\)/i);
+    const tid = mId ? mId[1].toUpperCase() : '';
+    if (!tid) return;
+    if (!confirm(`${nameTxt}-এর সাইন-আপ রিকোয়েস্ট Reject ও Delete করবেন?`)) return;
+
+    addDeletedTeacherGuard(tid);
+    teachersList = (teachersList || []).filter(t => String(t.id || '').toUpperCase() !== tid);
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    let delNoticeId = '';
+    notices = (notices || []).filter(n => {
+      const isMatch = n && String(n.title || '').startsWith('[TCH_PENDING_V72]') && String(n.title || '').toUpperCase().includes(tid);
+      if (isMatch && !delNoticeId) delNoticeId = n.id;
+      return !isMatch;
+    });
+    saveLocal();
+    closeSaNewTeacherPopup();
+    const banner = document.getElementById('saPendingTeacherBanner');
+    if (banner) banner.innerHTML = '';
+    renderSuperAdmin();
+    toast(`⚡ ${tid} Rejected ও ডিলিট হয়েছে।`);
+
+    const tasks = [{ action: 'deleteTeacher', id: tid }];
+    if (delNoticeId && !String(delNoticeId).startsWith('LOC_')) tasks.push({ action: 'deleteNotice', id: delNoticeId });
+    fireParallelBgV89(tasks);
+  };
+
+  window.toggleTeacherStatus = function (id, nextStatus) {
+    if (!confirm(`${id}-কে ${nextStatus} করবেন?`)) return;
+    const tidU = String(id).toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tidU);
+    if (tObj) { tObj.status = nextStatus; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
+    setTeacherOverrideGuard(tidU, { status: nextStatus });
+    renderSuperAdmin();
+    if (typeof closeTeacherFileModalV54 === 'function') closeTeacherFileModalV54();
+    toast(`⚡ Status: ${nextStatus}`);
+    fireParallelBgV89([{ action: 'updateTeacher', id, status: nextStatus }]);
+  };
+
+  window.resetTeacherDevUI = function (id) {
+    if (!confirm(`${id}-এর ডিভাইস লক খুলবেন? এতে তিনি নতুন ফোনে লগইন করতে পারবেন।`)) return;
+    const tidU = String(id).toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id).toUpperCase() === tidU);
+    if (tObj) { tObj.deviceLocked = false; localStorage.setItem('ucc_teachers', JSON.stringify(teachersList)); }
+    setTeacherOverrideGuard(tidU, { deviceLocked: false });
+    renderSuperAdmin();
+    toast('🔓 Device Lock Reset ✓');
+    fireParallelBgV89([{ action: 'resetTeacherDevice', id }]);
+  };
+
+  window.deleteTeacherUI = function (id) {
+    if (!confirm(`${id}-কে স্থায়ীভাবে ডিলিট করবেন?`)) return;
+    const tidU = String(id).toUpperCase();
+    addDeletedTeacherGuard(tidU);
+    teachersList = (teachersList || []).filter(t => String(t.id).toUpperCase() !== tidU);
+    localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+    renderSuperAdmin();
+    if (typeof closeTeacherFileModalV54 === 'function') closeTeacherFileModalV54();
+    toast('⚡ Teacher Deleted.');
+    fireParallelBgV89([{ action: 'deleteTeacher', id }]);
   };
 })();
 </script>
