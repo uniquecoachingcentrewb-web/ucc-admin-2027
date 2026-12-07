@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ucc-teacher-v88-native-turbo';
+const CACHE_NAME = 'ucc-teacher-v89-true-zero-blink';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,8 +28,6 @@ self.addEventListener('fetch', event => {
   const url = req.url || '';
   if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) return;
 
-  // Stale-While-Revalidate for ALL files including HTML:
-  // Opens in 0ms from cache immediately, while updating silently in background (zero waiting, zero mid-session reload!)
   event.respondWith(
     caches.match(req).then(cached => {
       const netFetch = fetch(req, { cache: 'no-store' }).then(res => {
