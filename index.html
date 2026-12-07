@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v80 Zero-Blink)</span>
-      <span class="side-pill">v80z</span>
+      <span class="side-left">🔄 Force Refresh App (v88 Turbo)</span>
+      <span class="side-pill">v88</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v80_zero_blink';
+    const UI_BUILD = 'ucc_teacher_v88_native_turbo';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=80z').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=88').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -3221,7 +3221,7 @@
         <div class="dash-stat-card" style="animation-delay:0.09s;" onclick="openPage('mysalary', null)">
           <div class="dsc-line"><span>💼 Salary</span><span class="dsc-pill ok">₹${u.salary || 0}</span></div>
           <div class="dsc-line"><span>🔔 Pending</span><span class="dsc-pill ${myPend > 0 ? 'due' : 'ok'}">${myPend}</span></div>
-          <div class="dsc-line"><span>📢 Notices</span><span class="dsc-pill">${notices.length}</span></div>
+          <div class="dsc-line"><span>📢 Notices</span><span class="dsc-pill">${getRealNoticesList().length}</span></div>
         </div>`;
       }
       statsRow.innerHTML = card1 + card2;
@@ -3263,8 +3263,8 @@
     // সাধারণ টিচারদের (যাদের Fees পারমিশন নেই) হোম পেজে Notices ও My Salary-ও দেখাবে
     if (!canFees) {
       if (canNotice) tiles.push({
-        label: 'Notices', sub: `${notices.length} Active`, page: 'notices', bg: 'rgba(2,132,199,0.14)', col: '#0284c7',
-        badge: notices.length > 0 ? String(notices.length) : '', badgeOk: true,
+        label: 'Notices', sub: `${getRealNoticesList().length} Active`, page: 'notices', bg: 'rgba(2,132,199,0.14)', col: '#0284c7',
+        badge: getRealNoticesList().length > 0 ? String(getRealNoticesList().length) : '', badgeOk: true,
         icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
       });
       tiles.push({
@@ -7112,6 +7112,14 @@
       bg: 'linear-gradient(135deg, rgba(37,99,235,0.18), rgba(124,58,237,0.16))',
       col: '#2563eb',
       svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+    },
+    {
+      id: 'expense',
+      title: 'Expenses (খরচ)',
+      sub: 'চক, বাজার ও মাসিক হিসাব',
+      bg: 'linear-gradient(135deg, rgba(239,68,68,0.18), rgba(249,115,22,0.16))',
+      col: '#ea580c',
+      svg: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
     }
   ];
 
@@ -12002,7 +12010,12 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function getSavedDayNight() {
-    return localStorage.getItem('ucc_day_night_v62') || 'dark';
+    const saved = localStorage.getItem('ucc_day_night_v62');
+    if (saved === 'light' || saved === 'dark') return saved;
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+    } catch (e) {}
+    return 'light';
   }
 
   window.applyPaletteV62 = function (key, showMsg = true) {
@@ -15106,6 +15119,424 @@ ${rawMsg}
       return;
     }
     if (_origRenderStudioZB) _origRenderStudioZB();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V86: SUPER ADMIN EXPENSE MANAGER (WITH ACTUAL DATE + DEDUCT-FROM-MONTH ACCOUNTING) =====
+(function () {
+  const EXP_TAG = '[EXPENSE_V86]';
+
+  function getPrevBillingMonthKey() {
+    const now = new Date();
+    let y = now.getFullYear();
+    let m = now.getMonth() - 1; // Previous month (e.g. Dec -> Nov)
+    if (m < 0) { m = 11; y -= 1; }
+    const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const key = `${mNames[m]}_${y}`;
+    return SALARY_MONTHS.some(x => x[0] === key) ? key : getDefaultSalaryMonthKey();
+  }
+
+  window.getAllExpensesV86 = function () {
+    const map = {};
+    const deletedSet = new Set(JSON.parse(localStorage.getItem('ucc_exp_del_v86') || '[]'));
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_expenses_v86') || '[]');
+      loc.forEach(x => { if (x && x.id && !deletedSet.has(x.id)) map[x.id] = x; });
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(EXP_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.id && !deletedSet.has(obj.id)) {
+          map[obj.id] = { ...obj, noticeId: n.id };
+        }
+      } catch (e) {}
+    });
+    return Object.values(map).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  };
+
+  window.getTotalExpensesV86 = function () {
+    return getAllExpensesV86().reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+  };
+
+  function ensureExpenseFolderViewV86() {
+    const modalBody = document.getElementById('saFolderModalBody');
+    if (!modalBody) return;
+    if (document.getElementById('saFolderView_expense')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'saFolderView_expense';
+    wrap.style.display = 'none';
+    const monthOpts = SALARY_MONTHS.map(([k, bn]) => `<option value="${k}">${bn}</option>`).join('');
+    const defaultDedMonth = getPrevBillingMonthKey();
+
+    wrap.innerHTML = `
+      <div class="hisab-hero" style="margin-bottom:12px;">
+        <div style="font-size:12px;opacity:0.88;font-weight:600;">মোট খরচ (Total Institute Expense)</div>
+        <div id="expHeroTotal" style="font-size:28px;font-weight:800;margin-top:2px;">₹0</div>
+        <div id="expHeroSub" style="font-size:11.5px;margin-top:4px;opacity:0.9;">মাস অনুযায়ী হিসাব নিচে দেখুন</div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-title">➕ নতুন খরচ যুক্ত করুন (Add Expense)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);" onclick="setQuickExpReason('চক / ডাস্টার / মার্কার')">✏️ চক/মার্কার</button>
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);" onclick="setQuickExpReason('বাজার / চা-বিস্কুট')">☕ বাজার/চা</button>
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);" onclick="setQuickExpReason('জেরক্স / প্রিন্ট / কাগজ')">🖨️ জেরক্স</button>
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);" onclick="setQuickExpReason('বিদ্যুৎ বিল')">💡 বিদ্যুৎ বিল</button>
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);" onclick="setQuickExpReason('অন্যান্য এক্সট্রা খরচ')">📦 অন্যান্য</button>
+        </div>
+        <form id="expFormV86" onsubmit="saveExpenseV86(event)">
+          <div class="form-group">
+            <label>কী জন্য খরচ হয়েছে (Reason / Purpose) *</label>
+            <input type="text" id="expReason" required placeholder="যেমন: চকের খরচ / বাজার / জেরক্স...">
+          </div>
+          <div class="row-2">
+            <div class="form-group">
+              <label>টাকার পরিমাণ (₹) *</label>
+              <input type="number" id="expAmt" required min="1" placeholder="e.g. 250">
+            </div>
+            <div class="form-group">
+              <label>খরচের তারিখ (Date) *</label>
+              <input type="date" id="expDate" required value="${todayStr()}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>কোন মাস থেকে টাকাটা কাটবে (Deduct From Month) *</label>
+            <select id="expDeductMonth" required>${monthOpts}</select>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">যেমন: ডিসেম্বরে খরচ করলেও টাকাটা নভেম্বর মাস থেকে কাটা হলে "নভেম্বর" বেছে নিন।</div>
+          </div>
+          <div class="form-group">
+            <label>অতিরিক্ত নোট (ঐচ্ছিক)</label>
+            <input type="text" id="expNote" placeholder="কে খরচ করল বা দোকানের নাম...">
+          </div>
+          <button type="submit" class="btn btn-accent">💾 Save Expense (খরচ সেভ করুন)</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <div class="card-title" style="margin-bottom:0;">📜 খরচের তালিকা (<span id="expListCount">0</span>)</div>
+          <select id="expFilterMonth" onchange="renderExpenseListV86()" style="width:auto;padding:6px 10px;font-size:12px;font-weight:700;">
+            <option value="ALL">সব মাস (All Months)</option>
+            ${monthOpts}
+          </select>
+        </div>
+        <div id="expFilteredSummary" style="font-size:12px;font-weight:800;color:var(--danger);background:var(--danger-soft);padding:7px 10px;border-radius:10px;margin-bottom:9px;display:none;"></div>
+        <div id="expListBox"></div>
+      </div>
+    `;
+    modalBody.appendChild(wrap);
+    const dedSel = document.getElementById('expDeductMonth');
+    if (dedSel) dedSel.value = defaultDedMonth;
+  }
+
+  window.setQuickExpReason = function (txt) {
+    const el = document.getElementById('expReason');
+    if (el) { el.value = txt; el.focus(); }
+  };
+
+  window.renderExpenseListV86 = function () {
+    const all = getAllExpensesV86();
+    const totalAll = all.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const heroTot = document.getElementById('expHeroTotal');
+    if (heroTot) heroTot.textContent = '₹' + totalAll;
+
+    const filt = (document.getElementById('expFilterMonth') && document.getElementById('expFilterMonth').value) || 'ALL';
+    const list = filt === 'ALL' ? all : all.filter(x => x.deductMonth === filt);
+    const filtTot = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+    const heroSub = document.getElementById('expHeroSub');
+    if (heroSub) heroSub.textContent = `মোট এন্ট্রি: ${all.length} টি`;
+
+    const cntEl = document.getElementById('expListCount');
+    if (cntEl) cntEl.textContent = list.length;
+
+    const sumBox = document.getElementById('expFilteredSummary');
+    if (sumBox) {
+      if (filt !== 'ALL') {
+        sumBox.textContent = `📅 ${bnSalMonth(filt)} মাস থেকে মোট কাটা হয়েছে: ₹${filtTot} (${list.length} টি খরচ)`;
+        sumBox.style.display = 'block';
+      } else {
+        sumBox.style.display = 'none';
+      }
+    }
+
+    const box = document.getElementById('expListBox');
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:12px 0;">কোনো খরচের রেকর্ড নেই।</div>';
+      return;
+    }
+    box.innerHTML = list.map(x => `
+      <div class="info-item" style="font-size:12.5px;align-items:flex-start;">
+        <div style="flex:1;min-width:0;padding-right:8px;">
+          <strong style="color:var(--text);font-size:13.5px;">${x.reason}</strong>
+          <div style="margin-top:3px;">
+            <span class="badge-due" style="font-size:10.5px;padding:2px 8px;">কাটা হয়েছে: ${bnSalMonth(x.deductMonth)} থেকে</span>
+          </div>
+          <div style="color:var(--muted);font-size:11px;margin-top:4px;">
+            📅 খরচের তারিখ: <strong>${formatBnDate(x.date)}</strong>${x.note ? ' • ' + x.note : ''} • By ${x.addedBy || 'Admin'}
+          </div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-weight:800;color:var(--danger);font-size:14px;">- ₹${x.amount}</div>
+          <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);margin-top:5px;" onclick="deleteExpenseV86('${x.id}','${x.noticeId || ''}')">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  };
+
+  window.saveExpenseV86 = function (e) {
+    e.preventDefault();
+    const reason = document.getElementById('expReason').value.trim();
+    const amount = Number(document.getElementById('expAmt').value) || 0;
+    const date = document.getElementById('expDate').value || todayStr();
+    const deductMonth = document.getElementById('expDeductMonth').value || getPrevBillingMonthKey();
+    const note = document.getElementById('expNote').value.trim();
+
+    if (!reason || amount <= 0) { toast('সঠিক কারণ ও টাকার পরিমাণ লিখুন!'); return; }
+
+    const nowTs = Date.now();
+    const expObj = {
+      id: 'EXP_' + nowTs,
+      reason,
+      amount,
+      date,
+      deductMonth,
+      note,
+      addedBy: getCurrentAdmin() || 'Super Admin',
+      ts: nowTs
+    };
+
+    // 0ms Instant Local Save
+    let loc = [];
+    try { loc = JSON.parse(localStorage.getItem('ucc_expenses_v86') || '[]'); } catch (ex) {}
+    loc.push(expObj);
+    localStorage.setItem('ucc_expenses_v86', JSON.stringify(loc));
+
+    if (Array.isArray(notices)) {
+      notices.push({
+        id: 'LOC_EXP_' + nowTs,
+        targetClass: 'ALL',
+        title: `${EXP_TAG} ${expObj.id}`,
+        message: JSON.stringify(expObj),
+        date: todayStr()
+      });
+      localStorage.setItem('ucc_notices', JSON.stringify(notices));
+    }
+
+    document.getElementById('expReason').value = '';
+    document.getElementById('expAmt').value = '';
+    document.getElementById('expNote').value = '';
+    renderExpenseListV86();
+    updateNetBalanceWithExpensesV86();
+    toast(`✅ ₹${amount} খরচ (${bnSalMonth(deductMonth)} থেকে) সেভ হয়েছে!`);
+
+    // Background sync to Google Sheet
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${EXP_TAG} ${expObj.id}`,
+          message: JSON.stringify(expObj),
+          link: ''
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d);
+      }).catch(() => {});
+    }
+  };
+
+  window.deleteExpenseV86 = function (expId, noticeId) {
+    if (!confirm('এই খরচের এন্ট্রিটি ডিলিট করবেন?')) return;
+    let del = [];
+    try { del = JSON.parse(localStorage.getItem('ucc_exp_del_v86') || '[]'); } catch (e) {}
+    if (!del.includes(expId)) del.push(expId);
+    localStorage.setItem('ucc_exp_del_v86', JSON.stringify(del));
+
+    let loc = [];
+    try { loc = JSON.parse(localStorage.getItem('ucc_expenses_v86') || '[]'); } catch (e) {}
+    loc = loc.filter(x => x.id !== expId);
+    localStorage.setItem('ucc_expenses_v86', JSON.stringify(loc));
+
+    renderExpenseListV86();
+    updateNetBalanceWithExpensesV86();
+    toast('🗑️ খরচ ডিলিট হয়েছে!');
+
+    if (noticeId && !String(noticeId).startsWith('LOC_') && navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'deleteNotice', id: noticeId })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d);
+      }).catch(() => {});
+    }
+  };
+
+  function updateNetBalanceWithExpensesV86() {
+    const totExp = getTotalExpensesV86();
+    const col = Number(saTotals.col) || 0;
+    const sal = Number(saTotals.sal) || 0;
+    const trueNet = col - sal - totExp;
+
+    const netEl = document.getElementById('saNetBal');
+    const spEl = document.getElementById('saSplit');
+    if (netEl) netEl.textContent = 'Rs. ' + trueNet;
+    if (spEl) spEl.textContent = `Collection: Rs. ${col} • Salary: Rs. ${sal} • Expense: Rs. ${totExp}`;
+
+    // Also update Home Dashboard Net Balance banner for Super Admin
+    if (isSuperAdmin()) {
+      const bWrap = document.getElementById('dashBottomBannerWrap');
+      if (bWrap && bWrap.innerHTML.includes('NET BALANCE')) {
+        bWrap.innerHTML = `
+          <div class="dash-highlight-banner" onclick="openPage('superadmin', null)">
+            <div>
+              <div class="dhb-title">NET BALANCE: ₹${trueNet}</div>
+              <div class="dhb-sub">Collection ₹${col} • Salary ₹${sal} • Expense ₹${totExp}</div>
+            </div>
+            <div class="dhb-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></div>
+          </div>`;
+      }
+    }
+  }
+
+  // Hook into openSaFolder
+  const _origOpenSaV86 = window.openSaFolder;
+  window.openSaFolder = function (folderId) {
+    ensureExpenseFolderViewV86();
+    if (_origOpenSaV86) _origOpenSaV86(folderId);
+    if (folderId === 'expense') {
+      ensureExpenseFolderViewV86();
+      const v = document.getElementById('saFolderView_expense');
+      if (v) v.style.display = 'block';
+      renderExpenseListV86();
+    }
+  };
+
+  // Hook into renderSuperAdmin & renderHomeDashboard so Net Balance always subtracts Expenses
+  const _origRenderSaV86 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV86) _origRenderSaV86();
+    updateNetBalanceWithExpensesV86();
+  };
+
+  const _origRenderHomeV86 = window.renderHomeDashboard;
+  window.renderHomeDashboard = function () {
+    if (_origRenderHomeV86) _origRenderHomeV86();
+    updateNetBalanceWithExpensesV86();
+  };
+
+  // Filter out [EXPENSE_V86] from regular Notices list
+  const _origRenderContentV86 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (_origRenderContentV86) _origRenderContentV86();
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox) {
+      const normalNotices = (notices || []).filter(n => {
+        const t = String(n.title || '');
+        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_') && !t.startsWith('[EXPENSE');
+      });
+      const nCnt = document.getElementById('notCount');
+      if (nCnt) nCnt.textContent = normalNotices.length;
+    }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V87: FILTER OUT ALL HIDDEN SYSTEM TAGS FROM NOTICES COUNT & LIST =====
+window.getRealNoticesList = function () {
+  return (notices || []).filter(n => {
+    if (!n) return false;
+    const t = String(n.title || '').trim();
+    if (!t || t.startsWith('[')) return false;
+    return true;
+  });
+};
+
+(function () {
+  const _origRenderContentV87 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (_origRenderContentV87) _origRenderContentV87();
+    const realList = getRealNoticesList();
+    const nCnt = document.getElementById('notCount');
+    if (nCnt) nCnt.textContent = realList.length;
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox) {
+      nBox.innerHTML = realList.length
+        ? realList.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
+    }
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V88 NATIVE TURBO: 60FPS ZERO-LAG & ZERO-BLINK ENGINE ===== */
+  html, body, button, a, input, select, textarea, .dash-tile, .class-card, .student-row, .side-item {
+    touch-action: manipulation;
+  }
+  .student-row, .info-item, .req-card {
+    content-visibility: auto;
+    contain-intrinsic-size: 64px;
+  }
+  /* Keep page transitions ultra-crisp, zero flash, zero layout jank */
+  .page.active {
+    animation: uccNativeSlide 0.14s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  @keyframes uccNativeSlide {
+    0%   { opacity: 1; transform: translate3d(8px, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+</style>
+<script>
+// ===== V88 NATIVE TURBO: SILENT ZERO-BLINK SYNC + SYSTEM DAY/NIGHT AUTO-SYNC =====
+(function () {
+  // 1. Auto-follow phone's system Day/Night theme if user hasn't manually overridden it
+  try {
+    if (!localStorage.getItem('ucc_day_night_v62') && typeof applyPaletteV62 === 'function') {
+      const curT = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+      applyPaletteV62(curT === 'premium_noir' ? 'emerald_clean' : curT, false);
+    }
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSysThemeChange = () => {
+        if (!localStorage.getItem('ucc_day_night_v62') && typeof applyPaletteV62 === 'function') {
+          const curT = localStorage.getItem('ucc_adm_theme') || 'emerald_clean';
+          applyPaletteV62(curT, false);
+        }
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onSysThemeChange);
+      else if (mq.addListener) mq.addListener(onSysThemeChange);
+    }
+  } catch (e) {}
+
+  // 2. Preserve scroll position & prevent any UI blink during background server sync
+  const _origRenderActiveV88 = window.renderActivePage;
+  window.renderActivePage = function (keepReceipt) {
+    const anyModalOpen = document.querySelector('.modal-bg.open, .rcpt-modal-bg.open, .sa-folder-modal-bg.open');
+    const ae = document.activeElement;
+    const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+    if (anyModalOpen || isTyping) return;
+    const prevY = window.scrollY || 0;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (_origRenderActiveV88) _origRenderActiveV88(keepReceipt);
+        if (Math.abs((window.scrollY || 0) - prevY) > 4) window.scrollTo(0, prevY);
+      });
+    } else {
+      if (_origRenderActiveV88) _origRenderActiveV88(keepReceipt);
+    }
   };
 })();
 </script>
