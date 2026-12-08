@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v89)</span>
-      <span class="side-pill">v89</span>
+      <span class="side-left">🔄 Force Refresh App (v90 PaySlip)</span>
+      <span class="side-pill">v90</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v89_true_zero_blink';
+    const UI_BUILD = 'ucc_teacher_v90_english_payslip';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=89').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=90').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -16031,6 +16031,586 @@ window.getRealNoticesList = function () {
     toast('⚡ Teacher Deleted.');
     fireParallelBgV89([{ action: 'deleteTeacher', id }]);
   };
+})();
+</script>
+
+
+<script>
+// ===== V90: PROFESSIONAL ENGLISH TEACHER PAY SLIP (WITH INSTITUTE LOGO, A4 PDF & PNG) =====
+(function () {
+  const EN_MONTHS = {
+    Oct_2026: 'October 2026', Nov_2026: 'November 2026', Dec_2026: 'December 2026',
+    Jan_2027: 'January 2027', Feb_2027: 'February 2027', Mar_2027: 'March 2027', Apr_2027: 'April 2027',
+    May_2027: 'May 2027', Jun_2027: 'June 2027', Jul_2027: 'July 2027', Aug_2027: 'August 2027',
+    Sep_2027: 'September 2027', Oct_2027: 'October 2027', Nov_2027: 'November 2027', Dec_2027: 'December 2027'
+  };
+
+  function enPayMonth(k) {
+    if (!k) return '-';
+    if (EN_MONTHS[k]) return EN_MONTHS[k];
+    const parts = String(k).split('_');
+    const map = { Jan:'January', Feb:'February', Mar:'March', Apr:'April', May:'May', Jun:'June', Jul:'July', Aug:'August', Sep:'September', Oct:'October', Nov:'November', Dec:'December' };
+    return parts.length === 2 ? `${map[parts[0]] || parts[0]} ${parts[1]}` : String(k).replace('_', ' ');
+  }
+
+  function amountToEnglishWords(num) {
+    const n = Math.floor(Math.max(0, Number(num) || 0));
+    if (n === 0) return 'Zero Rupees Only';
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    function twoDigits(x) {
+      if (x < 20) return ones[x];
+      return tens[Math.floor(x / 10)] + (x % 10 ? ' ' + ones[x % 10] : '');
+    }
+    function threeDigits(x) {
+      let s = '';
+      if (x >= 100) { s += ones[Math.floor(x / 100)] + ' Hundred'; x %= 100; if (x) s += ' '; }
+      if (x > 0) s += twoDigits(x);
+      return s;
+    }
+    let out = '', rem = n;
+    if (rem >= 100000) { out += threeDigits(Math.floor(rem / 100000)) + ' Lakh '; rem %= 100000; }
+    if (rem >= 1000) { out += threeDigits(Math.floor(rem / 1000)) + ' Thousand '; rem %= 1000; }
+    if (rem > 0) out += threeDigits(rem);
+    return out.trim() + ' Rupees Only';
+  }
+
+  function parseSalaryRemarksEn(remarks, netPaid, fixedSal) {
+    const r = String(remarks || '');
+    let basic = netPaid;
+    let bonus = 0;
+    let bonusNote = '';
+    let deduction = 0;
+    let deductNote = '';
+    let attNote = '';
+    let cleanNote = r;
+
+    const mBase = r.match(/(?:Gross|Base):\s*₹?\s*(\d+)/i);
+    if (mBase) basic = Number(mBase[1]) || netPaid;
+
+    const mExt = r.match(/(?:Extra|Bonus):\s*\+?₹?\s*(\d+)(?:\s*\(([^)]+)\))?/i);
+    if (mExt) {
+      bonus = Number(mExt[1]) || 0;
+      bonusNote = (mExt[2] || '').trim();
+    }
+
+    const mDed = r.match(/Deduction:\s*-?₹?\s*(\d+)(?:\s*\(([^)]+)\))?/i);
+    if (mDed) {
+      deduction = Number(mDed[1]) || 0;
+      deductNote = (mDed[2] || '').trim();
+    }
+
+    const mAtt = r.match(/(\d+\s*Days?|\d+\s*Reg[^•|]*)/i);
+    if (mAtt) attNote = mAtt[1].trim();
+
+    if (!mBase && (bonus > 0 || deduction > 0)) {
+      basic = Math.max(0, netPaid - bonus + deduction);
+    }
+    if (!r.trim()) cleanNote = 'Monthly Salary Disbursement';
+    return { basic, bonus, bonusNote, deduction, deductNote, attNote, cleanNote };
+  }
+
+  function loadLogoImageForSlip() {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = 'logo.png?v=4';
+    });
+  }
+
+  async function buildEnglishPaySlipCanvas(salObj) {
+    const tidU = String(salObj.teacherId || '').toUpperCase();
+    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU) || {};
+    const tName = salObj.teacherName || tObj.name || tidU;
+    const tMobile = tObj.mobile || '-';
+    const tSubjects = tObj.subjects || 'Academic Faculty';
+    const tFixed = Number(tObj.salary) || 0;
+    const netPaid = Number(salObj.amount) || 0;
+    const monthEn = enPayMonth(salObj.month);
+    const payDate = salObj.date || todayStr();
+    const slipNo = salObj.salaryId || ('UCC-PS-' + Date.now().toString().slice(-6));
+    const statusEn = String(salObj.status || 'PENDING').toUpperCase() === 'ACCEPTED' ? 'ACCEPTED & VERIFIED' : 'DISBURSED';
+    const paidBy = salObj.paidBy || 'Prolay Sannigrahi (Director)';
+    const breakdown = parseSalaryRemarksEn(salObj.remarks, netPaid, tFixed);
+    const grossEarnings = breakdown.basic + breakdown.bonus;
+
+    const logoImg = await loadLogoImageForSlip();
+
+    const W = 1240, H = 1754; // Crisp A4 150 DPI
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+
+    // Pure white executive paper background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Double executive border (Navy + Gold)
+    ctx.strokeStyle = '#061121';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(34, 34, W - 68, H - 68);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(46, 46, W - 92, H - 92);
+
+    // Subtle diagonal watermark in center
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + 60);
+    ctx.rotate(-0.42);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.032)';
+    ctx.font = '800 96px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('U.C.C INSTITUTE', 0, 0);
+    ctx.restore();
+
+    // Top Executive Navy Header Banner
+    const bx = 46, by = 46, bw = W - 92, bh = 215;
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(bx, by + bh, bw, 7);
+
+    // Circular Logo on Left
+    const logoCx = bx + 108, logoCy = by + 108, logoR = 72;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, logoR + 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4af37';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, logoR, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+    if (logoImg) {
+      ctx.drawImage(logoImg, logoCx - logoR, logoCy - logoR, logoR * 2, logoR * 2);
+    } else {
+      ctx.fillStyle = '#061121';
+      ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('U.C.C', logoCx, logoCy + 11);
+    }
+    ctx.restore();
+
+    // Institute Title & Address in English
+    const tx = bx + 206;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fae094';
+    ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('U.C.C INSTITUTE', tx, by + 72);
+
+    ctx.fillStyle = '#d4af37';
+    ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LEARN  •  GROW  •  SUCCEED', tx, by + 104);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 17.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Penchakola, Raipur, Bankura, West Bengal', tx, by + 142);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 16.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Contact: +91 8016972121 / +91 8159980707', tx, by + 174);
+
+    // Document Title Pill: OFFICIAL SALARY PAY SLIP
+    const pillW = 470, pillH = 48, pillX = (W - pillW) / 2, pillY = by + bh + 28;
+    ctx.fillStyle = '#fef9e7';
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(pillX, pillY, pillW, pillH);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#061121';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('OFFICIAL SALARY PAY SLIP', W / 2, pillY + 32);
+
+    // Metadata Row (Pay Slip No, Pay Period, Issue Date)
+    const M = 76;
+    const CW = W - M * 2;
+    let y = pillY + pillH + 26;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(M, y, CW, 56);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(M, y, CW, 56);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 15.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Pay Slip No:', M + 16, y + 34);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 16.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(slipNo, M + 115, y + 34);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f766e';
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('PAY PERIOD: ' + monthEn.toUpperCase(), W / 2, y + 35);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 15.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Date: ', W - M - 125, y + 34);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 16.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(payDate, W - M - 16, y + 34);
+
+    // Employee / Faculty Details Box
+    y += 80;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(M, y, CW, 42);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fae094';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('FACULTY / EMPLOYEE DETAILS', M + 16, y + 27);
+
+    y += 42;
+    const empBoxH = 176;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(M, y, CW, empBoxH);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(M, y, CW, empBoxH);
+
+    // Vertical divider in employee box
+    ctx.beginPath();
+    ctx.moveTo(M + CW / 2, y);
+    ctx.lineTo(M + CW / 2, y + empBoxH);
+    ctx.stroke();
+
+    const empLeft = [
+      ['Faculty Name:', tName],
+      ['Faculty ID:', tidU],
+      ['Designation / Sub:', tSubjects]
+    ];
+    const empRight = [
+      ['Mobile Number:', tMobile],
+      ['Fixed Monthly Pay:', tFixed > 0 ? 'Rs. ' + tFixed + '/-' : 'As Applicable'],
+      ['Payment Status:', statusEn]
+    ];
+
+    empLeft.forEach(([lbl, val], i) => {
+      const ry = y + 40 + i * 52;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(lbl, M + 18, ry);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 17.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(String(val).slice(0, 26), M + 185, ry);
+    });
+
+    empRight.forEach(([lbl, val], i) => {
+      const ry = y + 40 + i * 52;
+      const rx = M + CW / 2 + 20;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(lbl, rx, ry);
+      ctx.fillStyle = i === 2 ? '#047857' : '#0f172a';
+      ctx.font = '800 17.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(String(val).slice(0, 25), rx + 178, ry);
+    });
+
+    // Earnings & Deductions Side-by-Side Table
+    y += empBoxH + 34;
+    const halfW = (CW - 18) / 2;
+    const earnX = M;
+    const dedX = M + halfW + 18;
+
+    // Table Headers
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(earnX, y, halfW, 44);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('EARNINGS', earnX + 16, y + 28);
+    ctx.textAlign = 'right';
+    ctx.fillText('AMOUNT (INR)', earnX + halfW - 16, y + 28);
+
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(dedX, y, halfW, 44);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('DEDUCTIONS', dedX + 16, y + 28);
+    ctx.textAlign = 'right';
+    ctx.fillText('AMOUNT (INR)', dedX + halfW - 16, y + 28);
+
+    y += 44;
+    const tblBodyH = 220;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(earnX, y, halfW, tblBodyH);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeRect(earnX, y, halfW, tblBodyH);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dedX, y, halfW, tblBodyH);
+    ctx.strokeRect(dedX, y, halfW, tblBodyH);
+
+    const earnRows = [
+      ['Basic / Duty Salary', 'Rs. ' + breakdown.basic + '/-'],
+      [breakdown.bonusNote ? `Extra / Bonus (${breakdown.bonusNote})` : 'Extra Class / Bonus', breakdown.bonus > 0 ? 'Rs. ' + breakdown.bonus + '/-' : 'Rs. 0/-'],
+      ['Attendance / Duty Note', breakdown.attNote || 'Regular Duty']
+    ];
+    const dedRows = [
+      [breakdown.deductNote ? `Deduction (${breakdown.deductNote})` : 'Leave / Late Deduction', breakdown.deduction > 0 ? 'Rs. ' + breakdown.deduction + '/-' : 'Rs. 0/-'],
+      ['Advance Adjustment', 'Rs. 0/-'],
+      ['Other Deductions', 'Rs. 0/-']
+    ];
+
+    earnRows.forEach(([lbl, val], i) => {
+      const ry = y + 44 + i * 62;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(String(lbl).slice(0, 30), earnX + 16, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 16.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(val, earnX + halfW - 16, ry);
+      if (i < 2) {
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.moveTo(earnX + 12, ry + 22); ctx.lineTo(earnX + halfW - 12, ry + 22); ctx.stroke();
+      }
+    });
+
+    dedRows.forEach(([lbl, val], i) => {
+      const ry = y + 44 + i * 62;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(String(lbl).slice(0, 30), dedX + 16, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = breakdown.deduction > 0 && i === 0 ? '#dc2626' : '#0f172a';
+      ctx.font = '700 16.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(val, dedX + halfW - 16, ry);
+      if (i < 2) {
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.moveTo(dedX + 12, ry + 22); ctx.lineTo(dedX + halfW - 12, ry + 22); ctx.stroke();
+      }
+    });
+
+    // Gross Earnings & Total Deductions Row
+    y += tblBodyH;
+    ctx.fillStyle = '#f0fdfa';
+    ctx.fillRect(earnX, y, halfW, 46);
+    ctx.strokeStyle = '#0f766e';
+    ctx.strokeRect(earnX, y, halfW, 46);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0f766e';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('GROSS EARNINGS', earnX + 16, y + 30);
+    ctx.textAlign = 'right';
+    ctx.fillText('Rs. ' + grossEarnings + '/-', earnX + halfW - 16, y + 30);
+
+    ctx.fillStyle = '#fef2f2';
+    ctx.fillRect(dedX, y, halfW, 46);
+    ctx.strokeStyle = '#991b1b';
+    ctx.strokeRect(dedX, y, halfW, 46);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#991b1b';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('TOTAL DEDUCTIONS', dedX + 16, y + 30);
+    ctx.textAlign = 'right';
+    ctx.fillText('Rs. ' + breakdown.deduction + '/-', dedX + halfW - 16, y + 30);
+
+    // Highlighted Net Payable Banner
+    y += 74;
+    ctx.fillStyle = '#061121';
+    ctx.fillRect(M, y, CW, 84);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(M, y, CW, 84);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fae094';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('NET SALARY PAID', M + 22, y + 38);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('In Words: ' + amountToEnglishWords(netPaid), M + 22, y + 66);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#34d399';
+    ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Rs. ' + netPaid + '/-', W - M - 22, y + 54);
+
+    // Remarks Box
+    y += 110;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(M, y, CW, 52);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(M, y, CW, 52);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 15.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Remarks / Reference: ', M + 16, y + 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '600 15.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(String(breakdown.cleanNote).slice(0, 72), M + 195, y + 32);
+
+    // Dual Signature Block (Employee Signature on Left, Authorized Signature on Right)
+    y += 165;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+
+    // Left: Employee Signature
+    ctx.beginPath();
+    ctx.moveTo(M + 20, y);
+    ctx.lineTo(M + 330, y);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(tName, M + 175, y + 28);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 14.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Faculty / Receiver Signature', M + 175, y + 52);
+
+    // Right: Authorized Signatory
+    ctx.beginPath();
+    ctx.moveTo(W - M - 330, y);
+    ctx.lineTo(W - M - 20, y);
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(paidBy, W - M - 175, y + 28);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 14.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Authorized Signatory • U.C.C Institute', W - M - 175, y + 52);
+
+    // Executive Footer
+    const fy = H - 82;
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(M, fy - 18);
+    ctx.lineTo(W - M, fy - 18);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 14.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('This is an official computer-generated salary pay slip issued by U.C.C Institute, Penchakola, Raipur, Bankura.', W / 2, fy + 8);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('For verification & queries: +91 8016972121 / +91 8159980707  •  Learn • Grow • Succeed', W / 2, fy + 32);
+
+    return { canvas: c, tidU, tName, monthEn };
+  }
+
+  window.downloadTeacherPaySlipPdf = async function (salaryId, format = 'pdf') {
+    const salObj = (salaryLog || []).find(x => String(x.salaryId) === String(salaryId));
+    if (!salObj) { toast('Pay slip record not found!'); return; }
+    toast('📄 Generating Official Pay Slip...');
+    try {
+      const { canvas, tidU, monthEn } = await buildEnglishPaySlipCanvas(salObj);
+      const safeMonth = monthEn.replace(/\s+/g, '_');
+      if (format === 'png') {
+        const a = document.createElement('a');
+        a.download = `UCC_PaySlip_${tidU}_${safeMonth}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        toast('✅ Pay Slip PNG Downloaded!');
+        return;
+      }
+      if (typeof ensureJsPdfLoaded === 'function') await ensureJsPdfLoaded();
+      if (window.jspdf && window.jspdf.jsPDF) {
+        const doc = new window.jspdf.jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+        const pdfW = doc.internal.pageSize.getWidth();
+        const pdfH = doc.internal.pageSize.getHeight();
+        doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfW, pdfH);
+        doc.save(`UCC_PaySlip_${tidU}_${safeMonth}.pdf`);
+        toast('✅ Official Pay Slip PDF Downloaded!');
+      } else {
+        const a = document.createElement('a');
+        a.download = `UCC_PaySlip_${tidU}_${safeMonth}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        toast('✅ Pay Slip Image Downloaded!');
+      }
+    } catch (err) {
+      console.error(err);
+      toast('Error generating pay slip!');
+    }
+  };
+
+  window.downloadLatestTeacherPaySlip = function () {
+    if (!salaryLog || !salaryLog.length) { toast('No salary record found!'); return; }
+    const last = salaryLog[salaryLog.length - 1];
+    if (last && last.salaryId) downloadTeacherPaySlipPdf(last.salaryId, 'pdf');
+  };
+
+  // Inject "Pay Slip PDF" button into Super Admin Salary History, Teacher My Salary, and Pay Done Banner
+  const _origRenderSaV90 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV90) _origRenderSaV90();
+    const logBox = document.getElementById('saSalaryLogList');
+    if (logBox && Array.isArray(salaryLog) && salaryLog.length) {
+      const editOn = (typeof isSuperEditMode === 'function') && isSuperEditMode();
+      logBox.innerHTML = salaryLog.slice().reverse().slice(0, 40).map(l => {
+        const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+        return `
+        <div class="info-item" style="font-size:12.5px;align-items:flex-start;">
+          <div style="flex:1;min-width:0;padding-right:8px;">
+            <strong>${l.teacherName}</strong> <span style="color:var(--muted);">(${l.teacherId})</span><br>
+            <span style="color:var(--muted);font-size:11px;">${enPayMonth(l.month)} • ${l.date} ${l.time || ''}${l.remarks ? ' • ' + l.remarks : ''}</span><br>
+            <span class="${acc ? 'badge-ok' : 'badge-due'}" style="display:inline-block;margin-top:4px;font-size:10px;padding:2px 8px;">${acc ? '✅ Accepted' : '⏳ Pending'}</span>
+          </div>
+          <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;">
+            <div style="font-weight:800;color:var(--danger);font-size:14px;">- ₹${l.amount}</div>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:5px 9px;" onclick="downloadTeacherPaySlipPdf('${l.salaryId}','pdf')">🧾 Pay Slip</button>
+              ${editOn ? `<button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);padding:5px 8px;" onclick="superDeleteSalaryEntry('${l.salaryId}')">🗑️</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  };
+
+  const _origRenderMySalV90 = window.renderMySalary;
+  window.renderMySalary = function () {
+    if (_origRenderMySalV90) _origRenderMySalV90();
+    const u = getCurrentUserObj();
+    const listBox = document.getElementById('mySalaryList');
+    if (!u || !listBox) return;
+    const myLogs = (salaryLog || []).filter(l => String(l.teacherId || '').toUpperCase() === String(u.id || '').toUpperCase());
+    if (!myLogs.length) return;
+    listBox.innerHTML = myLogs.slice().reverse().map(l => {
+      const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+      return `
+      <div class="info-item" style="font-size:12.5px;align-items:flex-start;">
+        <div style="flex:1;min-width:0;padding-right:8px;">
+          <strong>${enPayMonth(l.month)}</strong> • <span style="color:var(--success);font-weight:800;">₹${l.amount}</span>${l.remarks ? ` <span style="color:var(--accent-light);font-size:11px;">(${l.remarks})</span>` : ''}<br>
+          <span style="color:var(--muted);font-size:11px;">${l.date} ${l.time || ''} • Paid by ${l.paidBy || 'Admin'}</span><br>
+          <span class="${acc ? 'badge-ok' : 'badge-due'}" style="display:inline-block;margin-top:4px;font-size:10px;padding:2px 8px;">${acc ? '✅ Accepted' : '⏳ Pending Accept'}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+          <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:6px 10px;" onclick="downloadTeacherPaySlipPdf('${l.salaryId}','pdf')">🧾 Pay Slip</button>
+          ${!acc ? `<button type="button" class="btn-sm" style="background:var(--success);color:#061121;padding:6px 10px;" onclick="acceptSalaryUI('${l.salaryId}', this)">Accept</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  };
+
+  // Also add "Download Pay Slip PDF" button inside Pay Salary confirmation bar
+  const spDoneBar = document.getElementById('spDoneBar');
+  if (spDoneBar && !document.getElementById('spDoneSlipBtn')) {
+    const slipBtn = document.createElement('button');
+    slipBtn.id = 'spDoneSlipBtn';
+    slipBtn.type = 'button';
+    slipBtn.className = 'btn btn-accent';
+    slipBtn.style.cssText = 'margin-bottom:8px;padding:10px;font-size:13px;';
+    slipBtn.textContent = '🧾 Download Official Pay Slip (PDF)';
+    slipBtn.onclick = downloadLatestTeacherPaySlip;
+    const waLink = document.getElementById('spDoneWaLink');
+    spDoneBar.insertBefore(slipBtn, waLink || null);
+  }
 })();
 </script>
 
