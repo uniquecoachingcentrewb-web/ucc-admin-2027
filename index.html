@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v90 PaySlip)</span>
-      <span class="side-pill">v90</span>
+      <span class="side-left">🔄 Force Refresh App (v91)</span>
+      <span class="side-pill">v91</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1358,7 +1358,7 @@
       <div class="card-title">➕ Add New Teacher</div>
       <form id="addTeacherForm" onsubmit="addNewTeacher(event)">
         <div class="row-2">
-          <div class="form-group"><label>Teacher ID *</label><input type="text" id="ntId" required placeholder="e.g. T02"></div>
+          <div class="form-group"><label>Teacher ID (Auto Next) *</label><input type="text" id="ntId" required placeholder="Auto: T02"></div>
           <div class="form-group"><label>PIN / Password *</label><input type="text" id="ntPin" required placeholder="e.g. 1111"></div>
         </div>
         <div class="row-2">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v90_english_payslip';
+    const UI_BUILD = 'ucc_teacher_v91_auto_tid_no_dup';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=90').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=91').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -16122,7 +16122,8 @@ window.getRealNoticesList = function () {
 
   async function buildEnglishPaySlipCanvas(salObj) {
     const tidU = String(salObj.teacherId || '').toUpperCase();
-    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU) || {};
+    const _cu90 = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU) || (_cu90 && String(_cu90.id || '').toUpperCase() === tidU ? _cu90 : {});
     const tName = salObj.teacherName || tObj.name || tidU;
     const tMobile = tObj.mobile || '-';
     const tSubjects = tObj.subjects || 'Academic Faculty';
@@ -16610,6 +16611,225 @@ window.getRealNoticesList = function () {
     slipBtn.onclick = downloadLatestTeacherPaySlip;
     const waLink = document.getElementById('spDoneWaLink');
     spDoneBar.insertBefore(slipBtn, waLink || null);
+  }
+})();
+</script>
+
+
+<script>
+// ===== V91: AUTO NEXT TEACHER ID (T01->T02->T03) + STRICT DUPLICATE ID / NAME / MOBILE BLOCKER =====
+(function () {
+  function normNameV91(str) {
+    return String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+  function normMobV91(str) {
+    const d = String(str || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : '';
+  }
+
+  window.getNextTeacherIdV91 = function () {
+    const list = Array.isArray(teachersList) ? teachersList : [];
+    const usedIds = new Set(list.map(t => String((t && t.id) || '').trim().toUpperCase()).filter(Boolean));
+    let maxN = 0;
+    usedIds.forEach(uid => {
+      const m = uid.match(/^T(\d+)$/i);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    let nextN = maxN + 1;
+    let cand = 'T' + String(nextN).padStart(2, '0');
+    while (usedIds.has(cand)) {
+      nextN++;
+      cand = 'T' + String(nextN).padStart(2, '0');
+    }
+    return cand;
+  };
+
+  window.checkTeacherDuplicateV91 = function ({ id, name, mobile }) {
+    const list = Array.isArray(teachersList) ? teachersList : [];
+    const idU = String(id || '').trim().toUpperCase();
+    const nmN = normNameV91(name);
+    const mob10 = normMobV91(mobile);
+
+    if (idU) {
+      const dupId = list.find(t => String((t && t.id) || '').trim().toUpperCase() === idU);
+      if (dupId) {
+        const nextSuggested = getNextTeacherIdV91();
+        return {
+          ok: false,
+          field: 'id',
+          message: `⛔ এই Teacher ID (${dupId.id}) আগেই "${dupId.name}"-এর নামে তৈরি আছে! একই ID দিয়ে নতুন টিচার বানানো যাবে না। (পরবর্তী অটো ID: ${nextSuggested})`
+        };
+      }
+    }
+    if (nmN) {
+      const dupName = list.find(t => normNameV91(t && t.name) === nmN);
+      if (dupName) {
+        return {
+          ok: false,
+          field: 'name',
+          message: `⛔ "${dupName.name}" নামে আগেই টিচার আইডি (${dupName.id}) তৈরি আছে! একই নামে আরেকটি আইডি তৈরি করা যাবে না।`
+        };
+      }
+    }
+    if (mob10) {
+      const dupMob = list.find(t => normMobV91(t && t.mobile) === mob10);
+      if (dupMob) {
+        return {
+          ok: false,
+          field: 'mobile',
+          message: `⛔ এই মোবাইল নম্বর (${mob10}) দিয়ে আগেই টিচার আইডি (${dupMob.id} - ${dupMob.name}) তৈরি আছে!`
+        };
+      }
+    }
+    return { ok: true };
+  };
+
+  function ensureDupWarnBoxV91() {
+    const form = document.getElementById('addTeacherForm');
+    if (!form) return null;
+    let box = document.getElementById('ntDupWarnBoxV91');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ntDupWarnBoxV91';
+      box.style.cssText = 'display:none;background:var(--danger-soft);color:var(--danger);border:1.5px solid var(--danger);padding:10px 12px;border-radius:12px;font-size:12.5px;font-weight:800;margin-bottom:11px;line-height:1.45;';
+      const btn = document.getElementById('ntSaveBtn');
+      if (btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
+      else form.appendChild(box);
+    }
+    return box;
+  }
+
+  function validateAddTeacherLiveV91() {
+    const idEl = document.getElementById('ntId');
+    const nameEl = document.getElementById('ntName');
+    const mobEl = document.getElementById('ntMob');
+    const btn = document.getElementById('ntSaveBtn');
+    const box = ensureDupWarnBoxV91();
+    if (!idEl || !nameEl) return { ok: true };
+
+    const chk = checkTeacherDuplicateV91({
+      id: idEl.value,
+      name: nameEl.value,
+      mobile: mobEl ? mobEl.value : ''
+    });
+
+    if (!chk.ok) {
+      if (box) { box.textContent = chk.message; box.style.display = 'block'; }
+      if (btn) { btn.disabled = true; btn.textContent = '⛔ Duplicate ID / Name Blocked'; }
+    } else {
+      if (box) { box.style.display = 'none'; box.textContent = ''; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Save New Teacher'; }
+    }
+    return chk;
+  }
+
+  window.fillAutoTeacherIdV91 = function (force = false) {
+    const idEl = document.getElementById('ntId');
+    if (!idEl) return;
+    const curVal = idEl.value.trim().toUpperCase();
+    const curExists = curVal && (teachersList || []).some(t => String((t && t.id) || '').trim().toUpperCase() === curVal);
+    if (force || !curVal || curExists) {
+      idEl.value = getNextTeacherIdV91();
+    }
+    validateAddTeacherLiveV91();
+  };
+
+  function bindAddTeacherLiveListenersV91() {
+    ['ntId', 'ntName', 'ntMob'].forEach(elId => {
+      const el = document.getElementById(elId);
+      if (el && el.dataset.v91Bound !== '1') {
+        el.dataset.v91Bound = '1';
+        el.addEventListener('input', validateAddTeacherLiveV91);
+        el.addEventListener('blur', validateAddTeacherLiveV91);
+      }
+    });
+  }
+
+  // 1. Wrap Super Admin addNewTeacher with strict duplicate check + auto-fill next ID after save
+  const _origAddNewTeacherV91 = window.addNewTeacher;
+  window.addNewTeacher = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const idEl = document.getElementById('ntId');
+    const nameEl = document.getElementById('ntName');
+    const mobEl = document.getElementById('ntMob');
+    if (!idEl || !nameEl) return;
+
+    // Auto-fill if empty
+    if (!idEl.value.trim()) idEl.value = getNextTeacherIdV91();
+
+    const chk = validateAddTeacherLiveV91();
+    if (!chk.ok) {
+      toast(chk.message);
+      alert(chk.message);
+      return;
+    }
+
+    if (_origAddNewTeacherV91) _origAddNewTeacherV91(e);
+
+    // Immediately auto-fill next sequential ID (e.g. T02 -> T03) right after form resets
+    setTimeout(() => {
+      fillAutoTeacherIdV91(true);
+    }, 25);
+  };
+
+  // 2. Wrap New Teacher Sign Up to also block duplicate Name (in addition to duplicate Mobile)
+  const _origSignupV91 = window.handleNewTeacherSignupV72;
+  window.handleNewTeacherSignupV72 = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const name = (document.getElementById('tsName') && document.getElementById('tsName').value.trim()) || '';
+    const mob = (document.getElementById('tsMob') && document.getElementById('tsMob').value) || '';
+    const errEl = document.getElementById('loginErr');
+
+    const chk = checkTeacherDuplicateV91({ id: '', name, mobile: mob });
+    if (!chk.ok) {
+      if (errEl) {
+        errEl.textContent = chk.message;
+        errEl.style.display = 'block';
+      }
+      toast(chk.message);
+      return;
+    }
+    if (_origSignupV91) return _origSignupV91(e);
+  };
+
+  // 3. Auto-fill next Teacher ID whenever "+ Add New Teacher" section or Super Admin renders
+  const _origOpenPaySecV91 = window.openPayrollSectionV58;
+  window.openPayrollSectionV58 = function (tab) {
+    if (_origOpenPaySecV91) _origOpenPaySecV91(tab);
+    if (tab === 'add') {
+      bindAddTeacherLiveListenersV91();
+      fillAutoTeacherIdV91(true);
+    }
+  };
+
+  const _origSwitchPayTabV91 = window.switchSaPayrollTab;
+  window.switchSaPayrollTab = function (tab) {
+    if (_origSwitchPayTabV91) _origSwitchPayTabV91(tab);
+    if (tab === 'add') {
+      bindAddTeacherLiveListenersV91();
+      fillAutoTeacherIdV91(true);
+    }
+  };
+
+  const _origRenderSaV91 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV91) _origRenderSaV91();
+    bindAddTeacherLiveListenersV91();
+    const ae = document.activeElement;
+    if (!ae || ae.id !== 'ntId') {
+      fillAutoTeacherIdV91(false);
+    }
+  };
+
+  // Initial setup
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      bindAddTeacherLiveListenersV91();
+      fillAutoTeacherIdV91(false);
+    });
+  } else {
+    bindAddTeacherLiveListenersV91();
+    fillAutoTeacherIdV91(false);
   }
 })();
 </script>
