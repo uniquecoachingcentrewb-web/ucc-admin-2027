@@ -836,8 +836,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v91)</span>
-      <span class="side-pill">v91</span>
+      <span class="side-left">🔄 Force Refresh App (v95)</span>
+      <span class="side-pill">v95</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1778,7 +1778,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v91_auto_tid_no_dup';
+    const UI_BUILD = 'ucc_teacher_v95_del_exp_pdf';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2073,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=91').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=95').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -2564,7 +2564,7 @@
       (d.paymentLog || []).length, lastPay,
       (d.onlineRequests || []).filter(r => r.status === 'Pending').length,
       (d.absentLog || []).length,
-      (d.notices || []).length,
+      (d.notices || []).length, ((d.notices && d.notices.length) ? (d.notices[d.notices.length - 1].id || '') : ''),
       (d.classesContent || []).length,
       d.dueLock || 'ON',
       d.totalCollection || 0,
@@ -4263,6 +4263,7 @@
 
   function renderUccA4Pdf({ fileName, title, subtitle, metaLeft, metaRight, kpis = [], sections = [], signName }) {
     toast('📄 PDF তৈরি হচ্ছে...');
+    (typeof ensureJsPdfLoaded === 'function' ? ensureJsPdfLoaded() : Promise.resolve(true)).then(() => {
     setTimeout(() => {
       try {
         const W = 1240, H = 1754; // A4 at 150 DPI
@@ -4572,6 +4573,7 @@
         toast('PDF তৈরি করতে সমস্যা হয়েছে!');
       }
     }, 60);
+    });
   }
 
   // 1. HISAB & COLLECTION PDF (কে কত টাকা দিয়েছে)
@@ -16831,6 +16833,1301 @@ window.getRealNoticesList = function () {
     bindAddTeacherLiveListenersV91();
     fillAutoTeacherIdV91(false);
   }
+})();
+</script>
+
+
+
+
+<script>
+// ===== V93: SUPER-FAST TWO-WAY TEACHER ID PHOTO UPLOAD & LIVE SYNC (TEACHER <-> SUPER ADMIN) =====
+(function () {
+  const TAG_PHOTO = '[TCH_PHOTO_V45]';
+  const LS_PHOTOS = 'ucc_tch_photos_v45';
+  const LS_TS = 'ucc_tch_photos_ts_v93';
+  const LS_META = 'ucc_tch_photos_meta_v93';
+  const LS_PENDING = 'ucc_tch_photos_pending_v93';
+
+  function readJsonLS(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch (e) { return fallback; }
+  }
+
+  function resolveAllTeacherPhotosV93() {
+    const locPhotos = readJsonLS(LS_PHOTOS, {});
+    const locTs = readJsonLS(LS_TS, {});
+    const locMeta = readJsonLS(LS_META, {});
+
+    const srvPhotos = {};
+    const srvTs = {};
+    const srvMeta = {};
+
+    (notices || []).forEach((n, idx) => {
+      if (!n || !String(n.title || '').startsWith(TAG_PHOTO)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && obj.photo) {
+          const tidU = String(obj.teacherId).toUpperCase();
+          const tVal = Number(obj.ts) || (idx + 1);
+          if (!srvTs[tidU] || tVal >= srvTs[tidU]) {
+            srvPhotos[tidU] = obj.photo;
+            srvTs[tidU] = tVal;
+            srvMeta[tidU] = {
+              ts: tVal,
+              by: obj.by || '',
+              byRole: obj.byRole || '',
+              noticeId: n.id || ''
+            };
+          }
+        }
+      } catch (e) {}
+    });
+
+    const merged = {};
+    const mergedMeta = {};
+    const allIds = new Set([...Object.keys(locPhotos), ...Object.keys(srvPhotos)]);
+    let cacheDirty = false;
+
+    allIds.forEach(rawId => {
+      const tidU = String(rawId || '').toUpperCase();
+      if (!tidU) return;
+      const lp = locPhotos[tidU] || '';
+      const lt = Number(locTs[tidU]) || 0;
+      const sp = srvPhotos[tidU] || '';
+      const st = Number(srvTs[tidU]) || 0;
+
+      if (sp && (!lp || st >= lt)) {
+        merged[tidU] = sp;
+        mergedMeta[tidU] = srvMeta[tidU] || { ts: st, by: '', byRole: '' };
+        if (lp !== sp || lt !== st) {
+          locPhotos[tidU] = sp;
+          locTs[tidU] = st;
+          locMeta[tidU] = mergedMeta[tidU];
+          cacheDirty = true;
+        }
+      } else if (lp) {
+        merged[tidU] = lp;
+        mergedMeta[tidU] = locMeta[tidU] || { ts: lt, by: '', byRole: '' };
+      }
+    });
+
+    if (cacheDirty) {
+      try {
+        localStorage.setItem(LS_PHOTOS, JSON.stringify(locPhotos));
+        localStorage.setItem(LS_TS, JSON.stringify(locTs));
+        localStorage.setItem(LS_META, JSON.stringify(locMeta));
+      } catch (e) {}
+    }
+
+    return { photos: merged, meta: mergedMeta };
+  }
+
+  // Expose globally so v53, v54, v68 & ID Card PNG/Print ALWAYS get the latest synced photo!
+  window.getTeacherPhotoV45 = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    if (!tidU) return '';
+    const { photos } = resolveAllTeacherPhotosV93();
+    return photos[tidU] || localStorage.getItem('ucc_tch_photo_' + tidU) || '';
+  };
+
+  window.getTeacherPhotoMetaV93 = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    if (!tidU) return null;
+    const { meta } = resolveAllTeacherPhotosV93();
+    return meta[tidU] || null;
+  };
+
+  function saveTeacherPhotoInstantV93(tidU, dataUrl, ts, byName, byRole) {
+    const locPhotos = readJsonLS(LS_PHOTOS, {});
+    const locTs = readJsonLS(LS_TS, {});
+    const locMeta = readJsonLS(LS_META, {});
+    locPhotos[tidU] = dataUrl;
+    locTs[tidU] = ts;
+    locMeta[tidU] = { ts, by: byName, byRole };
+    try {
+      localStorage.setItem(LS_PHOTOS, JSON.stringify(locPhotos));
+      localStorage.setItem(LS_TS, JSON.stringify(locTs));
+      localStorage.setItem(LS_META, JSON.stringify(locMeta));
+      localStorage.setItem('ucc_tch_photo_' + tidU, dataUrl);
+    } catch (e) {}
+
+    // Update in-memory notices immediately so every screen sees it at 0ms
+    if (Array.isArray(notices)) {
+      notices.push({
+        id: 'LOCAL_PHOTO_' + tidU + '_' + ts,
+        date: todayStr(),
+        targetClass: 'ALL',
+        title: `${TAG_PHOTO} ${tidU}`,
+        message: JSON.stringify({ teacherId: tidU, photo: dataUrl, ts, by: byName, byRole }),
+        link: ''
+      });
+    }
+  }
+
+  // Fast portrait-aware square compression (crisp face crop + tiny ~8-12KB JPEG for instant Sheet sync)
+  function compressTeacherPhotoV93(file, cb) {
+    const reader = new FileReader();
+    reader.onerror = function () { toast('ছবি পড়া যায়নি! অন্য ছবি বেছে নিন।'); };
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onerror = function () { toast('সঠিক ছবি (JPG/PNG) সিলেক্ট করুন!'); };
+      img.onload = function () {
+        const minSide = Math.min(img.width, img.height);
+        const sx = Math.round((img.width - minSide) / 2);
+        // Slightly upper crop for portrait photos so head/face is perfectly framed
+        const sy = img.height > img.width
+          ? Math.round((img.height - minSide) * 0.22)
+          : Math.round((img.height - minSide) / 2);
+
+        function encode(size, qual) {
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          return c.toDataURL('image/jpeg', qual);
+        }
+
+        let out = encode(220, 0.76);
+        if (out.length > 16000) out = encode(200, 0.65);
+        if (out.length > 15000) out = encode(180, 0.56);
+        if (out.length > 15000) out = encode(150, 0.48);
+        cb(out);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function pushTeacherPhotoToServerV93(tidU, dataUrl, ts, byName, byRole) {
+    const payloadObj = { teacherId: tidU, photo: dataUrl, ts, by: byName, byRole };
+
+    // Remember older server notice IDs for this teacher so we can clean duplicates after saving
+    const oldNoticeIds = (notices || [])
+      .filter(n => {
+        if (!n || !n.id || String(n.id).startsWith('LOCAL_PHOTO_')) return false;
+        const t = String(n.title || '').trim();
+        return t === `${TAG_PHOTO} ${tidU}` || (t.startsWith(TAG_PHOTO) && String(n.message || '').includes(`"${tidU}"`));
+      })
+      .map(n => n.id);
+
+    if (!navigator.onLine) {
+      const pend = readJsonLS(LS_PENDING, {});
+      pend[tidU] = payloadObj;
+      localStorage.setItem(LS_PENDING, JSON.stringify(pend));
+      toast('📷 ছবি সেভ হয়েছে! ইন্টারনেট অন হলেই অটো সিঙ্ক হবে।');
+      return;
+    }
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${TAG_PHOTO} ${tidU}`,
+          message: JSON.stringify(payloadObj),
+          link: ''
+        })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok') {
+        // Clear pending entry if any
+        const pend = readJsonLS(LS_PENDING, {});
+        if (pend[tidU]) {
+          delete pend[tidU];
+          localStorage.setItem(LS_PENDING, JSON.stringify(pend));
+        }
+        applyServerPayload(data, true);
+        toast('✅ ছবি সার্ভারে সিঙ্ক হয়েছে! এখন অ্যাডমিন ও টিচার দুজনেই দেখতে পারবেন।');
+
+        // Silently delete older photo notices for this teacher to keep Sheet super fast
+        if (oldNoticeIds.length) {
+          oldNoticeIds.forEach(oldId => {
+            fetch(API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'deleteNotice', id: oldId })
+            }).catch(() => {});
+          });
+        }
+      } else {
+        const pend = readJsonLS(LS_PENDING, {});
+        pend[tidU] = payloadObj;
+        localStorage.setItem(LS_PENDING, JSON.stringify(pend));
+        toast('⚠️ ছবি লোকালি সেভ হয়েছে — পরের Sync-এ আপলোড হবে।');
+      }
+    } catch (err) {
+      const pend = readJsonLS(LS_PENDING, {});
+      pend[tidU] = payloadObj;
+      localStorage.setItem(LS_PENDING, JSON.stringify(pend));
+      toast('⚠️ নেটওয়ার্ক স্লো — ছবি লোকালি সেভ হয়েছে, পরে অটো সিঙ্ক হবে।');
+    }
+  }
+
+  function flushPendingTeacherPhotosV93() {
+    if (!navigator.onLine) return;
+    const pend = readJsonLS(LS_PENDING, {});
+    const ids = Object.keys(pend);
+    if (!ids.length) return;
+    ids.forEach(tidU => {
+      const p = pend[tidU];
+      if (p && p.photo) {
+        pushTeacherPhotoToServerV93(tidU, p.photo, p.ts || Date.now(), p.by || '', p.byRole || '');
+      }
+    });
+  }
+  window.addEventListener('online', () => setTimeout(flushPendingTeacherPhotosV93, 800));
+
+  function refreshPhotoViewsNowV93(tidU) {
+    const proModal = document.getElementById('v53ProIdModal');
+    if (proModal && proModal.classList.contains('open') && typeof window.openMyTeacherQrModal === 'function') {
+      window.openMyTeacherQrModal();
+    }
+    const fileModal = document.getElementById('v54TeacherFileModal');
+    if (fileModal && fileModal.classList.contains('open') && typeof window.openTeacherFileModalV54 === 'function') {
+      window.openTeacherFileModalV54(tidU);
+    }
+    if (typeof window.renderSuperAdmin === 'function') {
+      const saPg = document.getElementById('page-superadmin');
+      const saModal = document.getElementById('saFolderModal');
+      if ((saPg && saPg.classList.contains('active')) || (saModal && saModal.classList.contains('open'))) {
+        window.renderSuperAdmin();
+      }
+    }
+  }
+
+  // Single ultra-clean photo upload trigger used everywhere (Teacher My ID Card + Admin Teacher File)
+  let _targetTidV93 = '';
+  function ensurePhotoInputV93() {
+    let inp = document.getElementById('tchPhotoInputV93');
+    if (inp) return inp;
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'tchPhotoInputV93';
+    inp.accept = 'image/*';
+    inp.style.display = 'none';
+    inp.onchange = function () {
+      const file = inp.files && inp.files[0];
+      const tidU = _targetTidV93;
+      inp.value = '';
+      if (!file || !tidU) return;
+
+      toast('⚡ ছবি প্রসেস হচ্ছে...');
+      compressTeacherPhotoV93(file, function (dataUrl) {
+        const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+        const byName = u ? (u.name || u.id) : 'User';
+        const byRole = u && u.role === 'SUPER_ADMIN' ? 'ADMIN' : 'TEACHER';
+        const ts = Date.now();
+
+        // 0ms Instant Local Save + Instant UI Refresh
+        saveTeacherPhotoInstantV93(tidU, dataUrl, ts, byName, byRole);
+        refreshPhotoViewsNowV93(tidU);
+        toast('📷 ছবি আইডি কার্ডে বসে গেছে! সিঙ্ক হচ্ছে...');
+
+        // Background push to Google Sheet so other phone gets it right away
+        pushTeacherPhotoToServerV93(tidU, dataUrl, ts, byName, byRole);
+      });
+    };
+    document.body.appendChild(inp);
+    return inp;
+  }
+
+  window.triggerTeacherPhotoUpload = function (tid) {
+    const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    const tidU = String(tid || (u && u.id) || '').toUpperCase();
+    if (!tidU) return;
+    _targetTidV93 = tidU;
+    ensurePhotoInputV93().click();
+  };
+
+  window.downloadRawTeacherPhotoV93 = function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const photo = window.getTeacherPhotoV45(tidU);
+    if (!photo) { toast('এই টিচারের কোনো ছবি আপলোড করা নেই!'); return; }
+    const a = document.createElement('a');
+    a.download = `UCC_Teacher_Photo_${tidU}.jpg`;
+    a.href = photo;
+    a.click();
+    toast('✅ টিচারের ছবি ডাউনলোড হয়েছে!');
+  };
+
+  // Enhance Teacher's Own "My QR ID Card" Modal (#v53ProIdModal) with Tap-Avatar & Upload/Change Photo + Print ID
+  const _origOpenMyQrV93 = window.openMyTeacherQrModal;
+  window.openMyTeacherQrModal = function () {
+    if (typeof _origOpenMyQrV93 === 'function') _origOpenMyQrV93();
+    const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    const m = document.getElementById('v53ProIdModal');
+    if (!u || !m) return;
+
+    const tid = String(u.id || '').toUpperCase();
+    const photo = window.getTeacherPhotoV45(tid);
+    const meta = window.getTeacherPhotoMetaV93(tid);
+
+    // 1. Make circular photo avatar clickable with camera badge
+    const bodyWrap = m.querySelector('.rcpt-card > div:nth-child(2)');
+    if (bodyWrap) {
+      const avCircle = bodyWrap.firstElementChild;
+      if (avCircle && !avCircle.dataset.v93Tap) {
+        avCircle.dataset.v93Tap = '1';
+        avCircle.style.cursor = 'pointer';
+        avCircle.style.position = 'relative';
+        avCircle.title = 'Tap to Upload / Change Photo';
+        avCircle.onclick = function () { window.triggerTeacherPhotoUpload(tid); };
+
+        const badge = document.createElement('div');
+        badge.style.cssText = 'position:absolute;bottom:0;left:0;right:0;background:rgba(6,17,33,0.72);color:#fae094;font-size:10px;font-weight:800;padding:2px 0;text-align:center;';
+        badge.textContent = photo ? '📷 Change' : '📷 Upload';
+        avCircle.appendChild(badge);
+      }
+
+      // 2. Add subtle photo source/sync chip right below avatar
+      if (!m.querySelector('#v93MyPhotoMetaRow')) {
+        const metaDiv = document.createElement('div');
+        metaDiv.id = 'v93MyPhotoMetaRow';
+        metaDiv.style.cssText = 'margin:-4px 0 8px;font-size:11px;font-weight:700;color:#0f766e;';
+        if (photo) {
+          const who = meta && meta.byRole === 'ADMIN' ? 'Admin-এর দেওয়া ছবি ✓' : 'ছবি সেভ ও সিঙ্ক করা আছে ✓';
+          metaDiv.textContent = '✓ ' + who;
+        } else {
+          metaDiv.style.color = '#d97706';
+          metaDiv.textContent = 'আইডি কার্ডের জন্য আপনার ছবি আপলোড করুন';
+        }
+        if (avCircle && avCircle.nextSibling) {
+          bodyWrap.insertBefore(metaDiv, avCircle.nextSibling);
+        }
+      }
+
+      // 3. Add prominent Upload/Change Photo + Print ID buttons right above Download/Close row
+      const dlRow = bodyWrap.querySelector('.row-2');
+      if (dlRow && !m.querySelector('#v93MyPhotoActionRow')) {
+        const actRow = document.createElement('div');
+        actRow.id = 'v93MyPhotoActionRow';
+        actRow.className = 'row-2';
+        actRow.style.marginBottom = '8px';
+        actRow.innerHTML = `
+          <button type="button" class="btn" style="padding:10px;font-size:12px;background:#fef9e7;color:#061121;border:1.5px solid #d4af37;" onclick="triggerTeacherPhotoUpload('${tid}')">
+            📷 ${photo ? 'Change Photo' : 'Upload Photo'}
+          </button>
+          <button type="button" class="btn" style="padding:10px;font-size:12px;background:#061121;color:#fae094;border:none;" onclick="printTeacherQrIdCard('${tid}')">
+            🖨️ Print ID
+          </button>
+        `;
+        bodyWrap.insertBefore(actRow, dlRow);
+      }
+    }
+  };
+
+  // Enhance Super Admin's Teacher File Modal (#v54TeacherFileModal) with photo status + Save Photo button
+  const _origOpenFileV93 = window.openTeacherFileModalV54;
+  if (typeof _origOpenFileV93 === 'function') {
+    window.openTeacherFileModalV54 = function (tid) {
+      _origOpenFileV93(tid);
+      const tidU = String(tid || '').toUpperCase();
+      const modal = document.getElementById('v54TeacherFileModal');
+      if (!modal) return;
+
+      const photo = window.getTeacherPhotoV45(tidU);
+      const meta = window.getTeacherPhotoMetaV93(tidU);
+      const photoRow = modal.querySelector('#v68PhotoPrintRow');
+
+      if (photoRow && !modal.querySelector('#v93AdminPhotoStatus')) {
+        const info = document.createElement('div');
+        info.id = 'v93AdminPhotoStatus';
+        info.style.cssText = 'margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg-subcard);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:11.5px;';
+        if (photo) {
+          const who = meta && meta.byRole === 'TEACHER'
+            ? `📷 টিচার নিজে আপলোড করেছেন${meta.by ? ' (' + meta.by + ')' : ''}`
+            : (meta && meta.byRole === 'ADMIN' ? '📷 অ্যাডমিন আপলোড করেছেন ✓' : '📷 ছবি সিঙ্ক করা আছে ✓');
+          info.innerHTML = `
+            <span style="color:var(--success);font-weight:700;">${who}</span>
+            <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:5px 9px;" onclick="downloadRawTeacherPhotoV93('${tidU}')">⬇️ Save Photo</button>
+          `;
+        } else {
+          info.innerHTML = `<span style="color:var(--muted);font-weight:700;">এখনো কোনো ছবি আপলোড হয়নি (টিচার বা আপনি আপলোড করলে দুজনেই দেখতে পাবেন)</span>`;
+        }
+        photoRow.parentElement.insertBefore(info, photoRow.nextSibling);
+      }
+    };
+  }
+
+  // On every server sync, update local photo cache & live-refresh open ID Card / Teacher File modal
+  const _origApplyV93 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    if (typeof _origApplyV93 === 'function') _origApplyV93(data, forceRender);
+    resolveAllTeacherPhotosV93();
+
+    const proModal = document.getElementById('v53ProIdModal');
+    if (proModal && proModal.classList.contains('open') && typeof window.openMyTeacherQrModal === 'function') {
+      window.openMyTeacherQrModal();
+    }
+    const fileModal = document.getElementById('v54TeacherFileModal');
+    if (fileModal && fileModal.classList.contains('open')) {
+      const av = fileModal.querySelector('.v54-tch-avatar');
+      const dlBtn = fileModal.querySelector('button[onclick^="downloadTeacherQrIdCard"]');
+      if (av && dlBtn) {
+        const m = (dlBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+        if (m && m[1]) {
+          const freshPhoto = window.getTeacherPhotoV45(m[1]);
+          if (freshPhoto) av.innerHTML = `<img src="${freshPhoto}" alt="${m[1]}">`;
+        }
+      }
+    }
+  };
+
+  // Flush any offline pending photos on boot
+  setTimeout(flushPendingTeacherPhotosV93, 1800);
+})();
+</script>
+
+
+<script>
+// ===== V95: UNIVERSAL MASTER EDIT/DELETE FOR ALL HISTORIES + EXPENSES DEDUCTED & SHOWN IN ALL FINANCIAL PDFs =====
+(function () {
+  const DEL_TAG = '[DEL_GUARD_V95]';
+  const LS_DEL_KEY = 'ucc_del_guard_v95';
+
+  function readDelGuardV95() {
+    let local = { sal: [], pay: [], att: [], abs: [], tatt: [] };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LS_DEL_KEY) || 'null');
+      if (parsed && typeof parsed === 'object') {
+        local.sal  = Array.isArray(parsed.sal)  ? parsed.sal  : [];
+        local.pay  = Array.isArray(parsed.pay)  ? parsed.pay  : [];
+        local.att  = Array.isArray(parsed.att)  ? parsed.att  : [];
+        local.abs  = Array.isArray(parsed.abs)  ? parsed.abs  : [];
+        local.tatt = Array.isArray(parsed.tatt) ? parsed.tatt : [];
+      }
+    } catch (e) {}
+
+    // Merge any cross-device delete tombstones stored in hidden notices
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(DEL_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.kind && obj.key && Array.isArray(local[obj.kind])) {
+          if (!local[obj.kind].includes(obj.key)) local[obj.kind].push(obj.key);
+        }
+      } catch (e) {}
+    });
+    return local;
+  }
+
+  function addDelGuardV95(kind, key) {
+    if (!kind || !key) return;
+    const g = readDelGuardV95();
+    if (!Array.isArray(g[kind])) g[kind] = [];
+    if (!g[kind].includes(key)) g[kind].push(key);
+    try { localStorage.setItem(LS_DEL_KEY, JSON.stringify(g)); } catch (e) {}
+
+    // Sync tombstone to Google Sheet via hidden tag so deleted history NEVER comes back on sync!
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${DEL_TAG} ${kind}`,
+          message: JSON.stringify({ kind, key, ts: Date.now() }),
+          link: ''
+        })
+      }).catch(() => {});
+    }
+  }
+
+  function salKeyV95(l) {
+    if (!l) return '';
+    if (l.salaryId && String(l.salaryId).trim()) return 'ID:' + String(l.salaryId).trim();
+    return [
+      String(l.teacherId || '').toUpperCase(),
+      String(l.month || '').trim(),
+      Number(l.amount) || 0,
+      String(l.date || '').trim(),
+      String(l.time || '').trim()
+    ].join('|');
+  }
+
+  function payKeyV95(p) {
+    if (!p) return '';
+    if (p.receiptNo && String(p.receiptNo).trim()) return 'R:' + String(p.receiptNo).trim() + '|' + String(p.studentId || '').toUpperCase() + '|' + String(p.month || '');
+    return [
+      String(p.studentId || '').toUpperCase(),
+      String(p.month || '').trim(),
+      Number(p.amount) || 0,
+      String(p.date || '').trim()
+    ].join('|');
+  }
+
+  function attKeyV95(a) {
+    if (!a) return '';
+    return String(a.date || '').trim() + '|' + String(a.studentId || '').toUpperCase();
+  }
+
+  function absKeyV95(a) {
+    if (!a) return '';
+    return [
+      String(a.date || '').trim(),
+      String(a.studentId || '').toUpperCase(),
+      String(a.time || '').trim(),
+      String(a.reason || '').trim()
+    ].join('|');
+  }
+
+  function recalcTotalsV95() {
+    const col = (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const sal = (salaryLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    saTotals = { col, sal, net: col - sal };
+    try { localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals)); } catch (e) {}
+  }
+
+  function applyDelGuardFiltersV95() {
+    const g = readDelGuardV95();
+    let changed = false;
+
+    if (g.sal.length && Array.isArray(salaryLog)) {
+      const sSet = new Set(g.sal);
+      const next = salaryLog.filter(l => !sSet.has(salKeyV95(l)) && !(l.salaryId && sSet.has(String(l.salaryId))));
+      if (next.length !== salaryLog.length) {
+        salaryLog = next;
+        localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+        changed = true;
+      }
+    }
+    if (g.pay.length && Array.isArray(paymentLog)) {
+      const pSet = new Set(g.pay);
+      const next = paymentLog.filter(p => !pSet.has(payKeyV95(p)));
+      if (next.length !== paymentLog.length) {
+        paymentLog = next;
+        localStorage.setItem('ucc_payment_log', JSON.stringify(paymentLog));
+        changed = true;
+      }
+    }
+    if (g.att.length && Array.isArray(attendance)) {
+      const aSet = new Set(g.att);
+      const next = attendance.filter(a => !aSet.has(attKeyV95(a)));
+      if (next.length !== attendance.length) {
+        attendance = next;
+        localStorage.setItem('ucc_attendance', JSON.stringify(attendance));
+        changed = true;
+      }
+    }
+    if (g.abs.length && Array.isArray(absentLog)) {
+      const abSet = new Set(g.abs);
+      const next = absentLog.filter(a => !abSet.has(absKeyV95(a)));
+      if (next.length !== absentLog.length) {
+        absentLog = next;
+        localStorage.setItem('ucc_absent_log', JSON.stringify(absentLog));
+        changed = true;
+      }
+    }
+    if (changed) recalcTotalsV95();
+  }
+
+  // ===== 1. ROCK-SOLID DELETE HANDLERS FOR ALL HISTORIES =====
+  window.superDeleteSalaryEntry = function (salaryId, encKey) {
+    if (!isSuperEditMode()) {
+      toast('ডিলিট করতে আগে Super Admin → Control থেকে Master Edit & Delete Mode ON করুন!');
+      return;
+    }
+    const targetKey = encKey ? decodeURIComponent(encKey) : '';
+    const idx = (salaryLog || []).findIndex(l =>
+      (salaryId && l.salaryId && String(l.salaryId) === String(salaryId)) ||
+      (targetKey && salKeyV95(l) === targetKey)
+    );
+    if (idx === -1) { toast('স্যালারি রেকর্ডটি খুঁজে পাওয়া যায়নি!'); return; }
+    const l = salaryLog[idx];
+    if (!confirm(`এই স্যালারি পেমেন্ট হিস্ট্রি ডিলিট করবেন?\n\nTeacher: ${l.teacherName} (${l.teacherId})\nMonth: ${bnSalMonth(l.month)}\nAmount: ₹${l.amount}\nDate: ${l.date || '-'}`)) return;
+
+    const delKey = salKeyV95(l);
+    salaryLog.splice(idx, 1);
+    localStorage.setItem('ucc_salary_log', JSON.stringify(salaryLog));
+    addDelGuardV95('sal', delKey);
+    if (l.salaryId) addDelGuardV95('sal', String(l.salaryId));
+    recalcTotalsV95();
+
+    // Refresh EVERY open view immediately (0ms!)
+    if (typeof renderSuperAdmin === 'function') renderSuperAdmin();
+    if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
+    if (typeof renderMySalary === 'function') renderMySalary();
+    if (activeSalaryTeacher && document.getElementById('salaryPayModal') && document.getElementById('salaryPayModal').classList.contains('open')) {
+      const curM = document.getElementById('spMonthSel') ? document.getElementById('spMonthSel').value : getDefaultSalaryMonthKey();
+      if (typeof populateSalaryMonthDropdown === 'function') populateSalaryMonthDropdown(curM);
+      if (typeof onSalaryMonthChange === 'function') onSalaryMonthChange();
+    }
+    toast('🗑️ স্যালারি পেমেন্ট হিস্ট্রি স্থায়ীভাবে ডিলিট হয়েছে!');
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'superDeleteSalary',
+          salaryId: l.salaryId || '',
+          teacherId: l.teacherId || '',
+          month: l.month || '',
+          amount: l.amount || 0,
+          date: l.date || ''
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d, true);
+      }).catch(() => {});
+    }
+  };
+
+  window.superDeletePaymentEntry = function (idx) {
+    if (!isSuperEditMode()) {
+      toast('ডিলিট করতে আগে Master Edit & Delete Mode ON করুন!');
+      return;
+    }
+    const p = paymentLog[idx];
+    if (!p) { toast('পেমেন্ট রেকর্ড পাওয়া যায়নি!'); return; }
+    if (!confirm(`এই পেমেন্ট হিস্ট্রি ডিলিট করবেন?\n\nStudent: ${p.studentName} (${p.studentId})\nMonth: ${bnMonth(p.month)}\nAmount: ₹${p.amount}\nDate: ${p.date || '-'}`)) return;
+
+    const delKey = payKeyV95(p);
+    paymentLog.splice(idx, 1);
+    addDelGuardV95('pay', delKey);
+
+    // Also clear that month's fee on the student record if no other payment exists for that month
+    let updatedStudent = null;
+    const s = (students || []).find(x => String(x.id).toUpperCase() === String(p.studentId).toUpperCase());
+    if (s && p.month) {
+      const stillPaid = (paymentLog || []).some(x =>
+        String(x.studentId).toUpperCase() === String(s.id).toUpperCase() && x.month === p.month
+      );
+      if (!stillPaid && s.months) {
+        s.months[p.month] = '';
+        s.totalDue = calcDueLocal(s);
+        updatedStudent = s;
+      }
+    }
+
+    recalcTotalsV95();
+    saveLocal();
+    if (typeof renderHisab === 'function') renderHisab();
+    if (typeof renderSuperAdmin === 'function') renderSuperAdmin();
+    if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
+    if (activeStudentId && typeof openProfile === 'function') openProfile(activeStudentId, false);
+    toast('🗑️ পেমেন্ট হিস্ট্রি ডিলিট হয়েছে!');
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'superDeletePayment',
+          receiptNo: p.receiptNo || '',
+          studentId: p.studentId,
+          month: p.month,
+          amount: p.amount,
+          date: p.date
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d, true);
+      }).catch(() => {});
+
+      if (updatedStudent) {
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superEditStudent', student: updatedStudent })
+        }).catch(() => {});
+      }
+    }
+  };
+
+  window.superDeleteAttendanceEntry = function (date, sid) {
+    if (!isSuperEditMode()) { toast('আগে Master Edit Mode ON করুন!'); return; }
+    if (!confirm(`${sid}-এর ${date} তারিখের হাজিরা ডিলিট করবেন?`)) return;
+    const key = String(date || '').trim() + '|' + String(sid || '').toUpperCase();
+    addDelGuardV95('att', key);
+    attendance = (attendance || []).filter(a => attKeyV95(a) !== key);
+    saveLocal();
+    if (typeof renderTodayAttendance === 'function') renderTodayAttendance();
+    if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
+    toast('🗑️ হাজিরা ডিলিট হয়েছে!');
+
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'superDeleteAttendance', date, studentId: sid })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d, true);
+      }).catch(() => {});
+    }
+  };
+
+  window.superDeleteAbsentEntryV95 = function (encKey) {
+    if (!isSuperEditMode()) { toast('আগে Master Edit Mode ON করুন!'); return; }
+    const key = decodeURIComponent(encKey || '');
+    const idx = (absentLog || []).findIndex(a => absKeyV95(a) === key);
+    if (idx === -1) return;
+    const a = absentLog[idx];
+    if (!confirm(`${a.studentName} (${a.studentId})-এর অ্যাবসেন্ট কল হিস্ট্রি ডিলিট করবেন?`)) return;
+    addDelGuardV95('abs', key);
+    absentLog.splice(idx, 1);
+    saveLocal();
+    if (typeof renderTodayAttendance === 'function') renderTodayAttendance();
+    if (typeof renderCallerPage === 'function') renderCallerPage();
+    toast('🗑️ অ্যাবসেন্ট কল হিস্ট্রি ডিলিট হয়েছে!');
+  };
+
+  // ===== 2. ENSURE DELETE BUTTONS APPEAR ON EVERY SINGLE HISTORY LIST WHEN EDIT MODE IS ON =====
+
+  // A) Super Admin Salary History (#saSalaryLogList) — ALWAYS shows 🗑️ Delete when Edit Mode is ON, and cleanly handles empty state!
+  const _origRenderSaV95 = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV95) _origRenderSaV95();
+    const cntEl = document.getElementById('saSalLogCount');
+    if (cntEl) cntEl.textContent = (salaryLog || []).length;
+    const logBox = document.getElementById('saSalaryLogList');
+    if (logBox) {
+      if (!Array.isArray(salaryLog) || !salaryLog.length) {
+        logBox.innerHTML = '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:12px 0;">কোনো স্যালারি পেমেন্ট হিস্ট্রি নেই।</div>';
+      } else {
+        const editOn = (typeof isSuperEditMode === 'function') && isSuperEditMode();
+        logBox.innerHTML = salaryLog.slice().reverse().slice(0, 80).map(l => {
+          const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+          const encK = encodeURIComponent(salKeyV95(l));
+          const safeId = String(l.salaryId || '').replace(/'/g, '');
+          return `
+          <div class="info-item" style="font-size:12.5px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;padding-right:8px;">
+              <strong>${l.teacherName}</strong> <span style="color:var(--muted);">(${l.teacherId})</span><br>
+              <span style="color:var(--muted);font-size:11px;">${bnSalMonth(l.month)} • ${l.date || '-'} ${l.time || ''}${l.remarks ? ' • ' + l.remarks : ''}</span><br>
+              <span class="${acc ? 'badge-ok' : 'badge-due'}" style="display:inline-block;margin-top:4px;font-size:10px;padding:2px 8px;">${acc ? '✅ Accepted' : '⏳ Pending'}</span>
+            </div>
+            <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;">
+              <div style="font-weight:800;color:var(--danger);font-size:14px;">- ₹${l.amount}</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:5px 9px;" onclick="downloadTeacherPaySlipPdf('${safeId}','pdf')">🧾 Pay Slip</button>
+                ${editOn ? `<button type="button" class="btn-sm" style="background:var(--danger);color:#ffffff;padding:5px 9px;" onclick="superDeleteSalaryEntry('${safeId}','${encK}')">🗑️ Delete</button>` : ''}
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  };
+
+  // B) Pay Salary Modal -> Month History (#spMonthHistory) — Inject 🗑️ Delete button when Edit Mode is ON!
+  const _origOnSalMonthV95 = window.onSalaryMonthChange;
+  window.onSalaryMonthChange = function () {
+    if (_origOnSalMonthV95) _origOnSalMonthV95();
+    if (!activeSalaryTeacher) return;
+    const histBox = document.getElementById('spMonthHistory');
+    const monthKey = document.getElementById('spMonthSel') ? document.getElementById('spMonthSel').value : '';
+    if (!histBox || !monthKey) return;
+    const logs = getTeacherMonthLogs(activeSalaryTeacher.id, monthKey);
+    const editOn = (typeof isSuperEditMode === 'function') && isSuperEditMode();
+    document.getElementById('spHistCount').textContent = logs.length;
+    histBox.innerHTML = logs.length ? logs.slice().reverse().map((l, idx) => {
+      const acc = String(l.status || '').toUpperCase() === 'ACCEPTED';
+      const encK = encodeURIComponent(salKeyV95(l));
+      const safeId = String(l.salaryId || '').replace(/'/g, '');
+      return `<div class="info-item" style="font-size:12px;">
+        <div style="flex:1;min-width:0;padding-right:6px;">
+          <strong>#${logs.length - idx} • ₹${l.amount}</strong>${l.remarks ? ` <span style="color:var(--accent-light);">(${l.remarks})</span>` : ''}<br>
+          <span style="color:var(--muted);font-size:10.5px;">${l.date || '-'} ${l.time || ''}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <span class="${acc ? 'badge-ok' : 'badge-due'}" style="font-size:10px;padding:2px 7px;">${acc ? '✅' : '⏳'}</span>
+          ${editOn ? `<button type="button" class="btn-sm" style="background:var(--danger);color:#fff;padding:4px 8px;" onclick="superDeleteSalaryEntry('${safeId}','${encK}')">🗑️</button>` : ''}
+        </div>
+      </div>`;
+    }).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;">এই মাসে এখনো কোনো পেমেন্ট হয়নি।</div>';
+  };
+
+  // C) Absent Report & Caller Done History — Show 🗑️ button when Edit Mode is ON!
+  const _origRenderAttV95 = window.renderTodayAttendance;
+  window.renderTodayAttendance = function () {
+    if (_origRenderAttV95) _origRenderAttV95();
+    if (!isSuperEditMode()) return;
+    const today = todayStr();
+    const absToday = (absentLog || []).filter(a => a.date === today).reverse();
+    const absBox = document.getElementById('absentReportList');
+    if (absBox && absToday.length) {
+      absBox.innerHTML = absToday.map(a => {
+        const encK = encodeURIComponent(absKeyV95(a));
+        return `<div class="info-item" style="font-size:12.5px;"><div><strong>${a.studentName}</strong> <span style="color:var(--muted);">(${a.studentId} • ${a.studentClass})</span><br><span style="color:var(--accent-light);font-weight:700;">কারণ: ${a.reason}</span></div><div style="display:flex;align-items:center;gap:6px;"><span style="color:var(--muted);font-size:11px;text-align:right;">${a.time}<br>${a.callerName}</span><button type="button" class="btn-sm" style="background:var(--danger);color:#fff;" onclick="superDeleteAbsentEntryV95('${encK}')">🗑️</button></div></div>`;
+      }).join('');
+    }
+  };
+
+  const _origRenderCallerV95 = window.renderCallerPage;
+  window.renderCallerPage = function () {
+    if (_origRenderCallerV95) _origRenderCallerV95();
+    if (!isSuperEditMode()) return;
+    const today = todayStr();
+    const calledToday = (absentLog || []).filter(a => String(a.date || '').trim() === today).reverse();
+    const doneBox = document.getElementById('callerDoneList');
+    if (doneBox && calledToday.length) {
+      doneBox.innerHTML = calledToday.map(a => {
+        const encK = encodeURIComponent(absKeyV95(a));
+        return `<div class="info-item" style="font-size:12.5px;"><div><strong>${a.studentName}</strong> <span style="color:var(--muted);">(${a.studentId} • ${a.studentClass})</span><br><span style="color:var(--accent-light);font-weight:700;">কারণ: ${a.reason}</span></div><div style="display:flex;align-items:center;gap:6px;"><span style="color:var(--muted);font-size:11px;text-align:right;">${a.time}<br>${a.callerName}</span><button type="button" class="btn-sm" style="background:var(--danger);color:#fff;" onclick="superDeleteAbsentEntryV95('${encK}')">🗑️</button></div></div>`;
+      }).join('');
+    }
+  };
+
+  // D) When opening Super Admin Payroll History or toggling Master Edit Mode, always re-render cleanly!
+  const _origOpenPayV95 = window.openPayrollSectionV58;
+  if (typeof _origOpenPayV95 === 'function') {
+    window.openPayrollSectionV58 = function (tab) {
+      _origOpenPayV95(tab);
+      if (tab === 'history' && typeof renderSuperAdmin === 'function') renderSuperAdmin();
+    };
+  }
+
+  const _origToggleEditV95 = window.toggleSuperEditMode;
+  window.toggleSuperEditMode = function () {
+    if (_origToggleEditV95) _origToggleEditV95();
+    if (typeof renderSuperAdmin === 'function') renderSuperAdmin();
+    if (typeof renderHisab === 'function') renderHisab();
+    if (typeof renderTodayAttendance === 'function') renderTodayAttendance();
+    if (typeof renderCallerPage === 'function') renderCallerPage();
+    if (activeSalaryTeacher && typeof onSalaryMonthChange === 'function') onSalaryMonthChange();
+  };
+
+  // E) Filter tombstoned history records on every server sync so deleted entries NEVER return!
+  const _origApplyV95 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    if (_origApplyV95) _origApplyV95(data, forceRender);
+    applyDelGuardFiltersV95();
+    if (typeof renderActivePage === 'function') renderActivePage(true);
+  };
+
+  // ===== 3. EXPENSES DEDUCTED & FULL EXPENSE BREAKDOWN IN ALL FINANCIAL PDFs =====
+  function getExpensesSafeV95() {
+    return (typeof getAllExpensesV86 === 'function') ? getAllExpensesV86() : [];
+  }
+
+  function matchExpenseToPeriodV95(exp, mode, today) {
+    if (!exp) return false;
+    if (mode === 'all' || mode === 'ALL' || !mode) return true;
+    if (mode === 'today') return String(exp.date || '').trim() === today;
+    // Month key match (e.g. "Jan_2027", "Nov_2026")
+    if (String(exp.deductMonth || '').trim() === mode) return true;
+    // Fallback: match expense date YYYY-MM if deductMonth not set
+    if (!exp.deductMonth && exp.date) {
+      const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const parts = String(exp.date).split('-');
+      if (parts.length >= 2) {
+        const key = `${mNames[parseInt(parts[1], 10) - 1] || ''}_${parts[0]}`;
+        return key === mode;
+      }
+    }
+    return false;
+  }
+
+  function buildExpenseTableRowsV95(expList) {
+    return (expList || []).map((x, idx) => [
+      String(idx + 1),
+      x.date || '-',
+      { text: x.reason || 'Expense', bold: true, color: '#0f172a' },
+      bnSalMonth(x.deductMonth || ''),
+      [x.note, x.addedBy].filter(Boolean).join(' • ') || '-',
+      { text: '- Rs. ' + (Number(x.amount) || 0), bold: true, color: '#dc2626' }
+    ]);
+  }
+
+  // 1) UPDATED HISAB PDF (Collection - Expenses = Net Balance + Where money was spent!)
+  window.downloadHisabPdf = function (periodOverride) {
+    if (!hasPerm('fees')) { toast('হিসাব রিপোর্ট ডাউনলোড করার পারমিশন নেই!'); return; }
+    closePdfCenter();
+    const today = todayStr();
+    const mode = periodOverride || (hisabFilter === 'month' && hisabMonthKey ? hisabMonthKey : hisabFilter);
+
+    let list = (paymentLog || []).slice();
+    let periodLabel = 'All Time (2027)';
+    if (mode === 'today') {
+      list = list.filter(p => p.date === today);
+      periodLabel = `Today (${formatBnDate(today)})`;
+    } else if (mode && mode !== 'all') {
+      list = list.filter(p => p.month === mode);
+      periodLabel = bnSalMonth(mode);
+    }
+
+    const expList = getExpensesSafeV95().filter(x => matchExpenseToPeriodV95(x, mode, today));
+    const totalExp = expList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+    let total = 0, cash = 0, upi = 0, pralay = 0, chiranjit = 0, saikat = 0;
+    list.forEach(p => {
+      const a = Number(p.amount) || 0;
+      total += a;
+      if ((p.mode || '').toLowerCase().includes('cash')) cash += a; else upi += a;
+      const c = String(p.collector || '');
+      if (c.includes('Pralay')) pralay += a;
+      else if (c.includes('Chiranjit')) chiranjit += a;
+      else if (c.includes('Saikat')) saikat += a;
+    });
+    const netAfterExp = total - totalExp;
+
+    const payRows = list.slice().reverse().map((p, idx) => [
+      String(idx + 1),
+      p.date || '-',
+      { text: `${p.studentName} (${p.studentId})`, bold: true },
+      p.studentClass || '-',
+      bnMonth(p.month).replace(' 2027', ''),
+      { text: 'Rs. ' + (Number(p.amount) || 0), bold: true, color: '#047857' },
+      (p.mode || '').toLowerCase().includes('cash') ? 'Cash' : 'UPI',
+      p.collector || '-'
+    ]);
+
+    const expRows = buildExpenseTableRowsV95(expList);
+
+    renderUccA4Pdf({
+      fileName: `UCC_Hisab_Expense_Report_${mode}_${today}.pdf`,
+      title: 'COLLECTION & EXPENSE HISAB',
+      subtitle: `Period: ${periodLabel}`,
+      metaLeft: `Generated: ${formatBnDate(today)} • Fees: ${list.length} | Expenses: ${expList.length}`,
+      metaRight: `By: ${getCurrentAdmin()}`,
+      kpis: [
+        { label: 'Total Fee Collection', value: 'Rs. ' + total, sub: `Cash Rs.${cash} | UPI Rs.${upi}`, color: '#059669', border: '#a7f3d0', bg: '#ecfdf5' },
+        { label: 'Total Expenses (খরচ)', value: '- Rs. ' + totalExp, sub: `${expList.length} Expense Items`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
+        { label: 'Net Balance (After Exp)', value: 'Rs. ' + netAfterExp, sub: `Collection - Expense`, color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' },
+        { label: 'Collector Split', value: `P: ₹${pralay}`, sub: `C: ₹${chiranjit} | S: ₹${saikat}`, color: '#1d4ed8', border: '#bfdbfe', bg: '#eff6ff' }
+      ],
+      sections: [
+        {
+          heading: `1. Fee Payment Ledger — কে কত টাকা দিয়েছে (${periodLabel})`,
+          rightNote: `Total: Rs. ${total}`,
+          headers: ['#', 'Date', 'Student Name (ID)', 'Class', 'Month', 'Amount', 'Mode', 'Collector'],
+          widths: [0.05, 0.12, 0.25, 0.10, 0.13, 0.11, 0.08, 0.16],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right', 'center', 'left'],
+          rows: payRows,
+          emptyText: 'এই সময়ের মধ্যে কোনো ফি পেমেন্ট এন্ট্রি নেই।',
+          footerTotal: `Total Fee Collection: Rs. ${total}  (Cash: Rs. ${cash}  |  UPI: Rs. ${upi})`
+        },
+        {
+          heading: `2. Expense Breakdown — কোথায় কী খরচ হয়েছে (${periodLabel})`,
+          rightNote: `Total Expense: Rs. ${totalExp}`,
+          headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
+          widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: expRows,
+          emptyText: 'এই সময়ের মধ্যে কোনো খরচের এন্ট্রি নেই।',
+          footerTotal: `Total Expenses: - Rs. ${totalExp}   |   Net Balance (Collection - Expense): Rs. ${netAfterExp}`
+        }
+      ]
+    });
+  };
+
+  // 2) UPDATED SALARY, EXPENSE & INSTITUTE BALANCE PDF (Collection - Salary - Expenses = Net Balance!)
+  window.downloadSalaryPdf = function () {
+    if (!isSuperAdmin()) { toast('শুধুমাত্র Super Admin স্যালারি ও ব্যালেন্স রিপোর্ট ডাউনলোড করতে পারবেন!'); return; }
+    closePdfCenter();
+    const today = todayStr();
+
+    const allCol = (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const totalCol = Math.max(allCol, Number(saTotals.col) || 0);
+    const totalSal = (salaryLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const allExp = getExpensesSafeV95();
+    const totalExp = allExp.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const trueNet = totalCol - totalSal - totalExp;
+
+    const tRows = (teachersList || []).map((t, idx) => [
+      String(idx + 1),
+      { text: `${t.name} (${t.id})`, bold: true },
+      t.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Teacher',
+      t.subjects || 'ALL',
+      t.mobile || '-',
+      { text: 'Rs. ' + (Number(t.salary) || 0), bold: true, color: '#0f766e' },
+      t.status || 'ACTIVE'
+    ]);
+
+    const sRows = (salaryLog || []).slice().reverse().map((l, idx) => [
+      String(idx + 1),
+      l.date || '-',
+      { text: `${l.teacherName} (${l.teacherId})`, bold: true },
+      bnSalMonth(l.month),
+      { text: '- Rs. ' + (Number(l.amount) || 0), bold: true, color: '#dc2626' },
+      l.remarks || '-',
+      String(l.status || 'PENDING').toUpperCase() === 'ACCEPTED'
+        ? { text: 'Accepted ✓', bold: true, color: '#059669' }
+        : { text: 'Pending', color: '#b45309' }
+    ]);
+
+    const expRows = buildExpenseTableRowsV95(allExp);
+
+    renderUccA4Pdf({
+      fileName: `UCC_Salary_Expense_Balance_${today}.pdf`,
+      title: 'SALARY, EXPENSE & BALANCE',
+      subtitle: 'Super Admin Financial Statement',
+      metaLeft: `Date: ${formatBnDate(today)} • Staff: ${(teachersList || []).length} • Expenses: ${allExp.length}`,
+      metaRight: `By: ${getCurrentAdmin()}`,
+      kpis: [
+        { label: 'Total Fee Collection', value: 'Rs. ' + totalCol, sub: 'Total Income', color: '#059669', border: '#a7f3d0', bg: '#ecfdf5' },
+        { label: 'Total Salary Paid', value: '- Rs. ' + totalSal, sub: `${(salaryLog || []).length} Payments`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
+        { label: 'Total Expenses (খরচ)', value: '- Rs. ' + totalExp, sub: `${allExp.length} Expense Items`, color: '#ea580c', border: '#fed7aa', bg: '#fff7ed' },
+        { label: 'Final Net Balance', value: 'Rs. ' + trueNet, sub: 'Collection - Salary - Expense', color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' }
+      ],
+      sections: [
+        {
+          heading: '1. Teaching Staff & Fixed Monthly Salary',
+          headers: ['#', 'Teacher Name (ID)', 'Role', 'Subjects', 'Mobile', 'Fixed Salary', 'Status'],
+          widths: [0.05, 0.25, 0.13, 0.17, 0.15, 0.14, 0.11],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right', 'center'],
+          rows: tRows
+        },
+        {
+          heading: `2. Salary Payment History (${(salaryLog || []).length} Entries)`,
+          rightNote: `Salary Paid: Rs. ${totalSal}`,
+          headers: ['#', 'Date', 'Teacher (ID)', 'Month', 'Amount Paid', 'Remarks', 'Status'],
+          widths: [0.05, 0.13, 0.23, 0.16, 0.14, 0.16, 0.13],
+          aligns: ['center', 'left', 'left', 'left', 'right', 'left', 'center'],
+          rows: sRows,
+          emptyText: 'এখনো কোনো স্যালারি পেমেন্ট রেকর্ড নেই।',
+          footerTotal: `Total Salary Disbursed: - Rs. ${totalSal}`
+        },
+        {
+          heading: `3. Institute Expenses — কোথায় কী খরচ হয়েছে (${allExp.length} Entries)`,
+          rightNote: `Total Expense: Rs. ${totalExp}`,
+          headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
+          widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: expRows,
+          emptyText: 'এখনো কোনো খরচের এন্ট্রি নেই।',
+          footerTotal: `Total Expenses: - Rs. ${totalExp}   |   Final Net Balance (Income - Salary - Expense): Rs. ${trueNet}`
+        }
+      ]
+    });
+  };
+
+  // 3) UPDATED COMPLETE MASTER REPORT PDF (Includes Expenses + Salary + Final Net Balance!)
+  window.downloadMasterReportPdf = function () {
+    if (!hasPerm('fees')) { downloadAbsentPdf(); return; }
+    closePdfCenter();
+    const today = todayStr();
+    const { presentIds, calledToday, absentTodayList } = getTodayCallerSets(today);
+
+    const todayPayments = (paymentLog || []).filter(p => p.date === today);
+    const todayCol = todayPayments.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const allCol = (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const totalSal = (salaryLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const allExp = getExpensesSafeV95();
+    const totalExp = allExp.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const netBalance = allCol - totalSal - totalExp;
+
+    const unpaid = (students || []).filter(s => (Number(s.totalDue) || 0) > 0);
+    const totalDue = unpaid.reduce((s, x) => s + (Number(x.totalDue) || 0), 0);
+
+    let pralay = 0, chiranjit = 0, saikat = 0;
+    (paymentLog || []).forEach(p => {
+      const a = Number(p.amount) || 0;
+      const c = String(p.collector || '');
+      if (c.includes('Pralay')) pralay += a;
+      else if (c.includes('Chiranjit')) chiranjit += a;
+      else if (c.includes('Saikat')) saikat += a;
+    });
+
+    const payRows = (paymentLog || []).slice().reverse().map((p, idx) => [
+      String(idx + 1),
+      p.date || '-',
+      { text: `${p.studentName} (${p.studentId})`, bold: true },
+      p.studentClass || '-',
+      bnMonth(p.month).replace(' 2027', ''),
+      { text: 'Rs. ' + (Number(p.amount) || 0), bold: true, color: '#047857' },
+      (p.mode || '').toLowerCase().includes('cash') ? 'Cash' : 'UPI',
+      p.collector || '-'
+    ]);
+
+    const expRows = buildExpenseTableRowsV95(allExp);
+
+    const salRows = (salaryLog || []).slice().reverse().map((l, idx) => [
+      String(idx + 1),
+      l.date || '-',
+      { text: `${l.teacherName} (${l.teacherId})`, bold: true },
+      bnSalMonth(l.month),
+      l.remarks || '-',
+      { text: '- Rs. ' + (Number(l.amount) || 0), bold: true, color: '#dc2626' }
+    ]);
+
+    const absRows = [
+      ...calledToday.slice().reverse().map((a, idx) => [
+        String(idx + 1),
+        { text: `${a.studentName} (${a.studentId})`, bold: true },
+        a.studentClass || '-',
+        a.mobile || '-',
+        { text: 'Called ✓', bold: true, color: '#059669' },
+        a.reason || '-'
+      ]),
+      ...absentTodayList.map((s, idx) => [
+        String(calledToday.length + idx + 1),
+        { text: `${s.name} (${s.id})`, bold: true },
+        s.studentClass || '-',
+        s.mobile || '-',
+        { text: 'Pending Call', bold: true, color: '#dc2626' },
+        (Number(s.totalDue) || 0) > 0 ? `Fee Due: Rs.${s.totalDue}` : 'Not called yet'
+      ])
+    ];
+
+    const dueRows = unpaid.map((s, idx) => [
+      String(idx + 1),
+      { text: `${s.name} (${s.id})`, bold: true },
+      s.studentClass || '-',
+      s.mobile || '-',
+      getDueMonthsShort(s) || '-',
+      { text: 'Rs. ' + (Number(s.totalDue) || 0), bold: true, color: '#dc2626' }
+    ]);
+
+    renderUccA4Pdf({
+      fileName: `UCC_Complete_Master_Report_${today}.pdf`,
+      title: 'COMPLETE MASTER REPORT',
+      subtitle: `Full Institute Report • ${formatBnDate(today)}`,
+      metaLeft: `Students: ${students.length} | Present: ${presentIds.size} | Expenses: ${allExp.length} | Today Col: Rs.${todayCol}`,
+      metaRight: `By: ${getCurrentAdmin()}`,
+      kpis: [
+        { label: 'Total Collection (2027)', value: 'Rs. ' + allCol, sub: `Today ₹${todayCol} | P:₹${pralay} C:₹${chiranjit} S:₹${saikat}`, color: '#059669', border: '#a7f3d0', bg: '#ecfdf5' },
+        { label: 'Salary + Expenses (-)', value: '- Rs. ' + (totalSal + totalExp), sub: `Salary ₹${totalSal} | Expense ₹${totalExp}`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
+        { label: 'Net Institute Balance', value: 'Rs. ' + netBalance, sub: 'Collection - Salary - Expense', color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' },
+        { label: 'Pending Fee Due', value: 'Rs. ' + totalDue, sub: `${unpaid.length} Unpaid | Present ${presentIds.size}/${students.length}`, color: '#b45309', border: '#fde68a', bg: '#fffbeb' }
+      ],
+      sections: [
+        {
+          heading: `Section 1: Fee Payment Ledger — কে কত টাকা দিয়েছে (${paymentLog.length} Entries)`,
+          rightNote: `Total: Rs. ${allCol}`,
+          headers: ['#', 'Date', 'Student Name (ID)', 'Class', 'Month', 'Amount', 'Mode', 'Collector'],
+          widths: [0.05, 0.12, 0.25, 0.10, 0.13, 0.11, 0.08, 0.16],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right', 'center', 'left'],
+          rows: payRows,
+          emptyText: 'কোনো পেমেন্ট রেকর্ড নেই।',
+          footerTotal: `Total Fee Collected: Rs. ${allCol}  (Pralay: Rs. ${pralay} | Chiranjit: Rs. ${chiranjit} | Saikat: Rs. ${saikat})`
+        },
+        {
+          heading: `Section 2: Institute Expenses — কোথায় কী খরচ হয়েছে (${allExp.length} Entries)`,
+          rightNote: `Total Expense: Rs. ${totalExp}`,
+          headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
+          widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: expRows,
+          emptyText: 'কোনো খরচের এন্ট্রি নেই।',
+          footerTotal: `Total Expenses: - Rs. ${totalExp}   |   Net After Expenses & Salary: Rs. ${netBalance}`
+        },
+        {
+          heading: `Section 3: Teacher Salary Paid (${salaryLog.length} Entries)`,
+          rightNote: `Total Salary: Rs. ${totalSal}`,
+          headers: ['#', 'Date', 'Teacher Name (ID)', 'Month', 'Remarks', 'Amount Paid'],
+          widths: [0.05, 0.14, 0.27, 0.18, 0.22, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: salRows,
+          emptyText: 'কোনো স্যালারি পেমেন্ট রেকর্ড নেই।',
+          footerTotal: `Total Salary Paid: - Rs. ${totalSal}   |   Final Net Balance: Rs. ${netBalance}`
+        },
+        {
+          heading: `Section 4: Today's Absent Students & Call Reasons (${calledToday.length + absentTodayList.length} Students)`,
+          rightNote: `Present: ${presentIds.size}`,
+          headers: ['#', 'Student Name (ID)', 'Class', 'Mobile', 'Call Status', 'Reason / Remarks'],
+          widths: [0.05, 0.26, 0.11, 0.15, 0.14, 0.29],
+          aligns: ['center', 'left', 'left', 'left', 'center', 'left'],
+          rows: absRows,
+          emptyText: 'আজ কোনো অ্যাবসেন্ট স্টুডেন্ট নেই ✓'
+        },
+        {
+          heading: `Section 5: Pending Fee Due List (${unpaid.length} Students)`,
+          rightNote: `Total Due: Rs. ${totalDue}`,
+          headers: ['#', 'Student Name (ID)', 'Class', 'Mobile', 'Due Months', 'Due Amount'],
+          widths: [0.05, 0.27, 0.12, 0.16, 0.24, 0.16],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: dueRows,
+          emptyText: 'কোনো ফি বাকি নেই ✓',
+          footerTotal: `Total Institute Due: Rs. ${totalDue}`
+        }
+      ]
+    });
+  };
+
+  // 4) DEDICATED EXPENSE REPORT PDF (কোথায় কী খরচ হয়েছে)
+  window.downloadExpensePdf = function (monthFilter) {
+    if (!canDownloadAdminPdf()) { toast('শুধুমাত্র অ্যাডমিনরা Expense PDF ডাউনলোড করতে পারবেন!'); return; }
+    closePdfCenter();
+    const today = todayStr();
+    const filt = monthFilter || (document.getElementById('expFilterMonth') && document.getElementById('expFilterMonth').value) || 'ALL';
+    const allExp = getExpensesSafeV95();
+    const list = filt === 'ALL' ? allExp : allExp.filter(x => x.deductMonth === filt);
+    const totalExp = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+    const periodCol = filt === 'ALL'
+      ? (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0)
+      : (paymentLog || []).filter(p => p.month === filt).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const periodSal = filt === 'ALL'
+      ? (salaryLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0)
+      : (salaryLog || []).filter(l => l.month === filt).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const netAfterAll = periodCol - periodSal - totalExp;
+    const label = filt === 'ALL' ? 'All Months' : bnSalMonth(filt);
+
+    renderUccA4Pdf({
+      fileName: `UCC_Expense_Report_${filt}_${today}.pdf`,
+      title: 'INSTITUTE EXPENSE REPORT',
+      subtitle: `Period: ${label}`,
+      metaLeft: `Date: ${formatBnDate(today)} • Total Expense Entries: ${list.length}`,
+      metaRight: `By: ${getCurrentAdmin()}`,
+      kpis: [
+        { label: 'Total Expenses (খরচ)', value: '- Rs. ' + totalExp, sub: `${list.length} Entries (${label})`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
+        { label: 'Fee Collection', value: 'Rs. ' + periodCol, sub: label, color: '#059669', border: '#a7f3d0', bg: '#ecfdf5' },
+        { label: 'Salary Paid', value: '- Rs. ' + periodSal, sub: label, color: '#b45309', border: '#fde68a', bg: '#fffbeb' },
+        { label: 'Net Balance', value: 'Rs. ' + netAfterAll, sub: 'Collection - Salary - Expense', color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' }
+      ],
+      sections: [{
+        heading: `Expense Statement — কোথায় কী খরচ হয়েছে (${label})`,
+        rightNote: `Total: Rs. ${totalExp}`,
+        headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
+        widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
+        aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+        rows: buildExpenseTableRowsV95(list),
+        emptyText: 'এই সময়ের মধ্যে কোনো খরচের এন্ট্রি নেই।',
+        footerTotal: `Total Expenses: - Rs. ${totalExp}   |   Net Balance (Collection - Salary - Expense): Rs. ${netAfterAll}`
+      }]
+    });
+  };
+
+  // Inject "Download Expense PDF" button inside Expenses folder & PDF Report Center
+  const _origEnsureExpV95 = window.ensureExpenseFolderViewV86;
+  window.ensureExpenseFolderViewV86 = function () {
+    if (_origEnsureExpV95) _origEnsureExpV95();
+    const hero = document.querySelector('#saFolderView_expense .hisab-hero');
+    if (hero && !document.getElementById('expPdfBtnV95')) {
+      const btn = document.createElement('button');
+      btn.id = 'expPdfBtnV95';
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.style.cssText = 'margin-top:9px;background:var(--accent-grad);color:var(--accent-text);padding:8px 14px;font-size:12px;';
+      btn.textContent = '📥 Download Expense PDF (খরচের হিসাব)';
+      btn.onclick = () => downloadExpensePdf();
+      hero.appendChild(btn);
+    }
+  };
+
+  const _origOpenPdfV95 = window.openPdfCenter;
+  window.openPdfCenter = function () {
+    if (_origOpenPdfV95) _origOpenPdfV95();
+    // Ensure pdfHisabPeriod also includes Oct/Nov/Dec 2026 so older billing months work too
+    const pSel = document.getElementById('pdfHisabPeriod');
+    if (pSel && !pSel.querySelector('option[value="Dec_2026"]')) {
+      const curVal = pSel.value;
+      pSel.innerHTML = `<option value="today">Today (${todayStr()})</option><option value="all">All Time (2026–2027)</option>` +
+        SALARY_MONTHS.map(([k, bn]) => `<option value="${k}">${bn}</option>`).join('');
+      if (curVal) pSel.value = curVal;
+    }
+    const salBox = document.getElementById('pdfCenterSalBox');
+    if (salBox && !document.getElementById('pdfCenterExpBoxV95')) {
+      const expCard = document.createElement('div');
+      expCard.id = 'pdfCenterExpBoxV95';
+      expCard.className = 'card';
+      expCard.style.cssText = 'padding:13px;margin-bottom:10px;border:1.5px solid #ea580c;background:rgba(234,88,12,0.06);';
+      expCard.innerHTML = `
+        <div style="font-weight:800;font-size:13.5px;color:#ea580c;margin-bottom:6px;">🧾 Institute Expenses PDF (কোথায় কী খরচ হয়েছে)</div>
+        <div style="font-size:11.5px;color:var(--text-2);margin-bottom:8px;">খরচের বিস্তারিত তালিকা ও কালেকশন থেকে খরচ বাদ দিয়ে নেট ব্যালেন্স।</div>
+        <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="downloadExpensePdf('ALL')">📥 Download Expense Report PDF</button>
+      `;
+      salBox.parentNode.insertBefore(expCard, salBox);
+    }
+  };
+
+  // Run delete-guard cleanup once on boot
+  applyDelGuardFiltersV95();
 })();
 </script>
 
