@@ -8,6 +8,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="logo.png?v=17">
   <title>U.C.C Institute Teacher Panel</title>
+  <!-- ===== ONESIGNAL PUSH CONFIG (এখানে শুধু আপনার OneSignal App ID বসান) ===== -->
+  <script>
+    window.UCC_ONESIGNAL_APP_ID = '5034c47d-9135-426f-a1fb-f60b3511f3b3';
+  </script>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -836,7 +841,7 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v95)</span>
+      <span class="side-left">🔄 Force Refresh App (v95 Push)</span>
       <span class="side-pill">v95</span>
     </button>
 
@@ -1778,7 +1783,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v95_del_exp_pdf';
+    const UI_BUILD = 'ucc_teacher_v95_onesignal_free2';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2073,7 +2078,7 @@
   let html5Qr = null, scannerRunning = false, facingMode = 'environment', scanCooldown = false;
   let isSyncing = false, lastBackPress = 0, activeChatId = null, chatTimer = null;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=95').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
   window.history.pushState({ app: true }, '');
   window.addEventListener('popstate', () => {
@@ -18128,6 +18133,219 @@ window.getRealNoticesList = function () {
 
   // Run delete-guard cleanup once on boot
   applyDelGuardFiltersV95();
+})();
+</script>
+
+
+
+
+<script>
+// ===== V95-PUSH: ONESIGNAL BACKGROUND PUSH NOTIFICATIONS (APP CLOSED / NET ON AUTO-DELIVERY) =====
+(function () {
+  let _osReady = false;
+  let _osInitStarted = false;
+
+  function getOneSignalAppId() {
+    const id = String(window.UCC_ONESIGNAL_APP_ID || '').trim();
+    if (!id || id.includes('PASTE_YOUR_ONESIGNAL')) return '';
+    return id;
+  }
+
+  function getSwScopeAndPath() {
+    const basePath = window.location.pathname.replace(/[^/]*$/, '') || '/';
+    const swRelPath = (basePath + 'sw.js').replace(/^\/+/, '');
+    return { basePath, swRelPath };
+  }
+
+  window.syncOneSignalTeacherTags = function () {
+    const appId = getOneSignalAppId();
+    const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    if (!appId || !u || !u.id || !navigator.onLine) return;
+
+    const tidU = String(u.id).trim().toUpperCase();
+    const isSA = u.role === 'SUPER_ADMIN';
+    const p = u.perms || {};
+    // OneSignal Free Plan: External ID (OneSignal.login) + max 2 Data Tags
+    const roleTag = isSA ? 'SUPER_ADMIN' : (p.fees ? 'ADMIN' : 'TEACHER');
+    const qaTag = (isSA || !!p.qa) ? '1' : '0';
+    const tags = {
+      role: roleTag,
+      qa: qaTag
+    };
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        try { await OneSignal.login(tidU); } catch (e) {}
+        if (OneSignal.User && typeof OneSignal.User.addTags === 'function') {
+          await OneSignal.User.addTags(tags);
+        }
+        updatePushUiStatusV95();
+      } catch (err) {}
+    });
+  };
+
+  function initOneSignalV95() {
+    if (_osInitStarted) return;
+    const appId = getOneSignalAppId();
+    if (!appId || !navigator.onLine) {
+      updatePushUiStatusV95();
+      return;
+    }
+    _osInitStarted = true;
+    const { basePath, swRelPath } = getSwScopeAndPath();
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        await OneSignal.init({
+          appId: appId,
+          serviceWorkerParam: { scope: basePath },
+          serviceWorkerPath: swRelPath,
+          allowLocalhostAsSecureOrigin: true,
+          notifyButton: { enable: false }
+        });
+        _osReady = true;
+        if (typeof getCurrentUserObj === 'function' && getCurrentUserObj()) {
+          window.syncOneSignalTeacherTags();
+        }
+        updatePushUiStatusV95();
+      } catch (err) {
+        console.warn('OneSignal init:', err);
+      }
+    });
+  }
+
+  function updatePushUiStatusV95() {
+    const pill = document.getElementById('sideNotifPill');
+    const appId = getOneSignalAppId();
+    const granted = ('Notification' in window) && Notification.permission === 'granted';
+    if (pill) {
+      if (!appId) {
+        pill.textContent = granted ? 'Local ON' : 'Setup';
+      } else if (granted) {
+        pill.textContent = 'Push ON ✓';
+      } else if (('Notification' in window) && Notification.permission === 'denied') {
+        pill.textContent = 'Blocked';
+      } else {
+        pill.textContent = 'Enable';
+      }
+    }
+    renderPushStatusCardInControlV95();
+  }
+
+  // Upgrade Bell Icon & Sidebar "Phone Notifications" button to subscribe via OneSignal Push
+  const _origReqNotifV95 = window.requestNotifPerm;
+  window.requestNotifPerm = async function (showToastMsg = false) {
+    const appId = getOneSignalAppId();
+    if (!appId) {
+      if (_origReqNotifV95) await _origReqNotifV95(showToastMsg);
+      if (showToastMsg) {
+        toast('⚠️ ব্যাকগ্রাউন্ড Push-এর জন্য index.html-এ OneSignal App ID বসান!');
+      }
+      updatePushUiStatusV95();
+      return;
+    }
+    if (!navigator.onLine) {
+      if (showToastMsg) toast('Push চালু করতে ইন্টারনেট অন রাখুন।');
+      return;
+    }
+    initOneSignalV95();
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        await OneSignal.Notifications.requestPermission();
+        if (OneSignal.User && OneSignal.User.PushSubscription && typeof OneSignal.User.PushSubscription.optIn === 'function') {
+          await OneSignal.User.PushSubscription.optIn();
+        }
+        window.syncOneSignalTeacherTags();
+        updatePushUiStatusV95();
+        if (showToastMsg) {
+          const ok = ('Notification' in window) && Notification.permission === 'granted';
+          toast(ok ? '🔔 ব্যাকগ্রাউন্ড Push নোটিফিকেশন চালু হয়েছে!' : 'নোটিফিকেশন অনুমতি দেওয়া হয়নি।');
+        }
+      } catch (e) {
+        if (_origReqNotifV95) await _origReqNotifV95(showToastMsg);
+      }
+    });
+  };
+
+  // Sync tags whenever login/profile UI updates
+  const _origApplyAdminV95Push = window.applyAdminUI;
+  window.applyAdminUI = function () {
+    if (_origApplyAdminV95Push) _origApplyAdminV95Push();
+    if (getOneSignalAppId()) {
+      initOneSignalV95();
+      window.syncOneSignalTeacherTags();
+    }
+    updatePushUiStatusV95();
+  };
+
+  // Clear OneSignal tags on Logout so logged-out device stops receiving private pushes
+  const _origLockAppV95Push = window.lockApp;
+  window.lockApp = function () {
+    if (getOneSignalAppId() && navigator.onLine) {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          if (OneSignal.User && typeof OneSignal.User.removeTags === 'function') {
+            await OneSignal.User.removeTags(['role', 'qa']);
+          }
+          if (typeof OneSignal.logout === 'function') await OneSignal.logout();
+        } catch (e) {}
+      });
+    }
+    if (_origLockAppV95Push) _origLockAppV95Push();
+  };
+
+  // Show OneSignal Push status card inside Super Admin -> Control
+  function renderPushStatusCardInControlV95() {
+    if (typeof isSuperAdmin !== 'function' || !isSuperAdmin()) return;
+    const vCtrl = document.getElementById('saFolderView_control');
+    if (!vCtrl) return;
+    let card = document.getElementById('v95PushStatusCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'v95PushStatusCard';
+      card.className = 'card';
+      card.style.cssText = 'border:1.5px solid #059669;background:rgba(5,150,105,0.08);';
+      vCtrl.appendChild(card);
+    }
+    const appId = getOneSignalAppId();
+    const granted = ('Notification' in window) && Notification.permission === 'granted';
+    const statusTxt = !appId
+      ? '<span style="color:var(--danger);">⚠️ OneSignal App ID বসানো হয়নি (index.html লাইন 12-এ বসান)</span>'
+      : (granted
+          ? '<span style="color:var(--success);">✅ Background Push Active (অ্যাপ বন্ধ থাকলেও নেট অন হলে নোটিফিকেশন আসবে)</span>'
+          : '<span style="color:#d97706;">🔔 Push রেডি — নিচের বাটনে চেপে Allow করুন</span>');
+
+    card.innerHTML = `
+      <div class="card-title" style="margin-bottom:6px;">🔔 Background Push (OneSignal)</div>
+      <div style="font-size:12px;line-height:1.45;margin-bottom:9px;">${statusTxt}</div>
+      <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="requestNotifPerm(true)">🔔 Enable / Refresh Push Notification</button>
+    `;
+  }
+
+  const _origRenderSaV95Push = window.renderSuperAdmin;
+  window.renderSuperAdmin = function () {
+    if (_origRenderSaV95Push) _origRenderSaV95Push();
+    renderPushStatusCardInControlV95();
+  };
+
+  const _origOpenSaV95Push = window.openSaFolder;
+  if (typeof _origOpenSaV95Push === 'function') {
+    window.openSaFolder = function (folderId) {
+      _origOpenSaV95Push(folderId);
+      if (folderId === 'control') renderPushStatusCardInControlV95();
+    };
+  }
+
+  // Boot OneSignal safely
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initOneSignalV95, 350));
+  } else {
+    setTimeout(initOneSignalV95, 350);
+  }
 })();
 </script>
 
