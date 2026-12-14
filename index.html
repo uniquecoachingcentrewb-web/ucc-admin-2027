@@ -735,7 +735,7 @@
     <img src="logo.png?v=4" alt="Logo" class="login-logo" onerror="this.style.display='none'">
     <div class="login-title"><h2 id="loginBrandTitle">U.C.C Institute</h2><p>TEACHER PANEL • LEARN • GROW • SUCCEED</p></div>
     <div id="loginErr" class="login-err">Invalid User ID or Password!</div>
-    <form onsubmit="handleLogin(event)">
+    <form onsubmit="event.preventDefault(); if(typeof handleLogin==='function'){handleLogin(event);} return false;">
       <div class="form-group"><label>Teacher ID / Mobile Number</label><input type="text" id="loginUser" required placeholder="T01 বা 10 সংখ্যার মোবাইল নম্বর" autocomplete="username"></div>
       <div class="form-group"><label>PIN / Password</label>
         <div class="pass-wrap">
@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v104)</span>
-      <span class="side-pill">v104</span>
+      <span class="side-left">🔄 Force Refresh App (v105)</span>
+      <span class="side-pill">v105</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1793,7 +1793,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v104_teacher_login_fix';
+    const UI_BUILD = 'ucc_teacher_v105_login_stable';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2622,10 +2622,13 @@
       const cur = getCurrentUserObj();
       if (cur && cur.role !== 'SUPER_ADMIN') {
         const fresh = teachersList.find(t => String(t.id).toUpperCase() === String(cur.id).toUpperCase());
-        if (!fresh || fresh.status !== 'ACTIVE') {
-          toast('আপনার অ্যাকাউন্ট সুপার অ্যাডমিন দ্বারা বন্ধ করা হয়েছে!');
-          lockApp();
-          return;
+        if (fresh) {
+          const stUp = String(fresh.status || 'ACTIVE').trim().toUpperCase();
+          if (stUp === 'BLOCK' || stUp === 'BLOCKED' || stUp === 'INACTIVE') {
+            toast('আপনার অ্যাকাউন্ট সুপার অ্যাডমিন দ্বারা বন্ধ করা হয়েছে!');
+            lockApp();
+            return;
+          }
         }
         cur.perms = fresh.perms;
         cur.subjects = fresh.subjects;
@@ -13748,24 +13751,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const myDev = String(getDeviceId() || '');
 
     const fresh = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
-    if (fresh) {
-      // If Super Admin reset the device, deviceLocked becomes false -> kick out old phone!
-      if (fresh.deviceLocked === false) {
-        toast('🔒 আপনার ডিভাইস রিসেট করা হয়েছে — পুনরায় লগইন করুন!');
-        lockApp();
-        return;
-      }
-      // If backend returns deviceId and it doesn't match this phone -> kick out!
-      if (fresh.deviceId && String(fresh.deviceId) !== myDev) {
-        toast('🔒 অন্য মোবাইলে লগইন হওয়ায় এই ফোন থেকে লগআউট করা হলো!');
-        lockApp();
-        return;
-      }
-    }
-
-    // Cross-device session check via hidden notice tag
-    const latestSess = getLatestTeacherSessionV69(tidU);
-    if (latestSess && latestSess.deviceId && String(latestSess.deviceId) !== myDev) {
+    if (fresh && fresh.deviceId && String(fresh.deviceId).trim() && String(fresh.deviceId).trim() !== myDev) {
       toast('🔒 অন্য মোবাইলে লগইন হওয়ায় এই ফোন থেকে লগআউট করা হলো!');
       lockApp();
       return;
@@ -13866,7 +13852,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let activePendingTeacherObj = null;
 
   window.toggleTeacherSignupMode = function (showSignup) {
-    const loginForm = document.querySelector('#loginScreen form[onsubmit="handleLogin(event)"]');
+    const loginForm = document.querySelector('#loginScreen form:not(#teacherSignupForm)');
     const signupForm = document.getElementById('teacherSignupForm');
     const errEl = document.getElementById('loginErr');
     if (errEl) errEl.style.display = 'none';
