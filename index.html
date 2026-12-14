@@ -841,8 +841,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v96 Push Fix)</span>
-      <span class="side-pill">v96</span>
+      <span class="side-left">🔄 Force Refresh App (v98)</span>
+      <span class="side-pill">v98</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1783,7 +1783,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v96_onesignal_fix';
+    const UI_BUILD = 'ucc_teacher_v98_fast_nodup';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -2443,7 +2443,19 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'teacherLogin', id: tid, pin: pin, deviceId: getDeviceId() })
       });
-      const data = await res.json();
+      let data = await res.json();
+      // Auto-fix: Google Sheets strips leading zeros (e.g. 0100101 -> 100101); retry automatically without leading zeros
+      if (data.status !== 'ok' && data.status !== 'blocked' && /^0+/.test(pin)) {
+        const pinNoZero = pin.replace(/^0+/, '');
+        if (pinNoZero) {
+          const res2 = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'teacherLogin', id: tid, pin: pinNoZero, deviceId: getDeviceId() })
+          });
+          data = await res2.json();
+        }
+      }
       if (data.status === 'ok' && data.user) {
         localStorage.setItem('ucc_user_v4', JSON.stringify(data.user));
         localStorage.setItem('ucc_admin_user_v3', data.user.name);
@@ -2713,12 +2725,14 @@
     const btn = document.getElementById('ntSaveBtn');
     btn.disabled = true; btn.textContent = 'Saving...';
     try {
+      const rawPin = document.getElementById('ntPin').value.trim();
+      const safePin = /^0/.test(rawPin) ? ("'" + rawPin) : rawPin;
       const payload = {
         action: 'addTeacher',
         id: document.getElementById('ntId').value.trim().toUpperCase(),
-        pin: document.getElementById('ntPin').value.trim(),
+        pin: safePin,
         name: document.getElementById('ntName').value.trim(),
-        mobile: document.getElementById('ntMob').value.trim(),
+        mobile: document.getElementById('ntMob').value.replace(/\D/g, '').slice(-10),
         salary: Number(document.getElementById('ntSal').value) || 0,
         subjects: document.getElementById('ntSub').value.trim(),
         dob: (document.getElementById('ntDob') && document.getElementById('ntDob').value) || '', 
@@ -2729,11 +2743,10 @@
         fees: document.getElementById('ntFee').checked,
         caller: document.getElementById('ntCaller').checked
       };
-      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-      const data = await res.json();
-      if (data.status === 'ok') { if (payload.dob) localStorage.setItem('ucc_teacher_dob_' + payload.id, payload.dob); applyServerPayload(data); e.target.reset(); toast('নতুন টিচার অ্যাড হয়েছে!'); }
-      else toast(data.message || 'Failed!');
-    } catch (err) { toast('Network error!'); }
+      const data = await fetchFastJson(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }, 14000);
+      if (data && data.status === 'ok') { if (payload.dob) localStorage.setItem('ucc_teacher_dob_' + payload.id, payload.dob); applyServerPayload(data, true); e.target.reset(); toast('✅ নতুন টিচার দ্রুত সেভ হয়েছে!'); }
+      else toast((data && data.message) || 'Failed!');
+    } catch (err) { toast('Network slow! আবার চেষ্টা করুন।'); }
     finally { btn.disabled = false; btn.textContent = 'Save New Teacher'; }
   }
 
@@ -3812,6 +3825,17 @@
     const stCls = document.getElementById('fClass').value;
     const stMob = document.getElementById('fMobile').value.trim();
     const stDob = (document.getElementById('fDob') && document.getElementById('fDob').value) || '';
+    const stMob10 = stMob.replace(/\D/g, '').slice(-10);
+    const dupSt = (students || []).find(s =>
+      String(s.name || '').trim().toLowerCase() === stName.toLowerCase() &&
+      String(s.studentClass || '').trim() === stCls &&
+      String(s.mobile || '').replace(/\D/g, '').slice(-10) === stMob10
+    );
+    if (dupSt) {
+      toast(`এই স্টুডেন্ট (${dupSt.id}) আগেই যুক্ত আছে!`);
+      alert(`⚠️ ডুপ্লিকেট এন্ট্রি আটকানো হয়েছে!\n\n${dupSt.name} (${dupSt.id}, ${dupSt.studentClass}) আগেই যুক্ত আছে। নতুন করে আইডি তৈরি হবে না।`);
+      return;
+    }
     const confirmLines = [
       'নতুন স্টুডেন্ট যুক্ত করতে কনফার্ম করুন:',
       '',
@@ -13870,56 +13894,65 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.textContent = 'Submitting Request...';
 
     try {
-      // 1. Use cached teachersList if available (saves 1 full round-trip), fetch only if empty
+      // 1. Always fetch latest teachers list quickly so duplicate ID / mobile NEVER occurs
       let latestTeachers = teachersList || [];
-      if (!latestTeachers.length) {
-        try {
-          const r0 = await fetch(API_URL, { cache: 'no-store' });
-          const d0 = await r0.json();
-          if (d0 && Array.isArray(d0.teachers)) {
-            latestTeachers = d0.teachers;
-            teachersList = latestTeachers;
-            localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
-          }
-        } catch (ex) {}
-      }
+      try {
+        const d0 = await fetchFastJson(API_URL + '?force=1', {}, 9000);
+        if (d0 && Array.isArray(d0.teachers)) {
+          latestTeachers = d0.teachers;
+          teachersList = latestTeachers;
+          localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+        }
+      } catch (ex) {}
 
       // Prevent duplicate mobile signup
       const dup = latestTeachers.find(t => String(t.mobile || '').replace(/\D/g, '').slice(-10) === mob);
       if (dup) {
-        errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! সরাসরি Login করুন।`;
+        errEl.textContent = `এই মোবাইল নম্বর দিয়ে আগেই আইডি (${dup.id}) তৈরি আছে! নতুন করে তৈরি হবে না—সরাসরি Login করুন।`;
         errEl.style.display = 'block';
         btn.disabled = false;
         btn.textContent = 'Submit Sign Up Request';
         return;
       }
 
-      const newId = generateNextTeacherIdV72(latestTeachers);
+      let newId = generateNextTeacherIdV72(latestTeachers);
       const subWithQual = qual ? `${sub} (${qual})` : sub;
+      const safePin = /^0/.test(pin) ? ("'" + pin) : pin;
       btn.textContent = 'Creating ID (' + newId + ')...';
 
-      // 2. Add teacher to Google Sheet Teachers list (all permissions OFF initially)
-      const resAdd = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'addTeacher',
-          id: newId,
-          pin: pin,
-          name: name,
-          mobile: mob,
-          salary: 0,
-          subjects: subWithQual,
-          dob: '',
-          qr: false,
-          video: false,
-          qa: false,
-          notice: false,
-          fees: false,
-          caller: false
-        })
-      });
-      const dataAdd = await resAdd.json();
+      // 2. Add teacher to Google Sheet (auto-retry next ID if rare race collision occurs)
+      let dataAdd = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        dataAdd = await fetchFastJson(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'addTeacher',
+            id: newId,
+            pin: safePin,
+            name: name,
+            mobile: mob,
+            salary: 0,
+            subjects: subWithQual,
+            dob: '',
+            qualification: qual,
+            qr: false,
+            video: false,
+            qa: false,
+            notice: false,
+            fees: false,
+            caller: false
+          })
+        }, 14000);
+        if (dataAdd && dataAdd.status === 'ok') break;
+        if (dataAdd && String(dataAdd.message || '').includes('আগেই আছে')) {
+          latestTeachers.push({ id: newId });
+          newId = generateNextTeacherIdV72(latestTeachers);
+          btn.textContent = 'Creating ID (' + newId + ')...';
+        } else {
+          break;
+        }
+      }
       if (!dataAdd || dataAdd.status !== 'ok') {
         errEl.textContent = (dataAdd && dataAdd.message) || 'সাইন-আপ সেভ করতে সমস্যা হয়েছে!';
         errEl.style.display = 'block';
@@ -13983,8 +14016,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (obj && obj.id) {
           const tidU = String(obj.id).toUpperCase();
           const tInList = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
-          // Show only if teacher exists and is not yet ACTIVE (or has no permissions yet)
-          if (tInList && String(tInList.status || '').toUpperCase() !== 'ACTIVE') {
+          // Show if teacher is BLOCKED OR still has all permissions OFF (never miss a request!)
+          const p = (tInList && tInList.perms) || {};
+          const noPermsYet = !p.qr && !p.video && !p.qa && !p.notice && !p.fees && !p.caller;
+          if (tInList && (String(tInList.status || '').toUpperCase() !== 'ACTIVE' || (noPermsYet && tInList.role !== 'SUPER_ADMIN'))) {
             map[tidU] = { ...obj, noticeId: n.id };
           }
         }
