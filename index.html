@@ -783,6 +783,10 @@
   </div>
 
   <div class="side-body">
+    <button id="sideMyProfileBtnV102" class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openMyProfileModalV102()">
+      <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile (Edit)</span>
+      <span class="side-pill">Edit</span>
+    </button>
     <button id="sideCallerBtn" class="side-item" onclick="openSidePage('caller')">
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Absent Caller Desk</span>
       <span id="sideCallerPill" class="side-pill">0</span>
@@ -841,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v101)</span>
-      <span class="side-pill">v101</span>
+      <span class="side-left">🔄 Force Refresh App (v104)</span>
+      <span class="side-pill">v104</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -912,10 +916,16 @@
   <!-- HOME ANIMATED ICON DASHBOARD -->
   <div id="page-home" class="page active">
     <div class="dash-hero">
-      <div class="dash-hello">Hello, <span id="dashUserName">Teacher</span>,</div>
-      <div class="dash-welcome">
-        <span>Welcome Back!</span>
-        <span id="dashRoleBadge" class="dash-role-chip">U.C.C 2027</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;cursor:pointer;" onclick="openMyProfileModalV102()" title="Tap to Edit Profile">
+          <div id="dashAvatarWrapV102" style="width:50px;height:50px;border-radius:50%;border:2.5px solid rgba(255,255,255,0.85);background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;overflow:hidden;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,0.18);">👤</div>
+          <div style="min-width:0;flex:1;">
+            <div class="dash-hello" style="font-size:11.5px;letter-spacing:1.1px;opacity:0.9;">WELCOME TO U.C.C</div>
+            <div id="dashUserName" style="font-size:21px;font-weight:800;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.2px;">Teacher</div>
+            <div id="dashUserSubV102" style="font-size:11.5px;opacity:0.86;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Tap to edit profile ✏️</div>
+          </div>
+        </div>
+        <span id="dashRoleBadge" class="dash-role-chip" style="flex-shrink:0;">U.C.C 2027</span>
       </div>
     </div>
 
@@ -1783,7 +1793,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v101_login_fix';
+    const UI_BUILD = 'ucc_teacher_v104_teacher_login_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -13717,9 +13727,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // 1. After login on a new phone, broadcast this phone's deviceId as the sole active session
   const _origLoginV69 = window.handleLogin;
   window.handleLogin = async function (e) {
+    window._uccJustLoggedInAt = Date.now();
     await _origLoginV69(e);
     const u = getCurrentUserObj();
     if (u && u.role !== 'SUPER_ADMIN') {
+      window._uccJustLoggedInAt = Date.now();
       publishTeacherSessionV69(u.id);
     }
   };
@@ -13730,6 +13742,8 @@ document.addEventListener('DOMContentLoaded', function () {
     _origApplyV69(data, forceRender);
     const cur = getCurrentUserObj();
     if (!cur || cur.role === 'SUPER_ADMIN') return;
+    // Grace window (25s) right after fresh login so old session/reset tag never kicks out the new login
+    if (window._uccJustLoggedInAt && (Date.now() - window._uccJustLoggedInAt) < 25000) return;
     const tidU = String(cur.id || '').toUpperCase();
     const myDev = String(getDeviceId() || '');
 
@@ -18680,6 +18694,489 @@ window.getRealNoticesList = function () {
   } else {
     bootPendingV100();
   }
+})();
+</script>
+
+
+<!-- ===== V102: TEACHER SELF PROFILE EDITOR (NO PASSWORD CHANGE) + CLEAR GREETING ===== -->
+<div class="modal-bg" id="myProfileModalV102" onclick="if(event.target===this) closeMyProfileModalV102()">
+  <div class="modal-sheet">
+    <div class="modal-top">
+      <div>
+        <div style="font-size:18px;font-weight:800;color:var(--accent-light);">👤 My Profile (আমার প্রোফাইল)</div>
+        <div id="mpIdMobSubV102" style="font-size:12px;color:var(--muted);font-weight:600;">-</div>
+      </div>
+      <button class="close-btn" onclick="closeMyProfileModalV102()">✕</button>
+    </div>
+
+    <div style="text-align:center;margin-bottom:14px;">
+      <div id="mpPhotoPreviewV102" style="width:88px;height:88px;border-radius:50%;margin:0 auto 9px;border:3px solid var(--accent);background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden;">👤</div>
+      <label style="display:inline-block;background:var(--accent-soft);color:var(--accent-light);border:1px solid var(--accent-border);padding:7px 14px;border-radius:11px;font-size:12px;font-weight:800;cursor:pointer;margin:0;">
+        📷 ছবি পরিবর্তন করুন (Upload Photo)
+        <input type="file" id="mpPhotoInpV102" accept="image/*" style="display:none;" onchange="onMyProfilePhotoPickedV102(this)">
+      </label>
+    </div>
+
+    <form id="myProfileFormV102" onsubmit="saveMyProfileV102(event)">
+      <div class="form-group">
+        <label>Full Name (পুরো নাম) *</label>
+        <input type="text" id="mpNameV102" required placeholder="আপনার পুরো নাম লিখুন">
+      </div>
+      <div class="row-2">
+        <div class="form-group">
+          <label>Qualification (যোগ্যতা)</label>
+          <input type="text" id="mpQualV102" placeholder="e.g. B.Sc, B.Ed / M.A">
+        </div>
+        <div class="form-group">
+          <label>Subjects (বিষয়)</label>
+          <input type="text" id="mpSubV102" placeholder="e.g. Math, Science">
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="form-group">
+          <label>Address (ঠিকানা)</label>
+          <input type="text" id="mpAddrV102" placeholder="Village, Post">
+        </div>
+        <div class="form-group">
+          <label>🎂 Birthday (জন্মদিন)</label>
+          <input type="date" id="mpDobV102">
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);background:var(--bg-subcard);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:12px;">
+        🔒 নিরাপত্তার জন্য <strong>Teacher ID</strong> ও <strong>Password (PIN)</strong> এখান থেকে পরিবর্তন করা যাবে না।
+      </div>
+      <button type="submit" id="mpSaveBtnV102" class="btn btn-accent">💾 Save Profile (সেভ করুন)</button>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  const PROF_TAG = '[TCH_PROF_V102]';
+  const PROF_STORE = 'ucc_tch_profiles_v102';
+  let _tempPhotoDataV102 = '';
+
+  function getTeacherProfilesMapV102() {
+    const map = {};
+    try {
+      const loc = JSON.parse(localStorage.getItem(PROF_STORE) || '{}');
+      Object.assign(map, loc);
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(PROF_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.id) {
+          const k = String(obj.id).toUpperCase();
+          if (!map[k] || (Number(obj.ts) || 0) >= (Number(map[k].ts) || 0)) {
+            map[k] = obj;
+          }
+        }
+      } catch (e) {}
+    });
+    return map;
+  }
+
+  function applyProfileToCurrentUserV102() {
+    const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    if (!u || !u.id) return null;
+    const tidU = String(u.id).toUpperCase();
+    const prof = getTeacherProfilesMapV102()[tidU];
+    if (prof) {
+      if (prof.name) u.name = prof.name;
+      if (prof.subjects !== undefined) u.subjects = prof.subjects;
+      if (prof.qualification !== undefined) u.qualification = prof.qualification;
+      if (prof.address !== undefined) u.address = prof.address;
+      if (prof.dob !== undefined) u.dob = prof.dob;
+      if (prof.photo) u.photo = prof.photo;
+      localStorage.setItem('ucc_user_v4', JSON.stringify(u));
+      localStorage.setItem('ucc_admin_user_v3', u.name);
+      // Also reflect in teachersList in memory
+      const tIn = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
+      if (tIn) {
+        if (prof.name) tIn.name = prof.name;
+        if (prof.subjects !== undefined) tIn.subjects = prof.subjects;
+        if (prof.dob !== undefined) tIn.dob = prof.dob;
+      }
+    }
+    return u;
+  }
+
+  function updateDashGreetingV102() {
+    const u = applyProfileToCurrentUserV102();
+    if (!u) return;
+    const nameEl = document.getElementById('dashUserName');
+    if (nameEl) nameEl.textContent = String(u.name || 'Teacher').trim();
+
+    const subEl = document.getElementById('dashUserSubV102');
+    if (subEl) {
+      const parts = [u.qualification, u.subjects].filter(Boolean);
+      subEl.textContent = parts.length ? parts.join(' • ') : `${u.id} • Tap to edit profile ✏️`;
+    }
+
+    const avEl = document.getElementById('dashAvatarWrapV102');
+    if (avEl) {
+      if (u.photo) {
+        avEl.innerHTML = `<img src="${u.photo}" alt="Photo" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+      } else {
+        const initials = String(u.name || 'T').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        avEl.textContent = initials || '👤';
+      }
+    }
+  }
+
+  window.openMyProfileModalV102 = function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    const u = applyProfileToCurrentUserV102();
+    if (!u) return;
+    const tidU = String(u.id).toUpperCase();
+    const prof = getTeacherProfilesMapV102()[tidU] || {};
+    _tempPhotoDataV102 = prof.photo || u.photo || '';
+
+    document.getElementById('mpIdMobSubV102').textContent = `ID: ${u.id}${u.mobile ? ' • 📱 ' + u.mobile : ''}`;
+    document.getElementById('mpNameV102').value = prof.name || u.name || '';
+    document.getElementById('mpQualV102').value = prof.qualification || u.qualification || '';
+    document.getElementById('mpSubV102').value = prof.subjects || u.subjects || '';
+    document.getElementById('mpAddrV102').value = prof.address || u.address || '';
+    document.getElementById('mpDobV102').value = prof.dob || u.dob || localStorage.getItem('ucc_teacher_dob_' + tidU) || '';
+
+    const prev = document.getElementById('mpPhotoPreviewV102');
+    if (prev) {
+      if (_tempPhotoDataV102) {
+        prev.innerHTML = `<img src="${_tempPhotoDataV102}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+      } else {
+        prev.textContent = '👤';
+      }
+    }
+    const inp = document.getElementById('mpPhotoInpV102');
+    if (inp) inp.value = '';
+    document.getElementById('myProfileModalV102').classList.add('open');
+  };
+
+  window.closeMyProfileModalV102 = function () {
+    const m = document.getElementById('myProfileModalV102');
+    if (m) m.classList.remove('open');
+  };
+
+  window.onMyProfilePhotoPickedV102 = function (input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onload = function () {
+        const size = 160;
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        _tempPhotoDataV102 = c.toDataURL('image/jpeg', 0.72);
+        const prev = document.getElementById('mpPhotoPreviewV102');
+        if (prev) prev.innerHTML = `<img src="${_tempPhotoDataV102}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.saveMyProfileV102 = async function (e) {
+    e.preventDefault();
+    const u = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
+    if (!u || !u.id) return;
+    const tidU = String(u.id).toUpperCase();
+    const name = document.getElementById('mpNameV102').value.trim();
+    const qualification = document.getElementById('mpQualV102').value.trim();
+    const subjects = document.getElementById('mpSubV102').value.trim();
+    const address = document.getElementById('mpAddrV102').value.trim();
+    const dob = document.getElementById('mpDobV102').value.trim();
+    if (!name) { toast('নাম অবশ্যই লিখুন!'); return; }
+
+    const btn = document.getElementById('mpSaveBtnV102');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    const profObj = {
+      id: tidU,
+      name,
+      qualification,
+      subjects,
+      address,
+      dob,
+      photo: _tempPhotoDataV102 || '',
+      ts: Date.now()
+    };
+
+    const map = getTeacherProfilesMapV102();
+    map[tidU] = profObj;
+    localStorage.setItem(PROF_STORE, JSON.stringify(map));
+    if (dob) localStorage.setItem('ucc_teacher_dob_' + tidU, dob);
+    else localStorage.removeItem('ucc_teacher_dob_' + tidU);
+
+    // Update current user immediately (0ms)
+    applyProfileToCurrentUserV102();
+    if (typeof applyAdminUI === 'function') applyAdminUI();
+    updateDashGreetingV102();
+    closeMyProfileModalV102();
+    toast('✅ আপনার প্রোফাইল আপডেট হয়েছে!');
+
+    // Background sync to Google Sheet (Teachers + Notices tag)
+    if (navigator.onLine) {
+      Promise.all([
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'updateTeacher', id: tidU, name, subjects, dob })
+        }).catch(() => {}),
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'addNotice',
+            targetClass: 'ALL',
+            title: `${PROF_TAG} ${tidU}`,
+            message: JSON.stringify(profObj),
+            link: ''
+          })
+        }).catch(() => {})
+      ]).finally(() => {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 Save Profile (সেভ করুন)'; }
+      });
+    } else {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 Save Profile (সেভ করুন)'; }
+    }
+  };
+
+  // Hook renderHomeDashboard so clear name & avatar always render
+  const _origRenderHomeV102 = window.renderHomeDashboard;
+  window.renderHomeDashboard = function () {
+    if (_origRenderHomeV102) _origRenderHomeV102();
+    updateDashGreetingV102();
+  };
+
+  // Hook applyServerPayload so synced profile changes apply cleanly
+  const _origApplyPayloadV102 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    if (_origApplyPayloadV102) _origApplyPayloadV102(data, forceRender);
+    updateDashGreetingV102();
+  };
+
+  // Hide [TCH_PROF_V102] from visible notices list
+  const _origRenderContentV102 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (_origRenderContentV102) _origRenderContentV102();
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox) {
+      const normalNotices = (notices || []).filter(n => {
+        const t = String((n && n.title) || '');
+        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_') && !t.startsWith('[V53_');
+      });
+      const nCnt = document.getElementById('notCount');
+      if (nCnt) nCnt.textContent = normalNotices.length;
+      nBox.innerHTML = normalNotices.length
+        ? normalNotices.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
+    }
+  };
+})();
+</script>
+
+
+<!-- ===== V103: PAY SLIP PREVIEW + DIRECT PDF SHARE (WHATSAPP) + RELIABLE DOWNLOAD ===== -->
+<div class="rcpt-modal-bg" id="paySlipModalV103" onclick="if(event.target===this) closePaySlipModalV103()">
+  <div class="rcpt-card" style="max-width:440px;padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid #e2e8f0;padding-bottom:8px;">
+      <div>
+        <strong style="font-size:15.5px;color:#061121;">📄 Official Pay Slip</strong>
+        <div id="psModalSubV103" style="font-size:11.5px;color:#475569;font-weight:600;">U.C.C Institute</div>
+      </div>
+      <button type="button" onclick="closePaySlipModalV103()" style="border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;width:32px;height:32px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+    </div>
+
+    <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:6px;margin-bottom:12px;text-align:center;">
+      <img id="psPreviewImgV103" src="" alt="Pay Slip Preview" style="width:100%;max-height:52vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto;">
+    </div>
+
+    <div style="display:grid;gap:8px;">
+      <button type="button" id="psSharePdfBtnV103" class="btn" style="background:linear-gradient(135deg,#059669,#047857);color:#ffffff;border:none;padding:12px;font-size:13.5px;" onclick="shareActivePaySlipPdfV103()">📤 Share Pay Slip PDF (WhatsApp / Share)</button>
+      <div class="row-2">
+        <button type="button" class="btn btn-accent" style="padding:10.5px;font-size:12.5px;" onclick="downloadActivePaySlipFileV103('pdf')">📥 Download PDF</button>
+        <button type="button" class="btn" style="background:#061121;color:#fae094;border:none;padding:10.5px;font-size:12.5px;" onclick="downloadActivePaySlipFileV103('png')">🖼️ Save PNG</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  let _activeSlipV103 = null;
+
+  window.closePaySlipModalV103 = function () {
+    const m = document.getElementById('paySlipModalV103');
+    if (m) m.classList.remove('open');
+  };
+
+  async function buildPaySlipPdfBlobV103(canvas) {
+    if (typeof ensureJsPdfLoaded === 'function') await ensureJsPdfLoaded();
+    if (window.jspdf && window.jspdf.jsPDF) {
+      const doc = new window.jspdf.jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+      const pdfW = doc.internal.pageSize.getWidth();
+      const pdfH = doc.internal.pageSize.getHeight();
+      doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfW, pdfH);
+      return { doc, blob: doc.output('blob') };
+    }
+    return { doc: null, blob: null };
+  }
+
+  function triggerBlobDownloadV103(blob, fileName) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try { document.body.removeChild(a); } catch (e) {}
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  window.downloadTeacherPaySlipPdf = async function (salaryId, format = 'pdf') {
+    const salObj = (salaryLog || []).find(x => String(x.salaryId) === String(salaryId));
+    if (!salObj) { toast('Pay slip record not found!'); return; }
+    toast('📄 Pay Slip তৈরি হচ্ছে...');
+    try {
+      const { canvas, tidU, tName, monthEn } = await buildEnglishPaySlipCanvas(salObj);
+      const safeMonth = String(monthEn || 'Salary').replace(/\s+/g, '_');
+      const pngDataUrl = canvas.toDataURL('image/png');
+      const { doc, blob: pdfBlob } = await buildPaySlipPdfBlobV103(canvas);
+
+      _activeSlipV103 = {
+        salObj,
+        canvas,
+        tidU,
+        tName: tName || salObj.teacherName || tidU,
+        monthEn,
+        pdfName: `UCC_PaySlip_${tidU}_${safeMonth}.pdf`,
+        pngName: `UCC_PaySlip_${tidU}_${safeMonth}.png`,
+        pngDataUrl,
+        pdfBlob,
+        doc
+      };
+
+      const imgEl = document.getElementById('psPreviewImgV103');
+      const subEl = document.getElementById('psModalSubV103');
+      if (imgEl) imgEl.src = pngDataUrl;
+      if (subEl) subEl.textContent = `${_activeSlipV103.tName} (${tidU}) • ${monthEn} • ₹${salObj.amount}`;
+      const modal = document.getElementById('paySlipModalV103');
+      if (modal) modal.classList.add('open');
+
+      // If specifically requested PNG direct download
+      if (format === 'png') {
+        downloadActivePaySlipFileV103('png');
+      }
+    } catch (err) {
+      console.error(err);
+      toast('Pay Slip তৈরি করতে সমস্যা হয়েছে!');
+    }
+  };
+
+  window.downloadActivePaySlipFileV103 = function (type) {
+    if (!_activeSlipV103) return;
+    if (type === 'png') {
+      _activeSlipV103.canvas.toBlob(function (b) {
+        if (b && triggerBlobDownloadV103(b, _activeSlipV103.pngName)) {
+          toast('✅ Pay Slip PNG ডাউনলোড হয়েছে!');
+        } else {
+          const a = document.createElement('a');
+          a.download = _activeSlipV103.pngName;
+          a.href = _activeSlipV103.pngDataUrl;
+          a.click();
+          toast('✅ Pay Slip Image সেভ হয়েছে!');
+        }
+      }, 'image/png');
+      return;
+    }
+
+    // PDF Download (multi-method fallback for Android Chrome + WebView)
+    if (_activeSlipV103.pdfBlob) {
+      const ok = triggerBlobDownloadV103(_activeSlipV103.pdfBlob, _activeSlipV103.pdfName);
+      if (ok) {
+        toast('✅ Pay Slip PDF ডাউনলোড হয়েছে!');
+        return;
+      }
+    }
+    if (_activeSlipV103.doc) {
+      try {
+        _activeSlipV103.doc.save(_activeSlipV103.pdfName);
+        toast('✅ Pay Slip PDF ডাউনলোড হয়েছে!');
+        return;
+      } catch (e) {}
+    }
+    // Fallback to PNG if PDF download is blocked
+    downloadActivePaySlipFileV103('png');
+  };
+
+  window.shareActivePaySlipPdfV103 = async function () {
+    if (!_activeSlipV103) return;
+    const { pdfBlob, pdfName, pngName, tName, tidU, monthEn, salObj, canvas } = _activeSlipV103;
+    const shareTitle = `U.C.C Institute Pay Slip — ${tName}`;
+    const shareText = `U.C.C Institute Official Pay Slip\nTeacher: ${tName} (${tidU})\nMonth: ${monthEn}\nAmount Paid: ₹${salObj.amount}`;
+
+    // 1. Try native Mobile Share with actual PDF file (WhatsApp / Telegram / etc.)
+    if (navigator.share && pdfBlob && typeof File === 'function') {
+      try {
+        const pdfFile = new File([pdfBlob], pdfName, { type: 'application/pdf' });
+        if (!navigator.canShare || navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            title: shareTitle,
+            text: shareText,
+            files: [pdfFile]
+          });
+          toast('✅ Pay Slip PDF শেয়ার হয়েছে!');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // 2. Try native Mobile Share with PNG image file
+    if (navigator.share && typeof File === 'function') {
+      try {
+        const pngBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (pngBlob) {
+          const pngFile = new File([pngBlob], pngName, { type: 'image/png' });
+          if (!navigator.canShare || navigator.canShare({ files: [pngFile] })) {
+            await navigator.share({
+              title: shareTitle,
+              text: shareText,
+              files: [pngFile]
+            });
+            toast('✅ Pay Slip শেয়ার হয়েছে!');
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // 3. Fallback: Download PDF + open WhatsApp message so user can attach immediately
+    downloadActivePaySlipFileV103('pdf');
+    toast('📥 PDF ডাউনলোড হয়েছে — এখন WhatsApp-এ শেয়ার করুন!');
+    const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU);
+    const mob = tObj ? String(tObj.mobile || '').replace(/\D/g, '').slice(-10) : '';
+    const waUrl = mob
+      ? `https://wa.me/91${mob}?text=${encodeURIComponent(shareText)}`
+      : `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    setTimeout(() => { window.open(waUrl, '_blank'); }, 400);
+  };
 })();
 </script>
 
