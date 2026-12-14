@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v107)</span>
-      <span class="side-pill">v107</span>
+      <span class="side-left">🔄 Force Refresh App (v108)</span>
+      <span class="side-pill">v108</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1793,7 +1793,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v107_unified_photo';
+    const UI_BUILD = 'ucc_teacher_v108_payslip_fast_update';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -16173,7 +16173,7 @@ window.getRealNoticesList = function () {
     });
   }
 
-  async function buildEnglishPaySlipCanvas(salObj) {
+  window.buildEnglishPaySlipCanvas = async function buildEnglishPaySlipCanvas(salObj) {
     const tidU = String(salObj.teacherId || '').toUpperCase();
     const _cu90 = typeof getCurrentUserObj === 'function' ? getCurrentUserObj() : null;
     const tObj = (teachersList || []).find(t => String(t.id || '').toUpperCase() === tidU) || (_cu90 && String(_cu90.id || '').toUpperCase() === tidU ? _cu90 : {});
@@ -19089,7 +19089,7 @@ window.getRealNoticesList = function () {
     if (!salObj) { toast('Pay slip record not found!'); return; }
     toast('📄 Pay Slip তৈরি হচ্ছে...');
     try {
-      const { canvas, tidU, tName, monthEn } = await buildEnglishPaySlipCanvas(salObj);
+      const { canvas, tidU, tName, monthEn } = await window.buildEnglishPaySlipCanvas(salObj);
       const safeMonth = String(monthEn || 'Salary').replace(/\s+/g, '_');
       const pngDataUrl = canvas.toDataURL('image/png');
       const { doc, blob: pdfBlob } = await buildPaySlipPdfBlobV103(canvas);
@@ -19215,6 +19215,24 @@ window.getRealNoticesList = function () {
       : `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     setTimeout(() => { window.open(waUrl, '_blank'); }, 400);
   };
+})();
+</script>
+
+
+<script>
+// ===== V108: INSTANT APP AUTO-UPDATE (NO STUCK CACHE) =====
+(function () {
+  if ('serviceWorker' in navigator) {
+    let _reloadedV108 = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (_reloadedV108) return;
+      _reloadedV108 = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { try { r.update(); } catch (e) {} });
+    }).catch(function () {});
+  }
 })();
 </script>
 
