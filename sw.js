@@ -3,7 +3,7 @@ try {
   importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 } catch (e) {}
 
-const CACHE_NAME = 'ucc-panel-v95-onesignal-free2';
+const CACHE_NAME = 'ucc-panel-v106-syntax-fix';
 const CORE_ASSETS = [
   './',
   './index.html',
