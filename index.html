@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v106)</span>
-      <span class="side-pill">v106</span>
+      <span class="side-left">🔄 Force Refresh App (v107)</span>
+      <span class="side-pill">v107</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1793,7 +1793,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v106_syntax_fix';
+    const UI_BUILD = 'ucc_teacher_v107_unified_photo';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -18766,13 +18766,30 @@ window.getRealNoticesList = function () {
     if (!u || !u.id) return null;
     const tidU = String(u.id).toUpperCase();
     const prof = getTeacherProfilesMapV102()[tidU];
+    let idCardPhoto = '';
+    try {
+      const p45 = JSON.parse(localStorage.getItem('ucc_tch_photos_v45') || '{}');
+      idCardPhoto = p45[tidU] || localStorage.getItem('ucc_tch_photo_' + tidU) || '';
+    } catch (e) {}
     if (prof) {
       if (prof.name) u.name = prof.name;
       if (prof.subjects !== undefined) u.subjects = prof.subjects;
       if (prof.qualification !== undefined) u.qualification = prof.qualification;
       if (prof.address !== undefined) u.address = prof.address;
       if (prof.dob !== undefined) u.dob = prof.dob;
-      if (prof.photo) u.photo = prof.photo;
+      if (prof.photo) {
+        u.photo = prof.photo;
+        try {
+          const p45 = JSON.parse(localStorage.getItem('ucc_tch_photos_v45') || '{}');
+          if (p45[tidU] !== prof.photo) {
+            p45[tidU] = prof.photo;
+            localStorage.setItem('ucc_tch_photos_v45', JSON.stringify(p45));
+          }
+          localStorage.setItem('ucc_tch_photo_' + tidU, prof.photo);
+        } catch (e) {}
+      } else if (idCardPhoto) {
+        u.photo = idCardPhoto;
+      }
       localStorage.setItem('ucc_user_v4', JSON.stringify(u));
       localStorage.setItem('ucc_admin_user_v3', u.name);
       // Also reflect in teachersList in memory
@@ -18782,6 +18799,8 @@ window.getRealNoticesList = function () {
         if (prof.subjects !== undefined) tIn.subjects = prof.subjects;
         if (prof.dob !== undefined) tIn.dob = prof.dob;
       }
+    } else if (idCardPhoto && !u.photo) {
+      u.photo = idCardPhoto;
     }
     return u;
   }
@@ -18898,16 +18917,34 @@ window.getRealNoticesList = function () {
     if (dob) localStorage.setItem('ucc_teacher_dob_' + tidU, dob);
     else localStorage.removeItem('ucc_teacher_dob_' + tidU);
 
+    // Unify with ID Card & Super Admin photo storage (1-click upload everywhere!)
+    if (_tempPhotoDataV102) {
+      try {
+        const p45 = JSON.parse(localStorage.getItem('ucc_tch_photos_v45') || '{}');
+        p45[tidU] = _tempPhotoDataV102;
+        localStorage.setItem('ucc_tch_photos_v45', JSON.stringify(p45));
+        localStorage.setItem('ucc_tch_photo_' + tidU, _tempPhotoDataV102);
+      } catch (e) {}
+    }
+    if (qualification) {
+      try {
+        const qMap = JSON.parse(localStorage.getItem('ucc_tch_qual_v53') || '{}');
+        qMap[tidU] = qualification;
+        localStorage.setItem('ucc_tch_qual_v53', JSON.stringify(qMap));
+      } catch (e) {}
+    }
+
     // Update current user immediately (0ms)
     applyProfileToCurrentUserV102();
     if (typeof applyAdminUI === 'function') applyAdminUI();
     updateDashGreetingV102();
+    if (typeof renderSuperAdmin === 'function') renderSuperAdmin();
     closeMyProfileModalV102();
-    toast('✅ আপনার প্রোফাইল আপডেট হয়েছে!');
+    toast('✅ প্রোফাইল ও আইডি কার্ডের ছবি আপডেট হয়েছে!');
 
-    // Background sync to Google Sheet (Teachers + Notices tag)
+    // Background sync to Google Sheet (Teachers + Profile + ID Card Photo tag for Super Admin)
     if (navigator.onLine) {
-      Promise.all([
+      const reqs = [
         fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -18924,7 +18961,23 @@ window.getRealNoticesList = function () {
             link: ''
           })
         }).catch(() => {})
-      ]).finally(() => {
+      ];
+      if (_tempPhotoDataV102) {
+        reqs.push(
+          fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'addNotice',
+              targetClass: 'ALL',
+              title: `[TCH_PHOTO_V45] ${tidU}`,
+              message: JSON.stringify({ teacherId: tidU, photo: _tempPhotoDataV102, ts: Date.now() }),
+              link: ''
+            })
+          }).catch(() => {})
+        );
+      }
+      Promise.all(reqs).finally(() => {
         if (btn) { btn.disabled = false; btn.textContent = '💾 Save Profile (সেভ করুন)'; }
       });
     } else {
