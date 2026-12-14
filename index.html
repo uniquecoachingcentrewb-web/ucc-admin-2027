@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v108)</span>
-      <span class="side-pill">v108</span>
+      <span class="side-left">🔄 Force Refresh App (v110)</span>
+      <span class="side-pill">v110</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1664,10 +1664,19 @@
 
     <div id="pdfCenterHisabBox" class="card" style="padding:13px;margin-bottom:10px;">
       <div style="font-weight:800;font-size:13.5px;color:var(--accent-light);margin-bottom:6px;">💰 Fee Collection &amp; Hisab PDF (কে কত টাকা দিয়েছে)</div>
-      <div class="row-2" style="margin-bottom:8px;">
-        <select id="pdfHisabPeriod" style="padding:9px;font-size:12.5px;font-weight:700;"></select>
-        <button type="button" class="btn btn-accent" style="padding:9px;font-size:12.5px;" onclick="downloadHisabPdf(document.getElementById('pdfHisabPeriod').value)">📥 Hisab PDF</button>
+      <div style="font-size:11.5px;color:var(--text-2);margin-bottom:8px;">মাস অনুযায়ী (যেমন জানুয়ারির ফি), আজকের, অথবা তারিখ থেকে তারিখ (Date to Date) কালেকশন PDF ডাউনলোড করুন।</div>
+      <select id="pdfHisabPeriod" onchange="togglePdfHisabDateRangeV110(this.value)" style="padding:9px;font-size:12.5px;font-weight:700;margin-bottom:8px;"></select>
+      <div id="pdfHisabRangeWrap" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="font-size:10.5px;margin-bottom:2px;">From Date (শুরু)</label>
+          <input type="date" id="pdfHisabFromDate" style="padding:7px;font-size:12px;">
+        </div>
+        <div>
+          <label style="font-size:10.5px;margin-bottom:2px;">To Date (শেষ)</label>
+          <input type="date" id="pdfHisabToDate" style="padding:7px;font-size:12px;">
+        </div>
       </div>
+      <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="triggerHisabPdfFromCenterV110()">📥 Download Hisab PDF</button>
     </div>
 
     <div class="card" style="padding:13px;margin-bottom:10px;">
@@ -1793,7 +1802,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v108_payslip_fast_update';
+    const UI_BUILD = 'ucc_teacher_v110_hisab_expense_salary_pdf';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -17805,23 +17814,39 @@ window.getRealNoticesList = function () {
   }
 
   // 1) UPDATED HISAB PDF (Collection - Expenses = Net Balance + Where money was spent!)
-  window.downloadHisabPdf = function (periodOverride) {
+  window.downloadHisabPdf = function (periodOverride, fromDate, toDate) {
     if (!hasPerm('fees')) { toast('হিসাব রিপোর্ট ডাউনলোড করার পারমিশন নেই!'); return; }
     closePdfCenter();
     const today = todayStr();
-    const mode = periodOverride || (hisabFilter === 'month' && hisabMonthKey ? hisabMonthKey : hisabFilter);
-
+    let mode = periodOverride || (hisabFilter === 'month' && hisabMonthKey ? hisabMonthKey : hisabFilter);
     let list = (paymentLog || []).slice();
-    let periodLabel = 'All Time (2027)';
-    if (mode === 'today') {
-      list = list.filter(p => p.date === today);
-      periodLabel = `Today (${formatBnDate(today)})`;
-    } else if (mode && mode !== 'all') {
-      list = list.filter(p => p.month === mode);
-      periodLabel = bnSalMonth(mode);
-    }
+    let expList = [];
+    let periodLabel = 'All Time (2026–2027)';
 
-    const expList = getExpensesSafeV95().filter(x => matchExpenseToPeriodV95(x, mode, today));
+    if (fromDate || toDate) {
+      const fD = fromDate || '2000-01-01';
+      const tD = toDate || today;
+      if (fD > tD) { toast('শুরুর তারিখ শেষের তারিখের চেয়ে আগে হতে হবে!'); return; }
+      mode = `${fD}_to_${tD}`;
+      list = list.filter(p => {
+        const d = String(p.date || '').slice(0, 10);
+        return d && d >= fD && d <= tD;
+      });
+      expList = getExpensesSafeV95().filter(x => {
+        const d = String(x.date || '').slice(0, 10);
+        return d && d >= fD && d <= tD;
+      });
+      periodLabel = `${formatBnDate(fD)} – ${formatBnDate(tD)}`;
+    } else {
+      if (mode === 'today') {
+        list = list.filter(p => p.date === today);
+        periodLabel = `Today (${formatBnDate(today)})`;
+      } else if (mode && mode !== 'all') {
+        list = list.filter(p => p.month === mode);
+        periodLabel = bnSalMonth(mode);
+      }
+      expList = getExpensesSafeV95().filter(x => matchExpenseToPeriodV95(x, mode, today));
+    }
     const totalExp = expList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
     let total = 0, cash = 0, upi = 0, pralay = 0, chiranjit = 0, saikat = 0;
@@ -18110,47 +18135,95 @@ window.getRealNoticesList = function () {
     });
   };
 
-  // 4) DEDICATED EXPENSE REPORT PDF (কোথায় কী খরচ হয়েছে)
-  window.downloadExpensePdf = function (monthFilter) {
+  // 4) DEDICATED EXPENSE REPORT PDF (All Time / Month-wise / Custom Date Range)
+  window.downloadExpensePdf = function (monthFilter, fromDate, toDate) {
     if (!canDownloadAdminPdf()) { toast('শুধুমাত্র অ্যাডমিনরা Expense PDF ডাউনলোড করতে পারবেন!'); return; }
     closePdfCenter();
     const today = todayStr();
-    const filt = monthFilter || (document.getElementById('expFilterMonth') && document.getElementById('expFilterMonth').value) || 'ALL';
     const allExp = getExpensesSafeV95();
-    const list = filt === 'ALL' ? allExp : allExp.filter(x => x.deductMonth === filt);
-    const totalExp = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    let list = [], salList = [], periodCol = 0, periodSal = 0, label = 'All Months', fileTag = 'ALL';
 
-    const periodCol = filt === 'ALL'
-      ? (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0)
-      : (paymentLog || []).filter(p => p.month === filt).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-    const periodSal = filt === 'ALL'
-      ? (salaryLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0)
-      : (salaryLog || []).filter(l => l.month === filt).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-    const netAfterAll = periodCol - periodSal - totalExp;
-    const label = filt === 'ALL' ? 'All Months' : bnSalMonth(filt);
+    if (fromDate || toDate) {
+      const fD = fromDate || '2000-01-01';
+      const tD = toDate || today;
+      if (fD > tD) { toast('শুরুর তারিখ শেষের তারিখের চেয়ে আগে হতে হবে!'); return; }
+      list = allExp.filter(x => {
+        const d = String(x.date || '').slice(0, 10);
+        return d && d >= fD && d <= tD;
+      });
+      salList = (salaryLog || []).filter(l => {
+        const d = String(l.date || '').slice(0, 10);
+        return d && d >= fD && d <= tD;
+      });
+      periodCol = (paymentLog || []).filter(p => {
+        const d = String(p.date || '').slice(0, 10);
+        return d && d >= fD && d <= tD;
+      }).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      periodSal = salList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      label = `${formatBnDate(fD)} – ${formatBnDate(tD)}`;
+      fileTag = `${fD}_to_${tD}`;
+    } else {
+      const filt = monthFilter || (document.getElementById('expFilterMonth') && document.getElementById('expFilterMonth').value) || 'ALL';
+      fileTag = filt;
+      list = filt === 'ALL' ? allExp : allExp.filter(x => x.deductMonth === filt);
+      salList = filt === 'ALL' ? (salaryLog || []).slice() : (salaryLog || []).filter(l => l.month === filt);
+      periodCol = filt === 'ALL'
+        ? (paymentLog || []).reduce((s, x) => s + (Number(x.amount) || 0), 0)
+        : (paymentLog || []).filter(p => p.month === filt).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      periodSal = salList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      label = filt === 'ALL' ? 'All Months' : bnSalMonth(filt);
+    }
+
+    const totalExp = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const totalOutflow = totalExp + periodSal;
+    const netAfterAll = periodCol - totalOutflow;
+
+    const salRows = salList.slice().reverse().map((l, idx) => [
+      String(idx + 1),
+      l.date || '-',
+      { text: `${l.teacherName} (${l.teacherId})`, bold: true },
+      bnSalMonth(l.month),
+      l.remarks || '-',
+      String(l.status || 'PENDING').toUpperCase() === 'ACCEPTED'
+        ? { text: 'Accepted ✓', bold: true, color: '#059669' }
+        : { text: 'Pending', color: '#b45309' },
+      { text: '- Rs. ' + (Number(l.amount) || 0), bold: true, color: '#b45309' }
+    ]);
 
     renderUccA4Pdf({
-      fileName: `UCC_Expense_Report_${filt}_${today}.pdf`,
-      title: 'INSTITUTE EXPENSE REPORT',
+      fileName: `UCC_Expense_Salary_Report_${fileTag}.pdf`,
+      title: 'EXPENSE & SALARY REPORT',
       subtitle: `Period: ${label}`,
-      metaLeft: `Date: ${formatBnDate(today)} • Total Expense Entries: ${list.length}`,
+      metaLeft: `Date: ${formatBnDate(today)} • Expenses: ${list.length} • Salaries: ${salList.length}`,
       metaRight: `By: ${getCurrentAdmin()}`,
       kpis: [
-        { label: 'Total Expenses (খরচ)', value: '- Rs. ' + totalExp, sub: `${list.length} Entries (${label})`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
         { label: 'Fee Collection', value: 'Rs. ' + periodCol, sub: label, color: '#059669', border: '#a7f3d0', bg: '#ecfdf5' },
-        { label: 'Salary Paid', value: '- Rs. ' + periodSal, sub: label, color: '#b45309', border: '#fde68a', bg: '#fffbeb' },
-        { label: 'Net Balance', value: 'Rs. ' + netAfterAll, sub: 'Collection - Salary - Expense', color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' }
+        { label: 'Total Expenses (খরচ)', value: '- Rs. ' + totalExp, sub: `${list.length} Entries`, color: '#dc2626', border: '#fecaca', bg: '#fef2f2' },
+        { label: 'Salary Paid (স্যালারি)', value: '- Rs. ' + periodSal, sub: `${salList.length} Payments`, color: '#b45309', border: '#fde68a', bg: '#fffbeb' },
+        { label: 'Net Balance', value: 'Rs. ' + netAfterAll, sub: `Total Out: Rs.${totalOutflow}`, color: '#0f766e', border: '#99f6e4', bg: '#f0fdfa' }
       ],
-      sections: [{
-        heading: `Expense Statement — কোথায় কী খরচ হয়েছে (${label})`,
-        rightNote: `Total: Rs. ${totalExp}`,
-        headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
-        widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
-        aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
-        rows: buildExpenseTableRowsV95(list),
-        emptyText: 'এই সময়ের মধ্যে কোনো খরচের এন্ট্রি নেই।',
-        footerTotal: `Total Expenses: - Rs. ${totalExp}   |   Net Balance (Collection - Salary - Expense): Rs. ${netAfterAll}`
-      }]
+      sections: [
+        {
+          heading: `Section 1: Institute Expenses — অন্যান্য খরচ (${label})`,
+          rightNote: `Total: Rs. ${totalExp}`,
+          headers: ['#', 'Date', 'Expense Purpose (কোথায় খরচ)', 'Deduct Month', 'Note / Added By', 'Amount'],
+          widths: [0.05, 0.13, 0.32, 0.17, 0.19, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'right'],
+          rows: buildExpenseTableRowsV95(list),
+          emptyText: 'এই সময়ের মধ্যে কোনো খরচের এন্ট্রি নেই।',
+          footerTotal: `Total Expenses: - Rs. ${totalExp}`
+        },
+        {
+          heading: `Section 2: Teacher Salary Paid — টিচারদের স্যালারি (${label})`,
+          rightNote: `Total: Rs. ${periodSal}`,
+          headers: ['#', 'Date', 'Teacher (ID)', 'Month', 'Remarks', 'Status', 'Amount'],
+          widths: [0.05, 0.12, 0.24, 0.15, 0.18, 0.12, 0.14],
+          aligns: ['center', 'left', 'left', 'left', 'left', 'center', 'right'],
+          rows: salRows,
+          emptyText: 'এই সময়ের মধ্যে কোনো স্যালারি পেমেন্ট নেই।',
+          footerTotal: `Total Salary: - Rs. ${periodSal}   |   Total Outflow: - Rs. ${totalOutflow}   |   Net Balance: Rs. ${netAfterAll}`
+        }
+      ]
     });
   };
 
@@ -18176,11 +18249,16 @@ window.getRealNoticesList = function () {
     if (_origOpenPdfV95) _origOpenPdfV95();
     // Ensure pdfHisabPeriod also includes Oct/Nov/Dec 2026 so older billing months work too
     const pSel = document.getElementById('pdfHisabPeriod');
-    if (pSel && !pSel.querySelector('option[value="Dec_2026"]')) {
+    if (pSel && !pSel.querySelector('option[value="CUSTOM_RANGE"]')) {
       const curVal = pSel.value;
-      pSel.innerHTML = `<option value="today">Today (${todayStr()})</option><option value="all">All Time (2026–2027)</option>` +
+      pSel.innerHTML = `<option value="today">Today (${todayStr()})</option><option value="all">All Time (2026–2027)</option><option value="CUSTOM_RANGE">📅 Date to Date (তারিখ থেকে তারিখ)</option>` +
         SALARY_MONTHS.map(([k, bn]) => `<option value="${k}">${bn}</option>`).join('');
-      if (curVal) pSel.value = curVal;
+      if (curVal && curVal !== 'CUSTOM_RANGE') pSel.value = curVal;
+      const hf = document.getElementById('pdfHisabFromDate');
+      const ht = document.getElementById('pdfHisabToDate');
+      if (hf && !hf.value) hf.value = todayStr().slice(0, 8) + '01';
+      if (ht && !ht.value) ht.value = todayStr();
+      if (typeof togglePdfHisabDateRangeV110 === 'function') togglePdfHisabDateRangeV110(pSel.value);
     }
     const salBox = document.getElementById('pdfCenterSalBox');
     if (salBox && !document.getElementById('pdfCenterExpBoxV95')) {
@@ -18190,10 +18268,61 @@ window.getRealNoticesList = function () {
       expCard.style.cssText = 'padding:13px;margin-bottom:10px;border:1.5px solid #ea580c;background:rgba(234,88,12,0.06);';
       expCard.innerHTML = `
         <div style="font-weight:800;font-size:13.5px;color:#ea580c;margin-bottom:6px;">🧾 Institute Expenses PDF (কোথায় কী খরচ হয়েছে)</div>
-        <div style="font-size:11.5px;color:var(--text-2);margin-bottom:8px;">খরচের বিস্তারিত তালিকা ও কালেকশন থেকে খরচ বাদ দিয়ে নেট ব্যালেন্স।</div>
-        <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="downloadExpensePdf('ALL')">📥 Download Expense Report PDF</button>
+        <div style="font-size:11.5px;color:var(--text-2);margin-bottom:8px;">সব মাস একসাথে, নির্দিষ্ট মাস (Month-wise), অথবা ক্যালেন্ডার থেকে তারিখ (Date to Date) বেছে PDF ডাউনলোড করুন।</div>
+        <select id="pdfExpPeriodSel" onchange="togglePdfExpDateRangeV109(this.value)" style="padding:9px;font-size:12.5px;font-weight:700;margin-bottom:8px;">
+          <option value="ALL">All Months (সব মাস একসাথে)</option>
+          <option value="CUSTOM_RANGE">📅 Date to Date (তারিখ থেকে তারিখ)</option>
+          ${SALARY_MONTHS.map(([k, bn]) => `<option value="${k}">${bn} (${k.replace('_',' ')})</option>`).join('')}
+        </select>
+        <div id="pdfExpRangeWrap" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div>
+            <label style="font-size:10.5px;margin-bottom:2px;">From Date (শুরু)</label>
+            <input type="date" id="pdfExpFromDate" value="${todayStr().slice(0,8)}01" style="padding:7px;font-size:12px;">
+          </div>
+          <div>
+            <label style="font-size:10.5px;margin-bottom:2px;">To Date (শেষ)</label>
+            <input type="date" id="pdfExpToDate" value="${todayStr()}" style="padding:7px;font-size:12px;">
+          </div>
+        </div>
+        <button type="button" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="triggerExpensePdfFromCenterV109()">📥 Download Expense Report PDF</button>
       `;
       salBox.parentNode.insertBefore(expCard, salBox);
+    }
+  };
+
+
+
+  window.togglePdfHisabDateRangeV110 = function (val) {
+    const w = document.getElementById('pdfHisabRangeWrap');
+    if (w) w.style.display = val === 'CUSTOM_RANGE' ? 'grid' : 'none';
+  };
+  window.triggerHisabPdfFromCenterV110 = function () {
+    const sel = document.getElementById('pdfHisabPeriod');
+    const val = sel ? sel.value : 'today';
+    if (val === 'CUSTOM_RANGE') {
+      const f = (document.getElementById('pdfHisabFromDate') && document.getElementById('pdfHisabFromDate').value) || '';
+      const t = (document.getElementById('pdfHisabToDate') && document.getElementById('pdfHisabToDate').value) || '';
+      if (!f || !t) { toast('শুরু এবং শেষের তারিখ সিলেক্ট করুন!'); return; }
+      downloadHisabPdf(null, f, t);
+    } else {
+      downloadHisabPdf(val);
+    }
+  };
+
+  window.togglePdfExpDateRangeV109 = function (val) {
+    const w = document.getElementById('pdfExpRangeWrap');
+    if (w) w.style.display = val === 'CUSTOM_RANGE' ? 'grid' : 'none';
+  };
+  window.triggerExpensePdfFromCenterV109 = function () {
+    const sel = document.getElementById('pdfExpPeriodSel');
+    const val = sel ? sel.value : 'ALL';
+    if (val === 'CUSTOM_RANGE') {
+      const f = (document.getElementById('pdfExpFromDate') && document.getElementById('pdfExpFromDate').value) || '';
+      const t = (document.getElementById('pdfExpToDate') && document.getElementById('pdfExpToDate').value) || '';
+      if (!f || !t) { toast('শুরু এবং শেষের তারিখ সিলেক্ট করুন!'); return; }
+      downloadExpensePdf(null, f, t);
+    } else {
+      downloadExpensePdf(val);
     }
   };
 
