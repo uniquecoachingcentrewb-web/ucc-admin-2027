@@ -841,8 +841,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v98)</span>
-      <span class="side-pill">v98</span>
+      <span class="side-left">🔄 Force Refresh App (v101)</span>
+      <span class="side-pill">v101</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1783,7 +1783,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v98_fast_nodup';
+    const UI_BUILD = 'ucc_teacher_v101_login_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -4591,7 +4591,8 @@
           if (win) {
             win.document.write('<html><head><title>' + fileName + '</title><style>body{margin:0;background:#111;text-align:center;}img{max-width:100%;margin:8px auto;display:block;box-shadow:0 4px 20px #000;}@media print{body{background:#fff;}img{margin:0;box-shadow:none;page-break-after:always;}}</style></head><body>' +
               pages.map(p => `<img src="${p.canvas.toDataURL('image/png')}">`).join('') +
-              '<script>window.onload=function(){window.print();};<\/script></body></html>');
+              '<script>window.onload=function(){window.print();};<\/script>
+</body></html>');
             win.document.close();
           } else {
             toast('PDF লাইব্রেরি লোড করতে একবার অনলাইন হয়ে Refresh করুন।');
@@ -13995,8 +13996,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
       e.target.reset();
       toggleTeacherSignupMode(false);
-      document.getElementById('loginUser').value = newId;
-      alert(`✅ সাইন-আপ সফল হয়েছে!\n\nআপনার Teacher ID: ${newId}\nPIN: ${pin}\n\nSuper Admin আপনার রিকোয়েস্ট Approve করে পারমিশন দিলেই এই ID ও PIN দিয়ে লগইন করতে পারবেন।`);
+      if (typeof window.enterPendingApprovalV100 === 'function') {
+        window.enterPendingApprovalV100({
+          id: newId,
+          name: name,
+          mobile: mob,
+          pin: pin,
+          subjects: subWithQual,
+          qualification: qual
+        });
+      } else {
+        document.getElementById('loginUser').value = newId;
+        toast('✅ সাইন-আপ সফল! অ্যাডমিন পারমিশন দিলেই চালু হয়ে যাবে।');
+      }
     } catch (err) {
       errEl.textContent = 'Network error! আবার চেষ্টা করুন।';
       errEl.style.display = 'block';
@@ -16814,13 +16826,32 @@ window.getRealNoticesList = function () {
     }, 25);
   };
 
-  // 2. Wrap New Teacher Sign Up to also block duplicate Name (in addition to duplicate Mobile)
+  // 2. Wrap New Teacher Sign Up: ALWAYS fetch fresh Google Sheet list first (NEVER trust stale phone cache!)
   const _origSignupV91 = window.handleNewTeacherSignupV72;
-  window.handleNewTeacherSignupV72 = function (e) {
+  window.handleNewTeacherSignupV72 = async function (e) {
     if (e && e.preventDefault) e.preventDefault();
     const name = (document.getElementById('tsName') && document.getElementById('tsName').value.trim()) || '';
     const mob = (document.getElementById('tsMob') && document.getElementById('tsMob').value) || '';
     const errEl = document.getElementById('loginErr');
+    const btn = document.getElementById('tsSubmitBtn');
+
+    if (!navigator.onLine) {
+      if (errEl) { errEl.textContent = 'নতুন টিচার সাইন-আপ করতে ইন্টারনেট চালু রাখুন।'; errEl.style.display = 'block'; }
+      return;
+    }
+
+    if (errEl) errEl.style.display = 'none';
+    if (btn) { btn.disabled = true; btn.textContent = 'Checking Sheet...'; }
+
+    try {
+      const dFresh = await fetchFastJson(API_URL + '?force=1', {}, 10000);
+      if (dFresh && Array.isArray(dFresh.teachers)) {
+        teachersList = dFresh.teachers;
+        localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+      }
+    } catch (ex) {
+      // If network fetch fails, fall back safely
+    }
 
     const chk = checkTeacherDuplicateV91({ id: '', name, mobile: mob });
     if (!chk.ok) {
@@ -16828,6 +16859,7 @@ window.getRealNoticesList = function () {
         errEl.textContent = chk.message;
         errEl.style.display = 'block';
       }
+      if (btn) { btn.disabled = false; btn.textContent = 'Submit Sign Up Request'; }
       toast(chk.message);
       return;
     }
@@ -18445,6 +18477,211 @@ window.getRealNoticesList = function () {
     updatePushUiStatusV96();
   }
 })();</script>
+
+
+<!-- ===== V100: INSTANT SIGN-UP ENTRY + AUTO-UNLOCK WAITING SCREEN (ZERO CACHE STUCK) ===== -->
+<style>
+  @keyframes uccSoftPulseV100 {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.72; transform: scale(0.985); }
+  }
+  #pendingApprovalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 215;
+    background: var(--bg-page);
+    background-color: var(--bg-solid);
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  #pendingApprovalOverlay.open { display: flex; }
+  .pa-card-v100 {
+    width: 100%;
+    max-width: 390px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 26px;
+    padding: 28px 22px;
+    text-align: center;
+    box-shadow: var(--shadow-card);
+  }
+  .pa-msg-v100 {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent-light);
+    line-height: 1.5;
+    margin: 14px 0 8px;
+    animation: uccSoftPulseV100 2.4s ease-in-out infinite;
+  }
+</style>
+<div id="pendingApprovalOverlay">
+  <div class="pa-card-v100">
+    <img src="logo.png?v=4" alt="U.C.C" style="width:78px;height:78px;border-radius:50%;object-fit:cover;border:3px solid var(--accent);background:#fff;padding:2px;margin:0 auto 10px;display:block;" onerror="this.style.display='none'">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase;">U.C.C INSTITUTE • TEACHER PANEL</div>
+    <div id="paNameIdV100" style="font-size:19px;font-weight:800;color:var(--text);margin-top:8px;">-</div>
+    <div class="pa-msg-v100">অ্যাডমিন পারমিশন দিলেই আপনি সমস্ত অপশন ও পারমিশন পেয়ে যাবেন।</div>
+    <div id="paSubStatusV100" style="font-size:12px;color:var(--text-2);background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;padding:9px 11px;margin:12px 0 16px;line-height:1.45;">
+      ⏳ অ্যাডমিন অ্যাপ্রুভালের জন্য অটো-চেক চলছে... পারমিশন দেওয়ার সাথে সাথেই অ্যাপ নিজে থেকে খুলে যাবে।
+    </div>
+    <button type="button" id="paCheckBtnV100" class="btn btn-accent" style="margin-bottom:9px;" onclick="checkPendingTeacherApprovalV100(true)">🔄 এখনই চেক করুন (Check Now)</button>
+    <button type="button" class="btn" style="padding:10px;font-size:12.5px;background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="exitPendingApprovalV100()">← Logout / অন্য আইডি দিয়ে লগইন</button>
+  </div>
+</div>
+<script>
+(function () {
+  const PENDING_KEY = 'ucc_pending_teacher_v100';
+  let _paPollTimer = null;
+  let _paChecking = false;
+
+  function getPendingTeacherV100() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { return null; }
+  }
+
+  function stopPendingPollV100() {
+    if (_paPollTimer) { clearInterval(_paPollTimer); _paPollTimer = null; }
+  }
+
+  window.enterPendingApprovalV100 = function (info) {
+    if (!info || !info.id) return;
+    localStorage.setItem(PENDING_KEY, JSON.stringify(info));
+    const loginScr = document.getElementById('loginScreen');
+    if (loginScr) loginScr.style.display = 'none';
+    const ov = document.getElementById('pendingApprovalOverlay');
+    const nmEl = document.getElementById('paNameIdV100');
+    if (nmEl) nmEl.textContent = `${info.name || 'Teacher'} (${info.id})`;
+    if (ov) ov.classList.add('open');
+
+    stopPendingPollV100();
+    _paPollTimer = setInterval(function () {
+      if (!document.hidden && navigator.onLine) window.checkPendingTeacherApprovalV100(false);
+    }, 8000);
+    window.checkPendingTeacherApprovalV100(false);
+  };
+
+  window.exitPendingApprovalV100 = function () {
+    stopPendingPollV100();
+    localStorage.removeItem(PENDING_KEY);
+    const ov = document.getElementById('pendingApprovalOverlay');
+    if (ov) ov.classList.remove('open');
+    const loginScr = document.getElementById('loginScreen');
+    if (loginScr) loginScr.style.display = 'flex';
+  };
+
+  window.checkPendingTeacherApprovalV100 = async function (manual) {
+    const info = getPendingTeacherV100();
+    if (!info || !info.id || _paChecking) return;
+    if (!navigator.onLine) {
+      if (manual) toast('ইন্টারনেট অন রাখুন।');
+      return;
+    }
+    _paChecking = true;
+    const btn = document.getElementById('paCheckBtnV100');
+    const sub = document.getElementById('paSubStatusV100');
+    if (manual && btn) { btn.disabled = true; btn.textContent = 'চেক হচ্ছে...'; }
+    try {
+      const dFresh = await fetchFastJson(API_URL + '?force=1', {}, 10000);
+      if (dFresh && Array.isArray(dFresh.teachers)) {
+        teachersList = dFresh.teachers;
+        localStorage.setItem('ucc_teachers', JSON.stringify(teachersList));
+        const tidU = String(info.id).toUpperCase();
+        const found = teachersList.find(t => String(t.id || '').toUpperCase() === tidU);
+
+        // If Super Admin deleted this teacher from sheet, clear stale state automatically
+        if (!found) {
+          stopPendingPollV100();
+          localStorage.removeItem(PENDING_KEY);
+          const ov = document.getElementById('pendingApprovalOverlay');
+          if (ov) ov.classList.remove('open');
+          const loginScr = document.getElementById('loginScreen');
+          if (loginScr) loginScr.style.display = 'flex';
+          if (manual) toast('এই রিকোয়েস্টটি বাতিল করা হয়েছে। নতুন করে সাইন-আপ বা লগইন করুন।');
+          return;
+        }
+
+        if (String(found.status || '').toUpperCase() === 'ACTIVE') {
+          if (sub) sub.textContent = '✅ অ্যাডমিন পারমিশন দিয়েছেন! আপনার অ্যাপ চালু হচ্ছে...';
+          // Auto-bind device via teacherLogin silently
+          let loginData = null;
+          const pinStr = String(info.pin || found.pin || '').trim();
+          try {
+            loginData = await fetchFastJson(API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'teacherLogin', id: tidU, pin: pinStr, deviceId: getDeviceId() })
+            }, 10000);
+            if ((!loginData || loginData.status !== 'ok') && /^0+/.test(pinStr)) {
+              const pNoZ = pinStr.replace(/^0+/, '');
+              if (pNoZ) {
+                loginData = await fetchFastJson(API_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ action: 'teacherLogin', id: tidU, pin: pNoZ, deviceId: getDeviceId() })
+                }, 10000);
+              }
+            }
+          } catch (e) {}
+
+          const userObj = (loginData && loginData.status === 'ok' && loginData.user) ? loginData.user : {
+            id: found.id,
+            name: found.name,
+            mobile: found.mobile || info.mobile || '',
+            role: found.role || 'TEACHER',
+            salary: found.salary || 0,
+            subjects: found.subjects || info.subjects || '',
+            perms: found.perms || {}
+          };
+
+          stopPendingPollV100();
+          localStorage.removeItem(PENDING_KEY);
+          localStorage.setItem('ucc_user_v4', JSON.stringify(userObj));
+          localStorage.setItem('ucc_admin_user_v3', userObj.name);
+
+          const ov = document.getElementById('pendingApprovalOverlay');
+          if (ov) ov.classList.remove('open');
+          const loginScr = document.getElementById('loginScreen');
+          if (loginScr) loginScr.style.display = 'none';
+
+          applyServerPayload(dFresh, true);
+          applyAdminUI();
+          openDefaultAllowedPage();
+          renderAll(true);
+          toast('✅ অ্যাডমিন পারমিশন দিয়েছেন! স্বাগতম, ' + userObj.name);
+          return;
+        } else {
+          if (manual) toast('এখনো অ্যাডমিন পারমিশন দেননি — পারমিশন দিলেই অটোমেটিক খুলে যাবে।');
+        }
+      }
+    } catch (err) {
+      if (manual) toast('নেটওয়ার্ক স্লো! একটু পর আবার চেক করুন।');
+    } finally {
+      _paChecking = false;
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 এখনই চেক করুন (Check Now)'; }
+    }
+  };
+
+  // Auto-check whenever teacher returns to the app
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && navigator.onLine && getPendingTeacherV100()) {
+      window.checkPendingTeacherApprovalV100(false);
+    }
+  });
+
+  // Restore pending waiting screen immediately on app open if awaiting approval
+  function bootPendingV100() {
+    const p = getPendingTeacherV100();
+    if (p && !getCurrentAdmin()) {
+      window.enterPendingApprovalV100(p);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootPendingV100);
+  } else {
+    bootPendingV100();
+  }
+})();
+</script>
 
 </body>
 </html>
