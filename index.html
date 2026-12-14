@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v105)</span>
-      <span class="side-pill">v105</span>
+      <span class="side-left">🔄 Force Refresh App (v106)</span>
+      <span class="side-pill">v106</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1793,7 +1793,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v105_login_stable';
+    const UI_BUILD = 'ucc_teacher_v106_syntax_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -4604,8 +4604,7 @@
           if (win) {
             win.document.write('<html><head><title>' + fileName + '</title><style>body{margin:0;background:#111;text-align:center;}img{max-width:100%;margin:8px auto;display:block;box-shadow:0 4px 20px #000;}@media print{body{background:#fff;}img{margin:0;box-shadow:none;page-break-after:always;}}</style></head><body>' +
               pages.map(p => `<img src="${p.canvas.toDataURL('image/png')}">`).join('') +
-              '<script>window.onload=function(){window.print();};<\/script>
-</body></html>');
+              '<script>window.onload=function(){window.print();};<\/script></body></html>');
             win.document.close();
           } else {
             toast('PDF লাইব্রেরি লোড করতে একবার অনলাইন হয়ে Refresh করুন।');
