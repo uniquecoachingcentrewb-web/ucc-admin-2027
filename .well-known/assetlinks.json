@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.uniquecoachingcentrewb_web.twa",
+        "sha256_cert_fingerprints": ["49:43:39:E4:04:43:13:10:7C:8F:78:3A:F7:B6:2F:4D:E3:FB:A2:01:9D:35:5F:0C:68:D0:FD:DF:FF:B6:56:EF"]
+      }
+    }]
