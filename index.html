@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v110)</span>
-      <span class="side-pill">v110</span>
+      <span class="side-left">🔄 Force Refresh App (v112)</span>
+      <span class="side-pill">v112</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1626,6 +1626,32 @@
         ফিক্সড স্যালারির বেশি (Bonus / Extra) হিসেবে পেমেন্ট করুন
       </label>
 
+      <!-- V112: SALARY PAYMENT MODE (VIA CASH / VIA UPI) -->
+      <div style="margin-bottom:10px;">
+        <label style="font-size:11.5px;margin-bottom:5px;">পেমেন্টের মাধ্যম (Payment Mode) *</label>
+        <div class="row-2" style="gap:8px;">
+          <button type="button" id="spModeCashBtnV112" class="btn" style="padding:10px 8px;font-size:12.5px;border-width:2px;" onclick="setSalaryPayModeV112('CASH')">💵 Via Cash</button>
+          <button type="button" id="spModeUpiBtnV112" class="btn" style="padding:10px 8px;font-size:12.5px;border-width:2px;" onclick="setSalaryPayModeV112('UPI')">📲 Via UPI</button>
+        </div>
+      </div>
+
+      <!-- V111: DIRECT ONLINE UPI PAYMENT FOR TEACHER -->
+      <div id="spUpiBoxV111" style="background:linear-gradient(135deg,rgba(15,118,110,0.12),rgba(2,132,199,0.10));border:1.5px solid var(--accent-border);border-radius:13px;padding:10px 11px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:800;color:var(--accent-light);">📲 Online UPI Payment (PhonePe / GPay / Paytm)</span>
+          <span id="spUpiSavedTagV111" style="font-size:10px;font-weight:800;color:var(--success);display:none;">Saved ✓</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input type="text" id="spUpiIdInpV111" placeholder="Teacher UPI ID (e.g. 9876543210@ybl)" style="flex:1;padding:8px 10px;font-size:12.5px;">
+          <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:0 11px;font-size:11.5px;white-space:nowrap;" onclick="saveTeacherUpiIdV111()">💾 Save</button>
+        </div>
+        <div class="row-2" style="gap:7px;">
+          <button type="button" id="spUpiPayBtnV111" class="btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;padding:9.5px 8px;font-size:12px;" onclick="payTeacherOnlineUpiV111()">📲 Pay Online (UPI)</button>
+          <button type="button" class="btn" style="padding:9.5px 8px;font-size:12px;" onclick="copyTeacherUpiIdV111()">📋 Copy UPI ID</button>
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.35;">অনলাইনে পেমেন্ট হয়ে গেলে নিচের <strong>⚡ Pay Salary Now</strong> বাটনে চাপলে হিসাব ও পে-স্লিপ সেভ হয়ে যাবে।</div>
+      </div>
+
       <button type="button" id="spSubmitBtn" class="btn btn-accent" onclick="submitTeacherSalaryFast()">⚡ Pay Salary Now</button>
     </div>
 
@@ -1802,7 +1828,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v110_hisab_expense_salary_pdf';
+    const UI_BUILD = 'ucc_teacher_v112_share_login_cash_upi';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -6189,7 +6215,7 @@
     _origRenderContentV34();
     const normalNotices = (notices || []).filter(n => {
       const t = String(n.title || '');
-      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL');
+      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI');
     });
     const nCnt = document.getElementById('notCount');
     if (nCnt) nCnt.textContent = normalNotices.length;
@@ -6983,7 +7009,7 @@
     if (_origRenderContentV42) _origRenderContentV42();
     const normalNotices = (notices || []).filter(n => {
       const t = String(n.title || '');
-      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_');
+      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI') && !t.startsWith('[TCH_');
     });
     const nCnt = document.getElementById('notCount');
     if (nCnt) nCnt.textContent = normalNotices.length;
@@ -9026,7 +9052,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (_origRenderContentV52) _origRenderContentV52();
     const normalNotices = (notices || []).filter(n => {
       const t = String(n.title || '');
-      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_') && !t.startsWith(META_TAG);
+      return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI') && !t.startsWith('[TCH_') && !t.startsWith(META_TAG);
     });
     const nCnt = document.getElementById('notCount');
     if (nCnt) nCnt.textContent = normalNotices.length;
@@ -9702,6 +9728,9 @@ document.addEventListener('DOMContentLoaded', function () {
             🪪 Download ID Card
           </button>
         </div>
+        <button type="button" class="btn" style="margin-bottom:14px;padding:10px;font-size:12.5px;background:rgba(2,132,199,0.12);border-color:rgba(2,132,199,0.38);color:#0284c7;" onclick="shareTeacherLoginV112('${tidU}')">
+          📤 Share Login (ID, Mobile &amp; PIN)
+        </button>
 
         <!-- CURRENT MONTH SALARY STATUS -->
         <div class="v54-sec-box" style="background:var(--accent-soft);border-color:var(--accent-border);">
@@ -14219,7 +14248,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const t = String((n && n.title) || '');
       return !t.startsWith('[ROUTINE') &&
              !t.startsWith('[RESULT') &&
-             !t.startsWith('[FESTIVAL') &&
+             !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI') &&
              !t.startsWith('[TCH_') &&
              !t.startsWith('[V52_') &&
              !t.startsWith('[V53_');
@@ -15504,7 +15533,7 @@ ${rawMsg}
     if (nBox) {
       const normalNotices = (notices || []).filter(n => {
         const t = String(n.title || '');
-        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_') && !t.startsWith('[EXPENSE');
+        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI') && !t.startsWith('[TCH_') && !t.startsWith('[EXPENSE');
       });
       const nCnt = document.getElementById('notCount');
       if (nCnt) nCnt.textContent = normalNotices.length;
@@ -19136,7 +19165,7 @@ window.getRealNoticesList = function () {
     if (nBox) {
       const normalNotices = (notices || []).filter(n => {
         const t = String((n && n.title) || '');
-        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_') && !t.startsWith('[V53_');
+        return !t.startsWith('[ROUTINE') && !t.startsWith('[RESULT') && !t.startsWith('[FESTIVAL') && !t.startsWith('[TCH_UPI') && !t.startsWith('[TCH_') && !t.startsWith('[V53_');
       });
       const nCnt = document.getElementById('notCount');
       if (nCnt) nCnt.textContent = normalNotices.length;
@@ -19361,6 +19390,273 @@ window.getRealNoticesList = function () {
     navigator.serviceWorker.getRegistrations().then(function (regs) {
       regs.forEach(function (r) { try { r.update(); } catch (e) {} });
     }).catch(function () {});
+  }
+})();
+</script>
+
+
+<script>
+// ===== V111: PER-TEACHER ONLINE UPI PAYMENT (SYNCED ACROSS DEVICES) =====
+(function () {
+  const UPI_TAG = '[TCH_UPI_V111]';
+  const UPI_STORE = 'ucc_tch_upi_v111';
+
+  function getTeacherUpiMapV111() {
+    const map = {};
+    const tsMap = {};
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(UPI_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.teacherId && obj.upiId !== undefined) {
+          const k = String(obj.teacherId).toUpperCase();
+          const t = Number(obj.ts) || 0;
+          if (!tsMap[k] || t >= tsMap[k]) {
+            map[k] = String(obj.upiId || '').trim();
+            tsMap[k] = t;
+          }
+        }
+      } catch (e) {}
+    });
+    try {
+      const loc = JSON.parse(localStorage.getItem(UPI_STORE) || '{}');
+      Object.keys(loc).forEach(k => {
+        const ku = String(k).toUpperCase();
+        if (!map[ku] && loc[k]) map[ku] = String(loc[k]).trim();
+      });
+    } catch (e) {}
+    return map;
+  }
+
+  function getTeacherUpiV111(tid) {
+    return getTeacherUpiMapV111()[String(tid || '').toUpperCase()] || '';
+  }
+
+  function getActiveNetSalaryAmtV111() {
+    const grossAmt = Number(document.getElementById('spAmtInp') && document.getElementById('spAmtInp').value) || 0;
+    const dedWrap = document.getElementById('spDeductWrap');
+    const dedOpen = dedWrap && dedWrap.style.display !== 'none';
+    const dedAmt = dedOpen ? Math.max(0, Number(document.getElementById('spDeductInp') && document.getElementById('spDeductInp').value) || 0) : 0;
+    const extWrap = document.getElementById('spExtraBoxWrap');
+    const extOpen = extWrap && extWrap.style.display !== 'none';
+    const extAmt = extOpen ? Math.max(0, Number(document.getElementById('spExtraAmtInp') && document.getElementById('spExtraAmtInp').value) || 0) : 0;
+    return Math.max(0, grossAmt - dedAmt + extAmt);
+  }
+
+  function refreshUpiPayBtnLabelV111() {
+    const btn = document.getElementById('spUpiPayBtnV111');
+    if (!btn) return;
+    const amt = getActiveNetSalaryAmtV111();
+    btn.textContent = amt > 0 ? `📲 Pay ₹${amt} (UPI App)` : '📲 Pay Online (UPI)';
+  }
+
+  window.saveTeacherUpiIdV111 = function () {
+    if (!activeSalaryTeacher) return;
+    const tidU = String(activeSalaryTeacher.id || '').toUpperCase();
+    const inp = document.getElementById('spUpiIdInpV111');
+    const upiId = (inp && inp.value || '').trim();
+    if (upiId && !upiId.includes('@')) {
+      toast('সঠিক UPI ID লিখুন (যেমন: 9876543210@ybl বা name@oksbi)');
+      return;
+    }
+    try {
+      const loc = JSON.parse(localStorage.getItem(UPI_STORE) || '{}');
+      loc[tidU] = upiId;
+      localStorage.setItem(UPI_STORE, JSON.stringify(loc));
+    } catch (e) {}
+    const tag = document.getElementById('spUpiSavedTagV111');
+    if (tag) tag.style.display = upiId ? 'inline' : 'none';
+    toast(upiId ? `✅ ${activeSalaryTeacher.name}-এর UPI ID সেভ হয়েছে!` : 'UPI ID মুছে দেওয়া হয়েছে।');
+    if (navigator.onLine) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: `${UPI_TAG} ${tidU}`,
+          message: JSON.stringify({ teacherId: tidU, upiId, ts: Date.now() }),
+          link: ''
+        })
+      }).then(r => r.json()).then(d => {
+        if (d && d.status === 'ok') applyServerPayload(d);
+      }).catch(() => {});
+    }
+  };
+
+  window.payTeacherOnlineUpiV111 = function () {
+    if (!activeSalaryTeacher) return;
+    const inp = document.getElementById('spUpiIdInpV111');
+    const upiId = (inp && inp.value || '').trim();
+    if (!upiId || !upiId.includes('@')) {
+      toast('আগে টিচারের সঠিক UPI ID (যেমন: mobile@ybl) বসিয়ে Save করুন!');
+      if (inp) inp.focus();
+      return;
+    }
+    const amt = getActiveNetSalaryAmtV111();
+    if (amt <= 0) {
+      toast('আগে টাকার পরিমাণ (Amount) লিখুন!');
+      return;
+    }
+    // Auto-save UPI ID if changed
+    if (getTeacherUpiV111(activeSalaryTeacher.id) !== upiId) {
+      window.saveTeacherUpiIdV111();
+    }
+    const monthKey = (document.getElementById('spMonthSel') && document.getElementById('spMonthSel').value) || '';
+    const noteEl = document.getElementById('spNoteInp');
+    if (noteEl && !noteEl.value.trim()) {
+      noteEl.value = 'Paid via UPI';
+    }
+    const pn = encodeURIComponent(activeSalaryTeacher.name || 'Teacher');
+    const tn = encodeURIComponent(`UCC Salary ${monthKey.replace('_', ' ')}`);
+    const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${pn}&am=${amt}&cu=INR&tn=${tn}`;
+    toast(`📲 ₹${amt} পেমেন্টের জন্য UPI অ্যাপ খুলছে...`);
+    window.location.href = upiUrl;
+  };
+
+  window.copyTeacherUpiIdV111 = function () {
+    const inp = document.getElementById('spUpiIdInpV111');
+    const upiId = (inp && inp.value || '').trim();
+    if (!upiId) { toast('কোনো UPI ID লেখা নেই!'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(upiId).then(() => toast(`📋 কপি হয়েছে: ${upiId}`)).catch(() => {
+        if (inp) { inp.select(); document.execCommand('copy'); toast(`📋 কপি হয়েছে: ${upiId}`); }
+      });
+    } else if (inp) {
+      inp.select();
+      document.execCommand('copy');
+      toast(`📋 কপি হয়েছে: ${upiId}`);
+    }
+  };
+
+  // Hook payTeacherSalaryUI to load teacher's saved UPI ID
+  const _origPaySalV111 = window.payTeacherSalaryUI;
+  if (typeof _origPaySalV111 === 'function') {
+    window.payTeacherSalaryUI = function (teacherId, teacherName, mobile) {
+      _origPaySalV111(teacherId, teacherName, mobile);
+      const savedUpi = getTeacherUpiV111(teacherId);
+      const inp = document.getElementById('spUpiIdInpV111');
+      if (inp) inp.value = savedUpi;
+      const tag = document.getElementById('spUpiSavedTagV111');
+      if (tag) tag.style.display = savedUpi ? 'inline' : 'none';
+      refreshUpiPayBtnLabelV111();
+    };
+  }
+
+  // Hook validateSalaryAmtUI to update Pay ₹X button live
+  const _origValSalV111 = window.validateSalaryAmtUI;
+  if (typeof _origValSalV111 === 'function') {
+    window.validateSalaryAmtUI = function () {
+      _origValSalV111();
+      refreshUpiPayBtnLabelV111();
+    };
+  }
+})();
+</script>
+
+
+<script>
+// ===== V112: SHARE TEACHER LOGIN (USERNAME & PIN) + VIA CASH / VIA UPI MODE =====
+(function () {
+  window._salPayModeV112 = 'CASH';
+
+  window.shareTeacherLoginV112 = async function (tid) {
+    const tidU = String(tid || '').toUpperCase();
+    const t = (teachersList || []).find(x => String(x.id || '').toUpperCase() === tidU);
+    if (!t) { toast('টিচারের তথ্য পাওয়া যায়নি!'); return; }
+    const appUrl = window.location.origin + window.location.pathname;
+    const mob = String(t.mobile || '').replace(/\D/g, '').slice(-10);
+    const pin = String(t.pin || '').replace(/^'/, '');
+    const msg =
+      `🎓 *U.C.C Institute — Teacher Login Details*\n\n` +
+      `👤 *Name:* ${t.name}\n` +
+      `🆔 *User ID:* ${tidU}` + (mob ? ` (অথবা Mobile: ${mob})` : '') + `\n` +
+      `🔑 *PIN / Password:* ${pin}\n` +
+      `🔗 *App Link:* ${appUrl}\n\n` +
+      `উপরের User ID ও PIN দিয়ে লগইন করুন। (এটি গোপন রাখুন)`;
+
+    // Copy to clipboard silently as backup
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    } catch (e) {}
+
+    // If teacher has a 10-digit mobile, open WhatsApp directly to them; else use Web Share or general WA
+    if (mob && mob.length === 10) {
+      window.open(`https://wa.me/91${mob}?text=${encodeURIComponent(msg)}`, '_blank');
+      toast(`📤 ${t.name}-এর Login Details WhatsApp-এ খুলছে...`);
+      return;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `U.C.C Teacher Login (${tidU})`, text: msg });
+        return;
+      } catch (e) {}
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    toast('📤 Login Details শেয়ারের জন্য খুলছে...');
+  };
+
+  window.setSalaryPayModeV112 = function (mode) {
+    const m = String(mode || 'CASH').toUpperCase() === 'UPI' ? 'UPI' : 'CASH';
+    window._salPayModeV112 = m;
+    const cBtn = document.getElementById('spModeCashBtnV112');
+    const uBtn = document.getElementById('spModeUpiBtnV112');
+    const upiBox = document.getElementById('spUpiBoxV111');
+
+    if (cBtn) {
+      if (m === 'CASH') {
+        cBtn.style.background = 'var(--accent-grad)';
+        cBtn.style.color = 'var(--accent-text)';
+        cBtn.style.borderColor = 'transparent';
+      } else {
+        cBtn.style.background = 'var(--bg-subcard)';
+        cBtn.style.color = 'var(--text-2)';
+        cBtn.style.borderColor = 'var(--border)';
+      }
+    }
+    if (uBtn) {
+      if (m === 'UPI') {
+        uBtn.style.background = 'linear-gradient(135deg,#059669,#0d9488)';
+        uBtn.style.color = '#ffffff';
+        uBtn.style.borderColor = 'transparent';
+      } else {
+        uBtn.style.background = 'var(--bg-subcard)';
+        uBtn.style.color = 'var(--text-2)';
+        uBtn.style.borderColor = 'var(--border)';
+      }
+    }
+    if (upiBox) {
+      upiBox.style.display = m === 'UPI' ? 'block' : 'none';
+    }
+  };
+
+  // Hook payTeacherSalaryUI to default cleanly (UPI if saved UPI exists, else Cash)
+  const _origPaySalV112 = window.payTeacherSalaryUI;
+  if (typeof _origPaySalV112 === 'function') {
+    window.payTeacherSalaryUI = function (teacherId, teacherName, mobile) {
+      _origPaySalV112(teacherId, teacherName, mobile);
+      const upiInp = document.getElementById('spUpiIdInpV111');
+      const hasUpi = !!(upiInp && upiInp.value.trim());
+      window.setSalaryPayModeV112(hasUpi ? 'UPI' : 'CASH');
+    };
+  }
+
+  // Hook submitTeacherSalaryFast so "Via Cash" or "Via UPI" is always recorded in note
+  const _origSubSalV112 = window.submitTeacherSalaryFast;
+  if (typeof _origSubSalV112 === 'function') {
+    window.submitTeacherSalaryFast = async function () {
+      const noteEl = document.getElementById('spNoteInp');
+      const modeLabel = window._salPayModeV112 === 'UPI' ? 'Via UPI' : 'Via Cash';
+      if (noteEl) {
+        const cur = noteEl.value.trim();
+        if (!/via\s+(upi|cash)/i.test(cur)) {
+          noteEl.value = cur ? `${cur} • ${modeLabel}` : modeLabel;
+        }
+      }
+      return _origSubSalV112.apply(this, arguments);
+    };
   }
 })();
 </script>
