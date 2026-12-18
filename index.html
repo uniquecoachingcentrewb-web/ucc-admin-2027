@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v113)</span>
-      <span class="side-pill">v113</span>
+      <span class="side-left">🔄 Force Refresh App (v114)</span>
+      <span class="side-pill">v114</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1833,7 +1833,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v113_upi_qr_image_scan';
+    const UI_BUILD = 'ucc_teacher_v114_pdf_android_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -8615,7 +8615,7 @@ document.addEventListener('DOMContentLoaded', function () {
             st.showAddForm = false;
             renderV52Hub();
             toast(`✅ ${type} আপলোড হয়েছে!`);
-          } else toast('❌ Upload ব্যর্থ!');
+          } else toast('❌ Upload ব্যর্থ: ' + ((data && data.message) || 'আবার চেষ্টা করুন'));
         } catch (err) { toast('❌ নেটওয়ার্ক সমস্যা!'); }
         finally { if (btn) { btn.disabled = false; btn.textContent = 'Publish Now'; } }
       };
@@ -8908,6 +8908,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const directItems = subItems.filter(c => {
         const parts = parsePath(getDispChap(c, st.track, st.groupId, meta));
+        if (curDepth === 0 && parts.length === 1 && parts[0].toLowerCase() === 'general') return true;
         return parts.length === curDepth && curPrefix.every((seg, idx) => (parts[idx] || '').toLowerCase() === seg);
       });
 
@@ -8921,7 +8922,7 @@ document.addEventListener('DOMContentLoaded', function () {
           </div>
           <div class="form-group"><label>Method</label><select id="v52AddMode" onchange="document.getElementById('v52LinkBox').style.display=this.value==='link'?'block':'none';document.getElementById('v52FileBox').style.display=this.value==='file'?'block':'none';"><option value="file" ${isPdf ? 'selected' : ''}>📄 Direct File Upload (Max 15 MB)</option><option value="link" ${!isPdf ? 'selected' : ''}>🔗 Paste Link (YouTube / Drive)</option></select></div>
           <div class="form-group" id="v52LinkBox" style="display:${isPdf ? 'none' : 'block'};"><label>Link *</label><input type="text" id="v52AddLink" placeholder="https://..."></div>
-          <div class="form-group" id="v52FileBox" style="display:${isPdf ? 'block' : 'none'};"><label>${isPdf ? 'PDF ফাইল বা ছবি সিলেক্ট করুন (Max 15 MB) *' : 'File *'}</label><input type="file" id="v52AddFile" accept="${isPdf ? 'application/pdf,.pdf,image/*' : 'video/*,application/pdf,.pdf'}"></div>
+          <div class="form-group" id="v52FileBox" style="display:${isPdf ? 'block' : 'none'};"><label>${isPdf ? 'PDF ফাইল বা ছবি সিলেক্ট করুন (Max 15 MB) *' : 'File *'}</label><input type="file" id="v52AddFile" accept="*/*"></div>
           ${!isPdf ? `
             <div class="form-group">
               <label>Custom Thumbnail (ঐচ্ছিক — লিংক বা ছবি)</label>
