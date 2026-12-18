@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v65)</span>
-      <span class="side-pill">v65</span>
+      <span class="side-left">🔄 Force Refresh App (v66)</span>
+      <span class="side-pill">v66</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v65_collapsible_qa';
+    const UI_BUILD = 'ucc_student_v66_clickable_continuous_slider';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6293,7 +6293,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const thumb = getYtHighThumbV63(item.link);
     const liveFlag = isLiveItemV63(item);
     wrap.innerHTML = `
-      <div class="v63-hero-wrap">
+      <div class="v63-hero-wrap" style="cursor:pointer;" onclick="openInAppVideoClass('${item.id}')">
         ${thumb ? `<img src="${thumb}" class="v63-hero-bg" alt="Class">` : '<div class="v63-hero-bg" style="background:linear-gradient(135deg,#0f766e,#1e1b4b);"></div>'}
         <div class="v63-hero-grad"></div>
         <div class="v63-hero-content">
@@ -6302,9 +6302,9 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="v63-hero-sub">${item.subject || 'General'} • ${item.chapter || 'Chapter'} • ${item.date || '2027'}</div>
         </div>
         <div class="v63-hero-actions">
-          <button type="button" class="v63-act-sm" title="Ask Q&A" onclick="openInAppVideoClass('${item.id}')">💬</button>
-          <button type="button" class="v63-act-sm" title="Bookmark" onclick="toast('⭐ Saved to your list!')">+</button>
-          <button type="button" class="v63-play-big" title="Play Video" onclick="openInAppVideoClass('${item.id}')">▶</button>
+          <button type="button" class="v63-act-sm" title="Ask Q&A" onclick="event.stopPropagation();openInAppVideoClass('${item.id}');setTimeout(function(){if(typeof toggleClassroomQaV65==='function')toggleClassroomQaV65(true);},120);">💬</button>
+          <button type="button" class="v63-act-sm" title="Bookmark" onclick="event.stopPropagation();toast('⭐ Saved to your list!')">+</button>
+          <button type="button" class="v63-play-big" title="Play Video" onclick="event.stopPropagation();openInAppVideoClass('${item.id}')">▶</button>
         </div>
       </div>
       <div class="v63-dots">
@@ -6382,7 +6382,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (_v63HeroItems.length > 1) {
       _v63HeroTimer = setInterval(() => {
         const pg = document.getElementById('page-videos');
-        if (pg && pg.classList.contains('active') && !activeSubjectFolder && !activeVideoId) {
+        if (pg && pg.classList.contains('active') && !activeSubjectFolder) {
           window.v63SelectHeroSlide(_v63HeroIdx + 1);
         }
       }, 4500);
@@ -6504,7 +6504,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const hero = document.querySelector('#v63HeroSlot .v63-hero-wrap');
     if (hero && !hero.querySelector('.v64-ott-back-pill')) {
       hero.insertAdjacentHTML('afterbegin',
-        '<button type="button" class="v64-ott-back-pill" onclick="openPage(\'home\')">← Home</button>'
+        '<button type="button" class="v64-ott-back-pill" onclick="event.stopPropagation();openPage(\'home\')">← Home</button>'
       );
     }
   };
