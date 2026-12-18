@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v69)</span>
-      <span class="side-pill">v69</span>
+      <span class="side-left">🔄 Force Refresh App (v70)</span>
+      <span class="side-pill">v70</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v69_skip_ad_fix';
+    const UI_BUILD = 'ucc_student_v70_true_fullscreen';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6990,6 +6990,110 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
   };
+})();
+</script>
+
+
+<style>
+  /* ===== V70: TRUE EDGE-TO-EDGE FULLSCREEN VIDEO PLAYER ===== */
+  #inAppClassroomCard.v70-fs-active,
+  #inAppClassroomCard:fullscreen,
+  #inAppClassroomCard:-webkit-full-screen {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-width: 100vw !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #000000 !important;
+    z-index: 99999 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #inAppClassroomCard.v70-fs-active .classroom-top,
+  #inAppClassroomCard:fullscreen .classroom-top,
+  #inAppClassroomCard:-webkit-full-screen .classroom-top,
+  #inAppClassroomCard.v70-fs-active .classroom-qa-section,
+  #inAppClassroomCard:fullscreen .classroom-qa-section,
+  #inAppClassroomCard:-webkit-full-screen .classroom-qa-section {
+    display: none !important;
+  }
+  #inAppClassroomCard.v70-fs-active #crPlayerStage,
+  #inAppClassroomCard:fullscreen #crPlayerStage,
+  #inAppClassroomCard:-webkit-full-screen #crPlayerStage {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    padding-top: 0 !important;
+    background: #000000 !important;
+  }
+  #inAppClassroomCard.v70-fs-active #v67CtrlBar,
+  #inAppClassroomCard:fullscreen #v67CtrlBar,
+  #inAppClassroomCard:-webkit-full-screen #v67CtrlBar {
+    flex-shrink: 0 !important;
+    background: rgba(6, 17, 33, 0.94) !important;
+    padding: 6px 12px calc(8px + env(safe-area-inset-bottom)) !important;
+  }
+  body.v70-fs-lock {
+    overflow: hidden !important;
+  }
+</style>
+
+<script>
+// ===== V70: TRUE FULLSCREEN + AUTO LANDSCAPE ROTATION =====
+(function () {
+  function syncFsStateV70(isFs) {
+    const card = document.getElementById('inAppClassroomCard');
+    if (card) card.classList.toggle('v70-fs-active', isFs);
+    document.body.classList.toggle('v70-fs-lock', isFs);
+    const fsBtns = document.querySelectorAll('#v67CtrlBar button[onclick="v67ToggleFs()"]');
+    fsBtns.forEach(b => { b.textContent = isFs ? '✕ Exit' : '⛶'; });
+  }
+
+  window.v67ToggleFs = async function () {
+    const card = document.getElementById('inAppClassroomCard');
+    if (!card) return;
+    const isCurrentlyFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement || card.classList.contains('v70-fs-active'));
+
+    if (isCurrentlyFs) {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      } catch (e) {}
+      try {
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } catch (e) {}
+      syncFsStateV70(false);
+    } else {
+      syncFsStateV70(true);
+      try {
+        if (card.requestFullscreen) await card.requestFullscreen();
+        else if (card.webkitRequestFullscreen) await card.webkitRequestFullscreen();
+      } catch (e) {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch (e) {}
+    }
+  };
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) {
+      syncFsStateV70(false);
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    }
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    if (!document.webkitFullscreenElement) {
+      syncFsStateV70(false);
+    }
+  });
 })();
 </script>
 
