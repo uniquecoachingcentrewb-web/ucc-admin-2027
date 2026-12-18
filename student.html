@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v62)</span>
-      <span class="side-pill">v62</span>
+      <span class="side-left">🔄 Force Refresh App (v63)</span>
+      <span class="side-pill">v63</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1531,7 +1531,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v62_inapp_player_no_redirect';
+    const UI_BUILD = 'ucc_student_v63_ott_zee5_video_ui';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6016,6 +6016,374 @@ document.addEventListener('DOMContentLoaded', function () {
           '<div class="v62-yt-corner-shield" title="U.C.C In-App Player"></div>'
         );
       }
+    }
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V63: ZEE5 / OTT STYLE CINEMATIC VIDEO CLASSES UI ===== */
+  .v63-ott-shell {
+    background: #070b14;
+    color: #f8fafc;
+    border-radius: 22px;
+    padding: 12px 12px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  }
+  .v63-hero-wrap {
+    position: relative;
+    width: 100%;
+    height: 350px;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  .v63-hero-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: brightness(0.88);
+  }
+  .v63-hero-grad {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(7, 11, 20, 0.18) 0%, rgba(7, 11, 20, 0.35) 45%, rgba(7, 11, 20, 0.96) 100%);
+  }
+  .v63-hero-content {
+    position: absolute;
+    left: 16px;
+    right: 78px;
+    bottom: 18px;
+    z-index: 3;
+  }
+  .v63-hero-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #fde047;
+    background: rgba(253, 224, 71, 0.16);
+    border: 1px solid rgba(253, 224, 71, 0.35);
+    padding: 3px 9px;
+    border-radius: 99px;
+    margin-bottom: 7px;
+  }
+  .v63-hero-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .v63-hero-sub {
+    font-size: 12px;
+    color: #cbd5e1;
+    font-weight: 600;
+    margin-top: 5px;
+  }
+  .v63-hero-actions {
+    position: absolute;
+    right: 13px;
+    bottom: 16px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    align-items: center;
+  }
+  .v63-act-sm {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    color: #ffffff;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .v63-act-sm:active { transform: scale(0.9); }
+  .v63-play-big {
+    width: 50px;
+    height: 50px;
+    border-radius: 15px;
+    border: none;
+    background: #ffffff;
+    color: #061121;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+  .v63-play-big:active { transform: scale(0.9); }
+  .v63-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 18px;
+  }
+  .v63-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.28);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .v63-dot.active {
+    width: 22px;
+    background: #ffffff;
+  }
+
+  /* Horizontal OTT Subject Rows */
+  .v63-row-sec {
+    margin-bottom: 18px;
+  }
+  .v63-row-sec:last-child {
+    margin-bottom: 0;
+  }
+  .v63-row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 0 2px;
+  }
+  .v63-row-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.2px;
+  }
+  .v63-row-more {
+    border: none;
+    background: none;
+    color: #cbd5e1;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+  .v63-row-strip {
+    display: flex;
+    gap: 11px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .v63-row-strip::-webkit-scrollbar { display: none; }
+  .v63-poster-card {
+    position: relative;
+    width: 138px;
+    height: 192px;
+    border-radius: 16px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    scroll-snap-align: start;
+    transition: transform 0.14s ease, border-color 0.15s ease;
+  }
+  .v63-poster-card:active {
+    transform: scale(0.95);
+    border-color: #fde047;
+  }
+  .v63-poster-card.playing {
+    border: 2px solid #34d399;
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.35);
+  }
+  .v63-poster-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .v63-poster-grad {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(7,11,20,0.08) 0%, rgba(7,11,20,0.22) 48%, rgba(7,11,20,0.95) 100%);
+  }
+  .v63-poster-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: 7px;
+    letter-spacing: 0.4px;
+    z-index: 2;
+  }
+  .v63-badge-live { background: #e11d48; color: #ffffff; }
+  .v63-badge-new { background: rgba(15, 23, 42, 0.82); color: #fde047; border: 1px solid rgba(253, 224, 71, 0.45); }
+  .v63-poster-info {
+    position: absolute;
+    left: 9px;
+    right: 9px;
+    bottom: 9px;
+    z-index: 2;
+  }
+  .v63-poster-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .v63-poster-chap {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 700;
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+
+<script>
+// ===== V63: ZEE5 / OTT STYLE VIDEO CLASSES (HERO BANNER + SUBJECT HORIZONTAL ROWS) =====
+(function () {
+  let _v63HeroIdx = 0;
+  let _v63HeroItems = [];
+  let _v63HeroTimer = null;
+
+  function getYtHighThumbV63(url) {
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
+  }
+
+  function isLiveItemV63(c) {
+    const tLow = String(c && c.type || '').toLowerCase();
+    const lnk = String(c && c.link || '').toLowerCase();
+    return tLow.includes('live') && !c.driveFileId && !lnk.includes('drive.google.com');
+  }
+
+  window.v63SelectHeroSlide = function (idx) {
+    if (!_v63HeroItems.length) return;
+    _v63HeroIdx = ((idx % _v63HeroItems.length) + _v63HeroItems.length) % _v63HeroItems.length;
+    const item = _v63HeroItems[_v63HeroIdx];
+    const wrap = document.getElementById('v63HeroSlot');
+    if (!wrap || !item) return;
+    const thumb = getYtHighThumbV63(item.link);
+    const liveFlag = isLiveItemV63(item);
+    wrap.innerHTML = `
+      <div class="v63-hero-wrap">
+        ${thumb ? `<img src="${thumb}" class="v63-hero-bg" alt="Class">` : '<div class="v63-hero-bg" style="background:linear-gradient(135deg,#0f766e,#1e1b4b);"></div>'}
+        <div class="v63-hero-grad"></div>
+        <div class="v63-hero-content">
+          <span class="v63-hero-tag">${liveFlag ? '● LIVE CLASS' : 'U.C.C ORIGINAL • ' + (item.subject || 'CLASS')}</span>
+          <div class="v63-hero-title">${item.title || 'Class Video'}</div>
+          <div class="v63-hero-sub">${item.subject || 'General'} • ${item.chapter || 'Chapter'} • ${item.date || '2027'}</div>
+        </div>
+        <div class="v63-hero-actions">
+          <button type="button" class="v63-act-sm" title="Ask Q&A" onclick="openInAppVideoClass('${item.id}')">💬</button>
+          <button type="button" class="v63-act-sm" title="Bookmark" onclick="toast('⭐ Saved to your list!')">+</button>
+          <button type="button" class="v63-play-big" title="Play Video" onclick="openInAppVideoClass('${item.id}')">▶</button>
+        </div>
+      </div>
+      <div class="v63-dots">
+        ${_v63HeroItems.map((_, i) => `<span class="v63-dot ${i === _v63HeroIdx ? 'active' : ''}" onclick="v63SelectHeroSlide(${i})"></span>`).join('')}
+      </div>
+    `;
+  };
+
+  const _origRenderStudyV63 = window.renderStudyContentList;
+  window.renderStudyContentList = function (containerId, list, isLocked, emptyMsg) {
+    if (containerId !== 'videoListContainer') {
+      if (typeof _origRenderStudyV63 === 'function') return _origRenderStudyV63(containerId, list, isLocked, emptyMsg);
+      return;
+    }
+    // If student tapped "More >" on a subject, show the clean v61 expandable Topic/Chapter accordion view!
+    if (activeSubjectFolder) {
+      if (typeof _origRenderStudyV63 === 'function') return _origRenderStudyV63(containerId, list, isLocked, emptyMsg);
+      return;
+    }
+
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const items = Array.isArray(list) ? list : [];
+    if (!items.length) {
+      box.innerHTML = `<div style="font-size:13px;color:var(--muted);text-align:center;padding:18px 0;">${emptyMsg || 'এখনো কোনো ভিডিও ক্লাস আপলোড হয়নি।'}</div>`;
+      return;
+    }
+
+    // Hero slides: latest 5 videos
+    _v63HeroItems = items.slice().reverse().slice(0, 5);
+    if (_v63HeroIdx >= _v63HeroItems.length) _v63HeroIdx = 0;
+
+    // Group by Subject for horizontal OTT rows
+    const subGroups = {};
+    items.slice().reverse().forEach(it => {
+      const sub = String(it.subject || 'General').trim();
+      if (!subGroups[sub]) subGroups[sub] = [];
+      subGroups[sub].push(it);
+    });
+    const subKeys = Object.keys(subGroups);
+
+    const rowsHtml = subKeys.map(sub => {
+      const vids = subGroups[sub];
+      const safeSub = sub.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `
+      <div class="v63-row-sec">
+        <div class="v63-row-head">
+          <div class="v63-row-title">${sub}</div>
+          <button type="button" class="v63-row-more" onclick="selectSubjectFolder('${safeSub}')">More &gt;</button>
+        </div>
+        <div class="v63-row-strip">
+          ${vids.map(c => {
+            const thumb = getYtHighThumbV63(c.link);
+            const isLive = isLiveItemV63(c);
+            const isPlaying = activeVideoId === c.id;
+            return `
+            <div class="v63-poster-card ${isPlaying ? 'playing' : ''}" onclick="openInAppVideoClass('${c.id}')">
+              ${thumb ? `<img src="${thumb}" class="v63-poster-img" alt="Class" loading="lazy">` : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:34px;">🎬</div>'}
+              <div class="v63-poster-grad"></div>
+              <span class="v63-poster-badge ${isLive ? 'v63-badge-live' : 'v63-badge-new'}">${isPlaying ? 'PLAYING' : (isLive ? 'LIVE' : (c.chapter || 'CLASS').slice(0, 10))}</span>
+              <div class="v63-poster-info">
+                <div class="v63-poster-title">${c.title}</div>
+                <div class="v63-poster-chap">${c.chapter || 'General'}</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('');
+
+    box.innerHTML = `<div class="v63-ott-shell"><div id="v63HeroSlot"></div>${rowsHtml}</div>`;
+    window.v63SelectHeroSlide(_v63HeroIdx);
+
+    if (_v63HeroTimer) clearInterval(_v63HeroTimer);
+    if (_v63HeroItems.length > 1) {
+      _v63HeroTimer = setInterval(() => {
+        const pg = document.getElementById('page-videos');
+        if (pg && pg.classList.contains('active') && !activeSubjectFolder && !activeVideoId) {
+          window.v63SelectHeroSlide(_v63HeroIdx + 1);
+        }
+      }, 4500);
     }
   };
 })();
