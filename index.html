@@ -8518,16 +8518,26 @@ document.addEventListener('DOMContentLoaded', function () {
     toast('✅ ভিডিওর তথ্য ও থাম্বনেল আপডেট হয়েছে!');
   };
   window.v52DeleteItem = async function (cid, titleText) {
-    if (!confirm(`⚠️ আপনি কি নিশ্চিত যে "${titleText}" ডিলিট করতে চান? এটি সার্ভার থেকেও মুছে যাবে।`)) return;
+    if (!confirm(`⚠️ আপনি কি নিশ্চিত যে "${titleText}" ডিলিট করতে চান? এটি অ্যাপ ও Google Drive থেকেও মুছে যাবে।`)) return;
     if (!navigator.onLine) { toast('ডিলিট করতে ইন্টারনেট চালু রাখুন।'); return; }
+    const targetItem = (typeof classesContent !== 'undefined' && Array.isArray(classesContent)) ? classesContent.find(x => x.id === cid) : null;
+    let driveFileId = (targetItem && targetItem.driveFileId) ? String(targetItem.driveFileId) : '';
+    if (!driveFileId && targetItem && targetItem.link) {
+      const dm = String(targetItem.link).match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || String(targetItem.link).match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (dm && dm[1]) driveFileId = dm[1];
+    }
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'deleteContent', id: cid })
+        body: JSON.stringify({ action: 'deleteContent', id: cid, driveFileId: driveFileId, trashDriveFile: true })
       });
       const data = await res.json();
       if (data && data.status === 'ok') {
+        try {
+          const m = loadMeta();
+          if (m && m.itemEdits && m.itemEdits[cid]) { delete m.itemEdits[cid]; saveMeta(m); }
+        } catch (e) {}
         applyServerPayload(data, true);
         renderV52Hub();
         toast('🗑️ সফলভাবে ডিলিট হয়েছে!');
@@ -8909,9 +8919,9 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="form-group"><label>Title / Topic *</label><input type="text" id="v52AddTitle" required placeholder="e.g. Part 1"></div>
             <div class="form-group"><label>Access</label><select id="v52AddAccess"><option value="FREE">🆓 Free</option><option value="PREMIUM">👑 Premium</option></select></div>
           </div>
-          <div class="form-group"><label>Method</label><select id="v52AddMode" onchange="document.getElementById('v52LinkBox').style.display=this.value==='link'?'block':'none';document.getElementById('v52FileBox').style.display=this.value==='file'?'block':'none';"><option value="link">Paste Link (YouTube / Drive)</option><option value="file">Direct File Upload (Max 15 MB)</option></select></div>
-          <div class="form-group" id="v52LinkBox"><label>Link *</label><input type="text" id="v52AddLink" placeholder="https://..."></div>
-          <div class="form-group" id="v52FileBox" style="display:none;"><label>File *</label><input type="file" id="v52AddFile" accept="${isPdf ? '.pdf,image/*' : 'video/*,.pdf'}"></div>
+          <div class="form-group"><label>Method</label><select id="v52AddMode" onchange="document.getElementById('v52LinkBox').style.display=this.value==='link'?'block':'none';document.getElementById('v52FileBox').style.display=this.value==='file'?'block':'none';"><option value="file" ${isPdf ? 'selected' : ''}>📄 Direct File Upload (Max 15 MB)</option><option value="link" ${!isPdf ? 'selected' : ''}>🔗 Paste Link (YouTube / Drive)</option></select></div>
+          <div class="form-group" id="v52LinkBox" style="display:${isPdf ? 'none' : 'block'};"><label>Link *</label><input type="text" id="v52AddLink" placeholder="https://..."></div>
+          <div class="form-group" id="v52FileBox" style="display:${isPdf ? 'block' : 'none'};"><label>${isPdf ? 'PDF ফাইল বা ছবি সিলেক্ট করুন (Max 15 MB) *' : 'File *'}</label><input type="file" id="v52AddFile" accept="${isPdf ? 'application/pdf,.pdf,image/*' : 'video/*,application/pdf,.pdf'}"></div>
           ${!isPdf ? `
             <div class="form-group">
               <label>Custom Thumbnail (ঐচ্ছিক — লিংক বা ছবি)</label>
@@ -8952,7 +8962,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>`).join('')}
             </div>` : ''}
 
-          ${curDepth > 0 ? `
+          ${(curDepth > 0 || directItems.length > 0) ? `
             <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin:8px 0 6px;">${isPdf ? '📄 PDFs' : '🎬 Videos'} (${directItems.length})</div>
             ${directItems.length ? directItems.map((c, idx) => {
               const disp = getItemDisplay(c, meta);
