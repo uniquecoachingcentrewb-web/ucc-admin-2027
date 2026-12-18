@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v67)</span>
-      <span class="side-pill">v67</span>
+      <span class="side-left">🔄 Force Refresh App (v69)</span>
+      <span class="side-pill">v69</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v67_custom_ucc_player';
+    const UI_BUILD = 'ucc_student_v69_skip_ad_fix';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6546,7 +6546,7 @@ document.addEventListener('DOMContentLoaded', function () {
     inset: 0;
     z-index: 6;
     background: transparent;
-    cursor: pointer;
+    pointer-events: none;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -6840,6 +6840,155 @@ document.addEventListener('DOMContentLoaded', function () {
   window.closeInAppPlayer = function () {
     destroyV67Player();
     if (typeof _origCloseV67 === 'function') _origCloseV67();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V68: YOUTUBE PLAYLIST + IN-APP COURSE PLAYLIST (PREV / NEXT / AUTO-PLAY) =====
+(function () {
+  let _v68IsYtPlaylist = false;
+  let _v68CurrentList = [];
+  let _v68CurrentIdx = -1;
+
+  function extractYtListIdV68(url) {
+    const m = String(url || '').match(/[?&]list=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : '';
+  }
+
+  function extractYtVidIdV68(url) {
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function injectPlaylistButtonsV68() {
+    const row = document.querySelector('#v67CtrlBar .v67-btn-row');
+    if (!row) return;
+    const leftGrp = row.querySelector('.v67-btn-grp');
+    if (!leftGrp || document.getElementById('v68PrevBtn')) return;
+    leftGrp.insertAdjacentHTML('beforeend',
+      '<button type="button" id="v68PrevBtn" class="v67-cbtn" title="Previous" onclick="v68PrevVideo()">⏮</button>' +
+      '<button type="button" id="v68NextBtn" class="v67-cbtn" title="Next" onclick="v68NextVideo()">⏭</button>'
+    );
+  }
+
+  function getAppPlaylistForItemV68(item) {
+    const all = (stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const vids = all.filter(c => c && (c.type === 'Video' || c.type === 'Live'));
+    const sameSub = vids.filter(c => String(c.subject || '').trim() === String(item.subject || '').trim());
+    return sameSub.length > 1 ? sameSub : vids;
+  }
+
+  window.v68PrevVideo = function () {
+    if (_v68IsYtPlaylist && window._v68YtPlayerRef && typeof window._v68YtPlayerRef.previousVideo === 'function') {
+      window._v68YtPlayerRef.previousVideo();
+      return;
+    }
+    if (_v68CurrentList.length > 1 && _v68CurrentIdx > 0) {
+      openInAppVideoClass(_v68CurrentList[_v68CurrentIdx - 1].id);
+    } else {
+      toast('এটাই প্রথম ভিডিও!');
+    }
+  };
+
+  window.v68NextVideo = function () {
+    if (_v68IsYtPlaylist && window._v68YtPlayerRef && typeof window._v68YtPlayerRef.nextVideo === 'function') {
+      window._v68YtPlayerRef.nextVideo();
+      return;
+    }
+    if (_v68CurrentList.length > 1 && _v68CurrentIdx >= 0 && _v68CurrentIdx < _v68CurrentList.length - 1) {
+      openInAppVideoClass(_v68CurrentList[_v68CurrentIdx + 1].id);
+    } else {
+      toast('এটাই শেষ ভিডিও!');
+    }
+  };
+
+  // Patch parseInAppVideoSource to also recognize pure YouTube Playlist URLs
+  const _origParseV68 = window.parseInAppVideoSource;
+  window.parseInAppVideoSource = function (rawUrl, driveFileId) {
+    const url = String(rawUrl || '').trim();
+    const listId = extractYtListIdV68(url);
+    const vidId = extractYtVidIdV68(url);
+    if (listId && !vidId) {
+      return {
+        kind: 'youtube-playlist',
+        src: `https://www.youtube-nocookie.com/embed/videoseries?list=${listId}&autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1`
+      };
+    }
+    return _origParseV68(rawUrl, driveFileId);
+  };
+
+  const _origOpenVidV68 = window.openInAppVideoClass;
+  window.openInAppVideoClass = function (cid) {
+    if (typeof _origOpenVidV68 === 'function') _origOpenVidV68(cid);
+    const item = (stData && stData.classesContent || []).find(x => x.id === cid);
+    if (!item) return;
+
+    _v68CurrentList = getAppPlaylistForItemV68(item);
+    _v68CurrentIdx = _v68CurrentList.findIndex(x => x.id === cid);
+
+    const listId = extractYtListIdV68(item.link);
+    const vidId = extractYtVidIdV68(item.link);
+    _v68IsYtPlaylist = Boolean(listId);
+
+    setTimeout(injectPlaylistButtonsV68, 60);
+
+    // If it's a YouTube playlist URL (with or without a video ID), boot YT.Player with listType: 'playlist'
+    if (listId) {
+      const stage = document.getElementById('crPlayerStage');
+      const bar = document.getElementById('v67CtrlBar');
+      if (bar) bar.classList.add('show');
+      if (stage) {
+        stage.innerHTML = `
+          <div id="v67YtHost" style="position:absolute;inset:0;width:100%;height:100%;"></div>
+          <div id="v67TapShield" class="v67-tap-shield" onclick="v67TogglePlay()">
+            <div class="v67-center-badge">▶</div>
+          </div>
+        `;
+        const bootPl = () => {
+          if (!window.YT || !window.YT.Player || !document.getElementById('v67YtHost')) return;
+          const pVars = {
+            autoplay: 1,
+            controls: 0,
+            rel: 0,
+            modestbranding: 1,
+            iv_load_policy: 3,
+            fs: 0,
+            disablekb: 1,
+            playsinline: 1,
+            listType: 'playlist',
+            list: listId,
+            origin: window.location.origin
+          };
+          const cfg = {
+            host: 'https://www.youtube-nocookie.com',
+            playerVars: pVars,
+            events: {
+              onReady: (ev) => {
+                window._v68YtPlayerRef = ev.target;
+                try { ev.target.playVideo(); } catch (e) {}
+              }
+            }
+          };
+          if (vidId) cfg.videoId = vidId;
+          window._v68YtPlayerRef = new YT.Player('v67YtHost', cfg);
+        };
+        if (window.YT && window.YT.Player) bootPl();
+        else {
+          const prev = window.onYouTubeIframeAPIReady;
+          window.onYouTubeIframeAPIReady = function () {
+            if (typeof prev === 'function') prev();
+            bootPl();
+          };
+          if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+            const s = document.createElement('script');
+            s.src = 'https://www.youtube.com/iframe_api';
+            document.head.appendChild(s);
+          }
+        }
+      }
+    }
   };
 })();
 </script>
