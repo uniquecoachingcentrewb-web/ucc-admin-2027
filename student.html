@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v66)</span>
-      <span class="side-pill">v66</span>
+      <span class="side-left">🔄 Force Refresh App (v67)</span>
+      <span class="side-pill">v67</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v66_clickable_continuous_slider';
+    const UI_BUILD = 'ucc_student_v67_custom_ucc_player';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6534,6 +6534,312 @@ document.addEventListener('DOMContentLoaded', function () {
   window.openInAppVideoClass = function (cid) {
     if (typeof _origOpenVidV65 === 'function') _origOpenVidV65(cid);
     window.toggleClassroomQaV65(false);
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V67: CUSTOM U.C.C VIDEO PLAYER (HIDES YOUTUBE CONTROLS & BRANDING) ===== */
+  .v67-tap-shield {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v67-center-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(6, 17, 33, 0.72);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    color: #ffffff;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+  }
+  .v67-tap-shield.paused .v67-center-badge {
+    opacity: 1;
+  }
+  .v67-ctrl-bar {
+    background: #061121;
+    color: #ffffff;
+    padding: 8px 10px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .v67-ctrl-bar.show {
+    display: flex;
+  }
+  .v67-seek-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .v67-seek {
+    flex: 1;
+    accent-color: #14b8a6;
+    height: 5px;
+    cursor: pointer;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+  }
+  .v67-time {
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+    min-width: 74px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .v67-btn-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .v67-btn-grp {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .v67-cbtn {
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .v67-cbtn:active { transform: scale(0.93); }
+  .v67-cbtn.primary {
+    background: #14b8a6;
+    color: #061121;
+    border-color: transparent;
+    min-width: 72px;
+  }
+</style>
+
+<script>
+// ===== V67: CUSTOM U.C.C YOUTUBE PLAYER (NO YOUTUBE CONTROLS / MORE VIDEOS) =====
+(function () {
+  let _v67Player = null;
+  let _v67PollTimer = null;
+  let _v67Seeking = false;
+  let _v67ApiPromise = null;
+
+  function ensureYtApiV67() {
+    if (window.YT && window.YT.Player) return Promise.resolve(true);
+    if (_v67ApiPromise) return _v67ApiPromise;
+    _v67ApiPromise = new Promise(resolve => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof prev === 'function') prev();
+        resolve(true);
+      };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+    return _v67ApiPromise;
+  }
+
+  function fmtTimeV67(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function destroyV67Player() {
+    if (_v67PollTimer) { clearInterval(_v67PollTimer); _v67PollTimer = null; }
+    if (_v67Player && typeof _v67Player.destroy === 'function') {
+      try { _v67Player.destroy(); } catch (e) {}
+    }
+    _v67Player = null;
+    const bar = document.getElementById('v67CtrlBar');
+    if (bar) bar.classList.remove('show');
+  }
+
+  function ensureCtrlBarDomV67() {
+    let bar = document.getElementById('v67CtrlBar');
+    if (bar) return bar;
+    const stage = document.getElementById('crPlayerStage');
+    if (!stage) return null;
+    stage.insertAdjacentHTML('afterend', `
+      <div id="v67CtrlBar" class="v67-ctrl-bar">
+        <div class="v67-seek-row">
+          <input type="range" id="v67Seek" class="v67-seek" min="0" max="100" value="0" step="1"
+            oninput="v67OnSeekInput(this.value)" onchange="v67OnSeekCommit(this.value)">
+          <span id="v67TimeLbl" class="v67-time">0:00 / 0:00</span>
+        </div>
+        <div class="v67-btn-row">
+          <div class="v67-btn-grp">
+            <button type="button" id="v67PlayBtn" class="v67-cbtn primary" onclick="v67TogglePlay()">⏸ Pause</button>
+            <button type="button" class="v67-cbtn" onclick="v67Skip(-10)">⏪ 10s</button>
+            <button type="button" class="v67-cbtn" onclick="v67Skip(10)">10s ⏩</button>
+          </div>
+          <div class="v67-btn-grp">
+            <button type="button" id="v67MuteBtn" class="v67-cbtn" onclick="v67ToggleMute()">🔊</button>
+            <button type="button" class="v67-cbtn" onclick="v67ToggleFs()">⛶</button>
+          </div>
+        </div>
+      </div>
+    `);
+    return document.getElementById('v67CtrlBar');
+  }
+
+  function updateV67UiState() {
+    if (!_v67Player || typeof _v67Player.getPlayerState !== 'function') return;
+    const st = _v67Player.getPlayerState();
+    const isPlaying = st === 1 || st === 3;
+    const playBtn = document.getElementById('v67PlayBtn');
+    const shield = document.getElementById('v67TapShield');
+    if (playBtn) playBtn.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+    if (shield) shield.classList.toggle('paused', !isPlaying);
+
+    const muteBtn = document.getElementById('v67MuteBtn');
+    if (muteBtn && typeof _v67Player.isMuted === 'function') {
+      muteBtn.textContent = _v67Player.isMuted() ? '🔇' : '🔊';
+    }
+
+    if (!_v67Seeking && typeof _v67Player.getCurrentTime === 'function' && typeof _v67Player.getDuration === 'function') {
+      const cur = _v67Player.getCurrentTime() || 0;
+      const dur = _v67Player.getDuration() || 0;
+      const seek = document.getElementById('v67Seek');
+      const lbl = document.getElementById('v67TimeLbl');
+      if (seek && dur > 0) {
+        seek.max = Math.floor(dur);
+        seek.value = Math.floor(cur);
+      }
+      if (lbl) lbl.textContent = `${fmtTimeV67(cur)} / ${fmtTimeV67(dur)}`;
+    }
+  }
+
+  window.v67TogglePlay = function () {
+    if (!_v67Player) return;
+    const st = _v67Player.getPlayerState();
+    if (st === 1) _v67Player.pauseVideo();
+    else _v67Player.playVideo();
+    setTimeout(updateV67UiState, 80);
+  };
+
+  window.v67Skip = function (delta) {
+    if (!_v67Player || typeof _v67Player.getCurrentTime !== 'function') return;
+    const cur = _v67Player.getCurrentTime() || 0;
+    const dur = _v67Player.getDuration() || 0;
+    const next = Math.max(0, Math.min(dur || (cur + delta), cur + delta));
+    _v67Player.seekTo(next, true);
+    setTimeout(updateV67UiState, 80);
+  };
+
+  window.v67OnSeekInput = function (val) {
+    _v67Seeking = true;
+    const dur = (_v67Player && _v67Player.getDuration) ? (_v67Player.getDuration() || 0) : 0;
+    const lbl = document.getElementById('v67TimeLbl');
+    if (lbl) lbl.textContent = `${fmtTimeV67(val)} / ${fmtTimeV67(dur)}`;
+  };
+
+  window.v67OnSeekCommit = function (val) {
+    _v67Seeking = false;
+    if (_v67Player && typeof _v67Player.seekTo === 'function') {
+      _v67Player.seekTo(Number(val) || 0, true);
+    }
+  };
+
+  window.v67ToggleMute = function () {
+    if (!_v67Player) return;
+    if (_v67Player.isMuted()) _v67Player.unMute();
+    else _v67Player.mute();
+    setTimeout(updateV67UiState, 80);
+  };
+
+  window.v67ToggleFs = function () {
+    const card = document.getElementById('inAppClassroomCard');
+    if (!card) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (card.requestFullscreen) {
+      card.requestFullscreen().catch(() => {});
+    }
+  };
+
+  const _origOpenVidV67 = window.openInAppVideoClass;
+  window.openInAppVideoClass = function (cid) {
+    destroyV67Player();
+    if (typeof _origOpenVidV67 === 'function') _origOpenVidV67(cid);
+
+    const item = (stData && stData.classesContent || []).find(x => x.id === cid);
+    if (!item) return;
+    const ytMatch = String(item.link || '').trim().match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (!ytMatch || !ytMatch[1]) return;
+
+    const vidId = ytMatch[1];
+    const stage = document.getElementById('crPlayerStage');
+    if (!stage) return;
+    const bar = ensureCtrlBarDomV67();
+    if (bar) bar.classList.add('show');
+
+    stage.innerHTML = `
+      <div id="v67YtHost" style="position:absolute;inset:0;width:100%;height:100%;"></div>
+      <div id="v67TapShield" class="v67-tap-shield" onclick="v67TogglePlay()">
+        <div class="v67-center-badge">▶</div>
+      </div>
+    `;
+
+    ensureYtApiV67().then(ok => {
+      if (!ok || !window.YT || !window.YT.Player || !document.getElementById('v67YtHost')) return;
+      _v67Player = new YT.Player('v67YtHost', {
+        videoId: vidId,
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          fs: 0,
+          disablekb: 1,
+          playsinline: 1,
+          origin: window.location.origin
+        },
+        events: {
+          onReady: (ev) => {
+            try { ev.target.playVideo(); } catch (e) {}
+            updateV67UiState();
+            if (_v67PollTimer) clearInterval(_v67PollTimer);
+            _v67PollTimer = setInterval(updateV67UiState, 500);
+          },
+          onStateChange: () => {
+            updateV67UiState();
+          }
+        }
+      });
+    });
+  };
+
+  const _origCloseV67 = window.closeInAppPlayer;
+  window.closeInAppPlayer = function () {
+    destroyV67Player();
+    if (typeof _origCloseV67 === 'function') _origCloseV67();
   };
 })();
 </script>
