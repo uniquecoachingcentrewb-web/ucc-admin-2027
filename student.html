@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v63)</span>
-      <span class="side-pill">v63</span>
+      <span class="side-left">🔄 Force Refresh App (v64)</span>
+      <span class="side-pill">v64</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1531,7 +1531,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v63_ott_zee5_video_ui';
+    const UI_BUILD = 'ucc_student_v64_fullscreen_ott_videos';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -6384,6 +6384,126 @@ document.addEventListener('DOMContentLoaded', function () {
           window.v63SelectHeroSlide(_v63HeroIdx + 1);
         }
       }, 4500);
+    }
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V64: TRUE EDGE-TO-EDGE FULL-SCREEN OTT VIDEO EXPERIENCE ===== */
+  body.v64-ott-mode {
+    background: #070b14 !important;
+    background-color: #070b14 !important;
+    padding-bottom: 16px !important;
+  }
+  body.v64-ott-mode header.app-topbar {
+    background: #070b14 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  body.v64-ott-mode .container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.v64-ott-mode #subpageBar {
+    display: none !important;
+  }
+  body.v64-ott-mode #videoLockAlert {
+    display: none !important;
+  }
+  body.v64-ott-mode #page-videos > .card {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body.v64-ott-mode #page-videos > .card > .card-title {
+    display: none !important;
+  }
+  body.v64-ott-mode .v63-ott-shell {
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 0 28px !important;
+    min-height: calc(100vh - 58px);
+  }
+  body.v64-ott-mode .v63-hero-wrap {
+    border-radius: 0 !important;
+    border: none !important;
+    height: 410px !important;
+  }
+  body.v64-ott-mode .v63-row-sec {
+    padding: 0 14px !important;
+  }
+  body.v64-ott-mode #inAppClassroomCard {
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    margin-bottom: 12px !important;
+  }
+  /* Floating Back-to-Home pill on top-left of full-screen OTT hero */
+  .v64-ott-back-pill {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 13px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(7, 11, 20, 0.58);
+    backdrop-filter: blur(8px);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v64-ott-back-pill:active { transform: scale(0.92); }
+  /* When inside a Subject's More > view in full-screen dark mode */
+  body.v64-ott-mode .v61-subj-topbar {
+    margin: 12px 14px 14px !important;
+  }
+  body.v64-ott-mode .v61-topic-acc {
+    margin: 0 14px 13px !important;
+  }
+</style>
+
+<script>
+// ===== V64: FULL-SCREEN OTT MODE CONTROLLER =====
+(function () {
+  function syncOttFullScreenClass(pageName) {
+    const isVid = pageName === 'videos';
+    document.body.classList.toggle('v64-ott-mode', isVid);
+    const meta = document.getElementById('metaThemeColor');
+    if (meta) {
+      if (isVid) meta.setAttribute('content', '#070b14');
+      else {
+        const topBg = getComputedStyle(document.documentElement).getPropertyValue('--dash-hero-top').trim() || '#0f766e';
+        meta.setAttribute('content', topBg);
+      }
+    }
+  }
+
+  const _origOpenPageV64 = window.openPage;
+  window.openPage = function (name) {
+    if (typeof _origOpenPageV64 === 'function') _origOpenPageV64(name);
+    syncOttFullScreenClass(name);
+  };
+
+  // Inject floating "← Home" button into Hero Banner
+  const _origHeroSlideV64 = window.v63SelectHeroSlide;
+  window.v63SelectHeroSlide = function (idx) {
+    if (typeof _origHeroSlideV64 === 'function') _origHeroSlideV64(idx);
+    const hero = document.querySelector('#v63HeroSlot .v63-hero-wrap');
+    if (hero && !hero.querySelector('.v64-ott-back-pill')) {
+      hero.insertAdjacentHTML('afterbegin',
+        '<button type="button" class="v64-ott-back-pill" onclick="openPage(\'home\')">← Home</button>'
+      );
     }
   };
 })();
