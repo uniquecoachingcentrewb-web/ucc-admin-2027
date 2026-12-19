@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v79)</span>
-      <span class="side-pill">v79</span>
+      <span class="side-left">🔄 Force Refresh App (v81)</span>
+      <span class="side-pill">v81</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v79_my_profile_and_premium_intro';
+    const UI_BUILD = 'ucc_student_v81_apk_exact_name';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -8277,6 +8277,145 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
     closeStudentMyProfileV79();
     toast(synced ? '✅ প্রোফাইল আপডেট ও Google Sheet-এ সেভ হয়েছে!' : '✅ প্রোফাইল আপডেট হয়েছে! (অনলাইন হলে Sheet-এ Sync হবে)');
+  };
+})();
+</script>
+
+
+<!-- V80: DIRECT APK DOWNLOAD WITH 0-100% PROGRESS BAR + CHROME OPEN GUIDE -->
+<div id="v80ApkDownloadModal" style="display:none;position:fixed;inset:0;z-index:350;background:rgba(2,8,18,0.86);justify-content:center;align-items:center;padding:16px;">
+  <div style="width:100%;max-width:360px;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:24px;padding:22px 18px;text-align:center;box-shadow:0 22px 54px rgba(0,0,0,0.55);">
+    <img src="logo.png?v=17" alt="U.C.C" style="width:68px;height:68px;border-radius:50%;border:2.5px solid var(--accent);background:#fff;margin:0 auto 10px;display:block;" onerror="this.style.display='none'">
+    <div style="font-size:17px;font-weight:800;color:var(--accent-light);">U.C.C Student App</div>
+    <div id="v80ApkStatusText" style="font-size:12.5px;color:var(--text-2);margin:6px 0 12px;font-weight:700;">ডাউনলোড শুরু হচ্ছে...</div>
+
+    <div style="width:100%;height:12px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:8px;">
+      <div id="v80ApkProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#14b8a6,#059669);border-radius:99px;transition:width 0.18s ease;"></div>
+    </div>
+    <div id="v80ApkPctText" style="font-size:13px;font-weight:800;color:var(--accent-light);margin-bottom:12px;">0%</div>
+
+    <div id="v80ApkDoneGuide" style="display:none;background:rgba(5,150,105,0.13);border:1.5px solid #059669;border-radius:14px;padding:12px;text-align:left;margin-bottom:12px;">
+      <div style="font-size:13px;font-weight:800;color:#059669;margin-bottom:5px;">✅ ডাউনলোড কমপ্লিট!</div>
+      <div style="font-size:12.5px;color:var(--text);line-height:1.45;">
+        ১. এখন ব্রাউজারের উপরে বা নিচে আসা <strong>"Open"</strong> লেখাটায় ট্যাপ করো।<br>
+        ২. এরপর <strong>"Install"</strong> চাপলেই মোবাইলে U.C.C অ্যাপ ইনস্টল হয়ে যাবে 📲
+      </div>
+    </div>
+
+    <div id="v80ApkErrBox" style="display:none;background:var(--danger-soft);border:1px solid var(--danger);color:var(--danger);border-radius:12px;padding:10px;font-size:12px;font-weight:700;margin-bottom:12px;line-height:1.45;"></div>
+
+    <button type="button" id="v80ApkCloseBtn" class="btn" style="padding:10px;font-size:12.5px;" onclick="closeV80ApkModal()">Close</button>
+  </div>
+</div>
+
+<script>
+// ===== V80: DIRECT APK DOWNLOAD ENGINE (./ucc-student.apk) WITH LIVE PROGRESS BAR =====
+(function () {
+  const APK_FILE_URL = './students%20portal%20(3).apk';
+  const APK_SAVE_NAME = 'UCC_Student_App.apk';
+
+  window.closeV80ApkModal = function () {
+    const m = document.getElementById('v80ApkDownloadModal');
+    if (m) m.style.display = 'none';
+  };
+
+  function setV80Progress(pct, statusMsg) {
+    const bar = document.getElementById('v80ApkProgBar');
+    const txt = document.getElementById('v80ApkPctText');
+    const st = document.getElementById('v80ApkStatusText');
+    if (bar) bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+    if (txt) txt.textContent = Math.round(Math.min(100, Math.max(0, pct))) + '%';
+    if (st && statusMsg) st.textContent = statusMsg;
+  }
+
+  function triggerBlobDownloadV80(blob) {
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = APK_SAVE_NAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  }
+
+  window.startDirectApkDownloadV80 = async function () {
+    const modal = document.getElementById('v80ApkDownloadModal');
+    const doneGuide = document.getElementById('v80ApkDoneGuide');
+    const errBox = document.getElementById('v80ApkErrBox');
+    if (doneGuide) doneGuide.style.display = 'none';
+    if (errBox) errBox.style.display = 'none';
+    setV80Progress(5, 'অ্যাপ ডাউনলোড হচ্ছে...');
+    if (modal) modal.style.display = 'flex';
+
+    try {
+      const res = await fetch(APK_FILE_URL + '?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('APK_NOT_FOUND');
+      }
+
+      const contentLength = Number(res.headers.get('content-length')) || 0;
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          if (contentLength > 0) {
+            const pct = Math.min(99, Math.round((received / contentLength) * 100));
+            setV80Progress(pct, 'অ্যাপ ডাউনলোড হচ্ছে...');
+          } else {
+            const fakePct = Math.min(95, 10 + Math.round(received / 40000));
+            setV80Progress(fakePct, 'অ্যাপ ডাউনলোড হচ্ছে...');
+          }
+        }
+        const blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+        setV80Progress(100, 'ডাউনলোড সম্পূর্ণ হয়েছে ✅');
+        triggerBlobDownloadV80(blob);
+      } else {
+        setV80Progress(60, 'অ্যাপ ডাউনলোড হচ্ছে...');
+        const blob = await res.blob();
+        setV80Progress(100, 'ডাউনলোড সম্পূর্ণ হয়েছে ✅');
+        triggerBlobDownloadV80(blob);
+      }
+
+      if (doneGuide) doneGuide.style.display = 'block';
+    } catch (err) {
+      if (err && err.message === 'APK_NOT_FOUND') {
+        setV80Progress(0, 'APK ফাইল পাওয়া যায়নি');
+        if (errBox) {
+          errBox.textContent = 'GitHub-এ এখনো students portal (3).apk ফাইলটি আপলোড করা হয়নি। ফাইলটি আপলোড করলেই ১ ক্লিকে ডাউনলোড হবে।';
+          errBox.style.display = 'block';
+        }
+      } else {
+        // Direct link fallback
+        const a = document.createElement('a');
+        a.href = APK_FILE_URL;
+        a.download = APK_SAVE_NAME;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setV80Progress(100, 'ডাউনলোড শুরু হয়েছে ✅');
+        if (doneGuide) doneGuide.style.display = 'block';
+      }
+    }
+  };
+
+  // Override triggerMobileAppInstall: On Android, start direct APK download with progress bar!
+  const _origTriggerV80 = window.triggerMobileAppInstall;
+  window.triggerMobileAppInstall = async function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    if (typeof isAppAlreadyInstalled === 'function' && isAppAlreadyInstalled()) {
+      toast('✅ অ্যাপটি আগেই মোবাইলে ইনস্টল করা আছে!');
+      return;
+    }
+    if (/Android/i.test(navigator.userAgent || '')) {
+      return window.startDirectApkDownloadV80();
+    }
+    if (typeof _origTriggerV80 === 'function') return _origTriggerV80();
   };
 })();
 </script>
