@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v77)</span>
-      <span class="side-pill">v77</span>
+      <span class="side-left">🔄 Force Refresh App (v78)</span>
+      <span class="side-pill">v78</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v77_auto_chrome_install';
+    const UI_BUILD = 'ucc_student_v78_strict_dedupe_and_extra_class';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7930,6 +7930,77 @@ document.addEventListener('DOMContentLoaded', function () {
     if (chromeBox) chromeBox.style.display = 'none';
     const modal = document.getElementById('v76InstallGuideModal');
     if (modal) modal.style.display = 'flex';
+  };
+})();
+</script>
+
+
+<script>
+// ===== V78: STRICT DUPLICATE SIGNUP BLOCK + ALLOW SIBLINGS (SAME MOBILE, DIFFERENT NAME) + EXTRA CLASS FIX =====
+(function () {
+  // 1. Extra Class Thursday fix: remove workingDays cap on presentDays so extra class on Thursday ALWAYS increments Present!
+  const _origRenderAllV78 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof stData !== 'undefined' && stData && stData.student) {
+      const adm = String(stData.student.admissionDate || '').trim();
+      if (adm.length >= 10 && Array.isArray(stData.attendance)) {
+        const validAtt = stData.attendance.filter(a => a && String(a.date || '') >= adm);
+        const presCount = new Set(validAtt.map(a => a.date)).size;
+        const workingDays = (typeof window.countWorkingDaysExclThuV75 === 'function') ? window.countWorkingDaysExclThuV75(adm) : 0;
+        stData.presentDays = presCount;
+        stData.absentDays = Math.max(0, workingDays - presCount);
+      }
+    }
+    if (typeof _origRenderAllV78 === 'function') _origRenderAllV78();
+  };
+
+  // 2. Wrap handleStudentSignup to strictly block duplicate (same Name + Class + Mobile) while allowing siblings (same Mobile, different Name)!
+  const _origSignupV78 = window.handleStudentSignup;
+  window.handleStudentSignup = async function (e) {
+    e.preventDefault();
+    const name = (document.getElementById('stRegName') && document.getElementById('stRegName').value.trim()) || '';
+    const mob = (document.getElementById('stRegMob') && document.getElementById('stRegMob').value.replace(/\D/g, '').slice(-10)) || '';
+    const clsVal = (document.getElementById('stRegClass') && document.getElementById('stRegClass').value) || '';
+    const errEl = document.getElementById('loginErr');
+    const btn = document.getElementById('stSignupBtn');
+
+    if (!name || mob.length < 10) {
+      if (errEl) { errEl.textContent = 'তোমার নাম এবং 10 সংখ্যার মোবাইল নম্বর সঠিকভাবে দাও!'; errEl.style.display = 'block'; }
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Checking account...'; }
+    try {
+      let existingList = [];
+      if (navigator.onLine) {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 5000);
+        const r = await fetch(API_URL, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(tm);
+        const d = await r.json();
+        if (d && Array.isArray(d.students)) existingList = d.students;
+      }
+      const normName = name.toLowerCase().replace(/\s+/g, ' ');
+      const dup = existingList.find(s => {
+        if (!s) return false;
+        const sMob = String(s.mobile || '').replace(/\D/g, '').slice(-10);
+        const sName = String(s.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const sCls = String(s.studentClass || '').trim().toLowerCase();
+        return sMob === mob && sName === normName && sCls === clsVal.toLowerCase();
+      });
+      if (dup) {
+        if (errEl) {
+          errEl.textContent = `⚠️ এই অ্যাকাউন্টটি আগেই তৈরি করা আছে! তোমার Student ID: ${dup.id}। অনুগ্রহ করে Login করো।`;
+          errEl.style.display = 'block';
+        }
+        if (btn) { btn.disabled = false; btn.textContent = 'Create Account & Continue'; }
+        toast(`আগেই অ্যাকাউন্ট আছে! ID: ${dup.id}`);
+        return;
+      }
+    } catch (err) {}
+    if (btn) { btn.disabled = false; btn.textContent = 'Create Account & Continue'; }
+
+    if (typeof _origSignupV78 === 'function') return _origSignupV78.call(this, e);
   };
 })();
 </script>
