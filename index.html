@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v117)</span>
-      <span class="side-pill">v117</span>
+      <span class="side-left">🔄 Force Refresh App (v118)</span>
+      <span class="side-pill">v118</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1838,7 +1838,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v117_auto_absent_excl_thu';
+    const UI_BUILD = 'ucc_teacher_v118_strict_dedupe_fix';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -20029,6 +20029,75 @@ window.getRealNoticesList = function () {
     const pAbsEl = document.getElementById('pAbsent');
     if (pPresEl) pPresEl.textContent = presentDays;
     if (pAbsEl) pAbsEl.textContent = absentDays;
+  };
+})();
+</script>
+
+
+<script>
+// ===== V118: STRICT STUDENT ID DEDUPLICATION (ZERO DUPLICATES IN CLASSES & SEARCH) =====
+(function () {
+  window.dedupeStudentsListV118 = function (arr) {
+    if (!Array.isArray(arr)) return [];
+    const map = new Map();
+    for (const s of arr) {
+      if (!s || !s.id) continue;
+      const key = String(s.id).trim().toUpperCase();
+      if (!map.has(key)) {
+        map.set(key, { ...s, id: key });
+      } else {
+        const existing = map.get(key);
+        const mergedMonths = { ...(existing.months || {}) };
+        if (s.months && typeof s.months === 'object') {
+          Object.keys(s.months).forEach(mk => {
+            const ev = Number(existing.months && existing.months[mk]) || 0;
+            const nv = Number(s.months[mk]) || 0;
+            if (nv > ev) mergedMonths[mk] = s.months[mk];
+          });
+        }
+        const merged = {
+          ...existing,
+          ...s,
+          id: key,
+          name: (s.name && String(s.name).trim()) || existing.name,
+          mobile: (s.mobile && String(s.mobile).trim()) || existing.mobile,
+          fatherName: (s.fatherName && String(s.fatherName).trim() && s.fatherName !== '-') ? s.fatherName : existing.fatherName,
+          address: (s.address && String(s.address).trim()) || existing.address,
+          months: mergedMonths
+        };
+        if (typeof calcDueLocal === 'function') merged.totalDue = calcDueLocal(merged);
+        map.set(key, merged);
+      }
+    }
+    return Array.from(map.values());
+  };
+
+  // Dedupe immediately on load
+  if (typeof students !== 'undefined' && Array.isArray(students)) {
+    students = window.dedupeStudentsListV118(students);
+    try { localStorage.setItem('ucc_students', JSON.stringify(students)); } catch (e) {}
+  }
+
+  // Wrap applyServerPayload
+  const _origApplyV118 = window.applyServerPayload;
+  window.applyServerPayload = function (data, forceRender = false) {
+    if (data && Array.isArray(data.students)) {
+      data.students = window.dedupeStudentsListV118(data.students);
+    }
+    if (typeof _origApplyV118 === 'function') _origApplyV118(data, forceRender);
+    if (typeof students !== 'undefined' && Array.isArray(students)) {
+      students = window.dedupeStudentsListV118(students);
+      try { localStorage.setItem('ucc_students', JSON.stringify(students)); } catch (e) {}
+    }
+  };
+
+  // Wrap renderAll
+  const _origRenderAllV118 = window.renderAll;
+  window.renderAll = function (keepReceipt = false) {
+    if (typeof students !== 'undefined' && Array.isArray(students)) {
+      students = window.dedupeStudentsListV118(students);
+    }
+    if (typeof _origRenderAllV118 === 'function') _origRenderAllV118(keepReceipt);
   };
 })();
 </script>
