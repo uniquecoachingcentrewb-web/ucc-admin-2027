@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v75)</span>
-      <span class="side-pill">v75</span>
+      <span class="side-left">🔄 Force Refresh App (v77)</span>
+      <span class="side-pill">v77</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v75_auto_absent_excl_thu';
+    const UI_BUILD = 'ucc_student_v77_auto_chrome_install';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7713,6 +7713,223 @@ document.addEventListener('DOMContentLoaded', function () {
       applyAutoAbsentV75(stData);
     }
     if (typeof _origRenderAllV75 === 'function') _origRenderAllV75();
+  };
+})();
+</script>
+
+
+<!-- V76: SUPER-SIMPLE VISUAL INSTALL MODAL FOR STUDENTS -->
+<div id="v76InstallGuideModal" style="display:none;position:fixed;inset:0;z-index:320;background:rgba(2,8,18,0.82);justify-content:center;align-items:center;padding:16px;" onclick="if(event.target===this) closeV76InstallGuide()">
+  <div style="width:100%;max-width:370px;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:24px;padding:20px 18px;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong style="font-size:16px;color:var(--accent-light);">📲 U.C.C অ্যাপ ইনস্টল করো</strong>
+      <button type="button" class="close-btn" onclick="closeV76InstallGuide()">✕</button>
+    </div>
+
+    <div id="v76ChromeIntentBox" style="display:none;background:rgba(16,185,129,0.12);border:1.5px solid #059669;border-radius:14px;padding:12px;margin-bottom:12px;text-align:center;">
+      <div style="font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:8px;line-height:1.45;">
+        এই ব্রাউজারে সরাসরি ইনস্টল হয় না। নিচের বাটনে চাপলেই <strong>Google Chrome</strong> খুলে ইনস্টল হয়ে যাবে 👇
+      </div>
+      <button type="button" class="btn btn-accent" style="background:linear-gradient(135deg,#059669,#0d9488);padding:11px;font-size:13.5px;" onclick="openInChromeIntentV76()">
+        🌐 Google Chrome-এ খুলুন
+      </button>
+    </div>
+
+    <div style="font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:8px;">অথবা ২ সেকেন্ডে এখান থেকেই ইনস্টল করো:</div>
+    <div class="guide-step">
+      <span class="guide-num">1</span>
+      <div>উপরের ডানদিকে তিনটে ডট <strong>( ⋮ )</strong> বাটনে চাপো।</div>
+    </div>
+    <div class="guide-step">
+      <span class="guide-num">2</span>
+      <div>মেনু থেকে <strong>"Install app"</strong> অথবা <strong>"Add to Home screen"</strong> চাপলেই মোবাইলে অ্যাপ সেভ হয়ে যাবে ✅</div>
+    </div>
+
+    <button type="button" class="btn" style="margin-top:6px;padding:10px;" onclick="closeV76InstallGuide()">ঠিক আছে (Close)</button>
+  </div>
+</div>
+
+<script>
+// ===== V76: SMART 1-TAP STUDENT INSTALL (CHROME AUTO-INTENT + VISUAL 2-STEP GUIDE) =====
+(function () {
+  function isAndroidV76() {
+    return /Android/i.test(navigator.userAgent || '');
+  }
+
+  function isRealChromeAndroidV76() {
+    const ua = navigator.userAgent || '';
+    const isChrome = /Chrome\/\d+/i.test(ua) && !/Edg|OPR|SamsungBrowser|UCBrowser|MiuiBrowser|VivoBrowser|HeyTapBrowser|XiaoMi|FBAN|FBAV|Instagram|WhatsApp|wv\)/i.test(ua);
+    return isAndroidV76() && isChrome;
+  }
+
+  window.openInChromeIntentV76 = function () {
+    const cleanUrl = window.location.href.replace(/^https?:\/\//i, '');
+    const intentUrl = `intent://${cleanUrl}#Intent;scheme=https;package=com.android.chrome;end`;
+    window.location.href = intentUrl;
+  };
+
+  window.closeV76InstallGuide = function () {
+    const m = document.getElementById('v76InstallGuideModal');
+    if (m) m.style.display = 'none';
+  };
+  window.closeInstallGuide = window.closeV76InstallGuide;
+
+  window.triggerMobileAppInstall = async function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    if (typeof isAppAlreadyInstalled === 'function' && isAppAlreadyInstalled()) {
+      toast('✅ অ্যাপটি আগেই মোবাইলে ইনস্টল করা আছে!');
+      return;
+    }
+
+    // 1. Direct 1-tap PWA install if browser supports it (Chrome)
+    if (typeof deferredInstallPrompt !== 'undefined' && deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          if (typeof hideAllInstallPrompts === 'function') hideAllInstallPrompts();
+          toast('📲 U.C.C Student App ইনস্টল হচ্ছে...');
+        }
+        return;
+      } catch (err) {}
+    }
+
+    // 2. If on iOS Safari, open share sheet / guide
+    if (typeof isIOSDevice === 'function' && isIOSDevice()) {
+      const m = document.getElementById('v76InstallGuideModal');
+      if (m) m.style.display = 'flex';
+      return;
+    }
+
+    // 3. If on Android non-Chrome browser (Vivo/Mi/Oppo/WhatsApp), show 1-tap "Open in Chrome" + visual 2-step guide
+    const chromeBox = document.getElementById('v76ChromeIntentBox');
+    if (chromeBox) {
+      chromeBox.style.display = (isAndroidV76() && !isRealChromeAndroidV76()) ? 'block' : 'none';
+    }
+    const modal = document.getElementById('v76InstallGuideModal');
+    if (modal) modal.style.display = 'flex';
+  };
+})();
+</script>
+
+
+<!-- V77: AUTO-CHROME REDIRECT + INSTANT 1-TAP INSTALL IN CHROME -->
+<div id="v77ChromeFinishModal" style="display:none;position:fixed;inset:0;z-index:330;background:rgba(2,8,18,0.82);justify-content:center;align-items:center;padding:16px;" onclick="if(event.target===this) this.style.display='none'">
+  <div style="width:100%;max-width:350px;background:var(--bg-card);color:var(--text);border:2px solid #059669;border-radius:24px;padding:22px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <img src="logo.png?v=17" alt="U.C.C" style="width:68px;height:68px;border-radius:50%;border:2.5px solid #059669;background:#fff;margin:0 auto 10px;display:block;" onerror="this.style.display='none'">
+    <div style="font-size:17px;font-weight:800;color:var(--accent-light);">U.C.C Student App</div>
+    <div style="font-size:12.5px;color:var(--text-2);margin:6px 0 14px;line-height:1.45;">
+      নিচের বাটনে একবার চাপলেই অ্যাপটি সরাসরি তোমার মোবাইলে ইনস্টল হয়ে যাবে 👇
+    </div>
+    <button type="button" class="btn btn-accent" style="background:linear-gradient(135deg,#059669,#0d9488);padding:13px;font-size:14.5px;margin-bottom:8px;" onclick="finishV77ChromeInstall()">
+      📲 Install App Now
+    </button>
+    <button type="button" class="btn" style="padding:9px;font-size:12px;" onclick="document.getElementById('v77ChromeFinishModal').style.display='none'">পরে করব (Later)</button>
+  </div>
+</div>
+
+<script>
+// ===== V77: DIRECT 1-TAP CHROME JUMP + AUTO-INSTALL READY OVERLAY =====
+(function () {
+  function isAndroidV77() {
+    return /Android/i.test(navigator.userAgent || '');
+  }
+
+  function isRealChromeAndroidV77() {
+    const ua = navigator.userAgent || '';
+    return isAndroidV77() && /Chrome\/\d+/i.test(ua) && !/Edg|OPR|SamsungBrowser|UCBrowser|MiuiBrowser|VivoBrowser|HeyTapBrowser|XiaoMi|FBAN|FBAV|Instagram|WhatsApp|wv\)/i.test(ua);
+  }
+
+  // Detect if we just landed in Chrome from another browser via ?autoInstall=1
+  const urlParamsV77 = new URLSearchParams(window.location.search);
+  let _v77WantsAutoInstall = urlParamsV77.get('autoInstall') === '1';
+  if (_v77WantsAutoInstall && window.history && window.history.replaceState) {
+    try {
+      urlParamsV77.delete('autoInstall');
+      const cleanQs = urlParamsV77.toString();
+      const cleanPath = window.location.pathname + (cleanQs ? '?' + cleanQs : '') + window.location.hash;
+      window.history.replaceState({}, '', cleanPath);
+    } catch (e) {}
+  }
+
+  window.finishV77ChromeInstall = async function () {
+    const m = document.getElementById('v77ChromeFinishModal');
+    if (m) m.style.display = 'none';
+    if (typeof deferredInstallPrompt !== 'undefined' && deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          if (typeof hideAllInstallPrompts === 'function') hideAllInstallPrompts();
+          toast('📲 U.C.C Student App ইনস্টল হচ্ছে...');
+        }
+        return;
+      } catch (e) {}
+    }
+    const g = document.getElementById('v76InstallGuideModal');
+    if (g) g.style.display = 'flex';
+  };
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    if (_v77WantsAutoInstall && !(typeof isAppAlreadyInstalled === 'function' && isAppAlreadyInstalled())) {
+      _v77WantsAutoInstall = false;
+      setTimeout(() => {
+        const m = document.getElementById('v77ChromeFinishModal');
+        if (m) m.style.display = 'flex';
+      }, 250);
+    }
+  });
+
+  // Override triggerMobileAppInstall: direct jump to Chrome on non-Chrome Android browsers!
+  window.triggerMobileAppInstall = async function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    if (typeof isAppAlreadyInstalled === 'function' && isAppAlreadyInstalled()) {
+      toast('✅ অ্যাপটি আগেই মোবাইলে ইনস্টল করা আছে!');
+      return;
+    }
+
+    // 1. If native 1-tap install is ready (Chrome), trigger immediately!
+    if (typeof deferredInstallPrompt !== 'undefined' && deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          if (typeof hideAllInstallPrompts === 'function') hideAllInstallPrompts();
+          toast('📲 U.C.C Student App ইনস্টল হচ্ছে...');
+        }
+        return;
+      } catch (err) {}
+    }
+
+    // 2. If on Android non-Chrome browser (Vivo/Mi/Oppo/WhatsApp), jump DIRECTLY to Google Chrome!
+    if (isAndroidV77() && !isRealChromeAndroidV77()) {
+      toast('🌐 Google Chrome-এ খোলা হচ্ছে...');
+      const sep = window.location.href.includes('?') ? '&' : '?';
+      const targetUrl = window.location.href + sep + 'autoInstall=1';
+      const cleanTarget = targetUrl.replace(/^https?:\/\//i, '');
+      const intentUrl = `intent://${cleanTarget}#Intent;scheme=https;package=com.android.chrome;end`;
+      window.location.href = intentUrl;
+
+      // Fallback: if browser blocked intent and page is still visible after 1.8s, show visual guide
+      setTimeout(() => {
+        if (!document.hidden) {
+          const chromeBox = document.getElementById('v76ChromeIntentBox');
+          if (chromeBox) chromeBox.style.display = 'block';
+          const modal = document.getElementById('v76InstallGuideModal');
+          if (modal) modal.style.display = 'flex';
+        }
+      }, 1800);
+      return;
+    }
+
+    // 3. Fallback for iOS or if Chrome hasn't fired prompt yet
+    const chromeBox = document.getElementById('v76ChromeIntentBox');
+    if (chromeBox) chromeBox.style.display = 'none';
+    const modal = document.getElementById('v76InstallGuideModal');
+    if (modal) modal.style.display = 'flex';
   };
 })();
 </script>
