@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v81)</span>
-      <span class="side-pill">v81</span>
+      <span class="side-left">🔄 Force Refresh App (v82)</span>
+      <span class="side-pill">v82</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v81_apk_exact_name';
+    const UI_BUILD = 'ucc_student_v82_timed_guide_and_hide_in_app';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -8282,23 +8282,100 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 
-<!-- V80: DIRECT APK DOWNLOAD WITH 0-100% PROGRESS BAR + CHROME OPEN GUIDE -->
-<div id="v80ApkDownloadModal" style="display:none;position:fixed;inset:0;z-index:350;background:rgba(2,8,18,0.86);justify-content:center;align-items:center;padding:16px;">
-  <div style="width:100%;max-width:360px;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:24px;padding:22px 18px;text-align:center;box-shadow:0 22px 54px rgba(0,0,0,0.55);">
-    <img src="logo.png?v=17" alt="U.C.C" style="width:68px;height:68px;border-radius:50%;border:2.5px solid var(--accent);background:#fff;margin:0 auto 10px;display:block;" onerror="this.style.display='none'">
-    <div style="font-size:17px;font-weight:800;color:var(--accent-light);">U.C.C Student App</div>
-    <div id="v80ApkStatusText" style="font-size:12.5px;color:var(--text-2);margin:6px 0 12px;font-weight:700;">ডাউনলোড শুরু হচ্ছে...</div>
+<!-- V82: TIMED APK DOWNLOAD GUIDE (WAIT -> DOWNLOAD ANYWAY -> OPEN & INSTALL) + HIDE INSTALL IN APP -->
+<style>
+  @keyframes v82BounceUp {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes v82PulseBorder {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+    50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+  }
+  .v82-bounce-arrow {
+    display: inline-block;
+    font-size: 20px;
+    animation: v82BounceUp 0.9s ease-in-out infinite;
+  }
+  .v82-warn-box {
+    background: rgba(245, 158, 11, 0.14);
+    border: 2px solid #f59e0b;
+    border-radius: 15px;
+    padding: 13px 12px;
+    text-align: center;
+    margin-bottom: 12px;
+    animation: v82PulseBorder 1.6s infinite;
+  }
+  .v82-step-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 7px;
+    font-size: 12.5px;
+    color: var(--text);
+    line-height: 1.45;
+    text-align: left;
+  }
+  .v82-step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #059669;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+</style>
 
-    <div style="width:100%;height:12px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:8px;">
+<div id="v80ApkDownloadModal" style="display:none;position:fixed;inset:0;z-index:350;background:rgba(2,8,18,0.88);justify-content:center;align-items:center;padding:16px;">
+  <div style="width:100%;max-width:365px;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:24px;padding:22px 18px;text-align:center;box-shadow:0 22px 54px rgba(0,0,0,0.55);">
+    <img src="logo.png?v=17" alt="U.C.C" style="width:66px;height:66px;border-radius:50%;border:2.5px solid var(--accent);background:#fff;margin:0 auto 10px;display:block;" onerror="this.style.display='none'">
+    <div style="font-size:17px;font-weight:800;color:var(--accent-light);">U.C.C Student App</div>
+    <div id="v80ApkStatusText" style="font-size:13px;color:var(--text-2);margin:6px 0 12px;font-weight:700;">অ্যাপ ডাউনলোড হচ্ছে, কিছুক্ষণ অপেক্ষা করুন...</div>
+
+    <div style="width:100%;height:12px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:6px;">
       <div id="v80ApkProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#14b8a6,#059669);border-radius:99px;transition:width 0.18s ease;"></div>
     </div>
     <div id="v80ApkPctText" style="font-size:13px;font-weight:800;color:var(--accent-light);margin-bottom:12px;">0%</div>
 
-    <div id="v80ApkDoneGuide" style="display:none;background:rgba(5,150,105,0.13);border:1.5px solid #059669;border-radius:14px;padding:12px;text-align:left;margin-bottom:12px;">
-      <div style="font-size:13px;font-weight:800;color:#059669;margin-bottom:5px;">✅ ডাউনলোড কমপ্লিট!</div>
-      <div style="font-size:12.5px;color:var(--text);line-height:1.45;">
-        ১. এখন ব্রাউজারের উপরে বা নিচে আসা <strong>"Open"</strong> লেখাটায় ট্যাপ করো।<br>
-        ২. এরপর <strong>"Install"</strong> চাপলেই মোবাইলে U.C.C অ্যাপ ইনস্টল হয়ে যাবে 📲
+    <!-- STAGE 1: WAITING -->
+    <div id="v82WaitBox" style="background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:13px;padding:10px 12px;font-size:12px;color:var(--text-2);font-weight:700;margin-bottom:12px;line-height:1.45;">
+      ⏳ কিছুক্ষণ অপেক্ষা করুন... ডাউনলোড শেষ হলে পরের ধাপ নিজে থেকেই চলে আসবে।
+    </div>
+
+    <!-- STAGE 2: DOWNLOAD ANYWAY PROMPT GUIDE -->
+    <div id="v82AnywayBox" class="v82-warn-box" style="display:none;">
+      <div style="font-size:13.5px;font-weight:800;color:#d97706;margin-bottom:5px;">👇 এখানে টিপুন (Download কনফার্ম করো)</div>
+      <div style="font-size:12.5px;color:var(--text);line-height:1.45;margin-bottom:10px;">
+        পপ-আপে <strong>"Download anyway"</strong> বা <strong>"Download"</strong> এলে ওটায় ট্যাপ করো।
+      </div>
+      <button type="button" class="btn btn-accent" style="padding:9px 12px;font-size:12.5px;" onclick="showV82OpenStepNow()">
+        ✅ Download চেপেছি — পরের ধাপ দেখো
+      </button>
+    </div>
+
+    <!-- STAGE 3: OPEN & PACKAGE INSTALLER GUIDE -->
+    <div id="v80ApkDoneGuide" style="display:none;background:rgba(5,150,105,0.12);border:1.5px solid #059669;border-radius:15px;padding:13px 12px;text-align:left;margin-bottom:12px;">
+      <div style="text-align:center;margin-bottom:6px;">
+        <span class="v82-bounce-arrow">👆</span>
+        <div style="font-size:13.5px;font-weight:800;color:#059669;">ডাউনলোড কমপ্লিট! এবার Open-এ ট্যাপ করো</div>
+      </div>
+      <div class="v82-step-row">
+        <span class="v82-step-num">1</span>
+        <div>উপরে (বা নিচে) আসা <strong>"Open"</strong> লেখাটায় ট্যাপ করো।</div>
+      </div>
+      <div class="v82-step-row">
+        <span class="v82-step-num">2</span>
+        <div><strong>Package Installer / Install</strong> অপশন এলে <strong>"Install"</strong> চাপো।</div>
+      </div>
+      <div class="v82-step-row">
+        <span class="v82-step-num">3</span>
+        <div>প্রথমবার হলে <strong>"Allow from this source"</strong> অন করে ফিরে এসে <strong>"Install"</strong> দাও 📲</div>
       </div>
     </div>
 
@@ -8309,12 +8386,88 @@ document.addEventListener('DOMContentLoaded', function () {
 </div>
 
 <script>
-// ===== V80: DIRECT APK DOWNLOAD ENGINE (./ucc-student.apk) WITH LIVE PROGRESS BAR =====
+// ===== V82: APK WEBVIEW/APP INSTALL-HIDE + TIMED STEP-BY-STEP DOWNLOAD GUIDE =====
 (function () {
   const APK_FILE_URL = './students%20portal%20(3).apk';
   const APK_SAVE_NAME = 'UCC_Student_App.apk';
+  let _v82StageTimer = null;
 
+  // 1. Detect if running inside Installed APK (WebView / TWA / Standalone PWA)
+  function isRunningInsideInstalledAppV82() {
+    const ua = navigator.userAgent || '';
+    const isSocialInApp = /FBAN|FBAV|Instagram|WhatsApp|Line|Twitter|Snapchat/i.test(ua);
+    const isWebView = /Android/i.test(ua) && !isSocialInApp && (
+      /;\s*wv\)/i.test(ua) ||
+      /\bVersion\/\d+\.\d+\b/i.test(ua) ||
+      /WebView/i.test(ua) ||
+      typeof window.Android !== 'undefined' ||
+      typeof window.ReactNativeWebView !== 'undefined' ||
+      typeof window.Capacitor !== 'undefined' ||
+      typeof window.cordova !== 'undefined'
+    );
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.navigator.standalone === true ||
+      document.referrer.includes('android-app://');
+    return isStandalone || isWebView;
+  }
+
+  // Override global isAppAlreadyInstalled so APK WebView is always recognized as installed
+  window.isAppAlreadyInstalled = isRunningInsideInstalledAppV82;
+
+  function hideInstallOptionsInsideAppV82() {
+    const insideApp = isRunningInsideInstalledAppV82();
+    const loginEl = document.getElementById('loginScreen');
+    const isLoggedIn = !!(typeof stAuth !== 'undefined' && stAuth && loginEl && loginEl.style.display === 'none');
+
+    // Inside installed APK/PWA: hide ALL install buttons everywhere (login, sidebar, bottom bar)
+    if (insideApp) {
+      if (typeof hideAllInstallPrompts === 'function') hideAllInstallPrompts();
+      const bar = document.getElementById('pwaInstallBar');
+      if (bar) { bar.classList.remove('show'); bar.style.display = 'none'; }
+      document.body.classList.remove('has-install-bar');
+      const sideBtn = document.getElementById('sideInstallAppBtn');
+      if (sideBtn) sideBtn.style.display = 'none';
+      const loginWrap = document.getElementById('loginInstallWrap');
+      if (loginWrap) loginWrap.style.display = 'none';
+      return;
+    }
+
+    // Even in browser: once logged in & inside the dashboard, hide floating bottom bar & sidebar install clutter
+    if (isLoggedIn) {
+      const bar = document.getElementById('pwaInstallBar');
+      if (bar) { bar.classList.remove('show'); bar.style.display = 'none'; }
+      document.body.classList.remove('has-install-bar');
+      const sideBtn = document.getElementById('sideInstallAppBtn');
+      if (sideBtn) sideBtn.style.display = 'none';
+    }
+  }
+
+  // Override showBottomInstallBar so it NEVER shows inside the installed app or after login
+  const _origShowBarV82 = window.showBottomInstallBar;
+  window.showBottomInstallBar = function () {
+    const loginEl = document.getElementById('loginScreen');
+    const isLoggedIn = !!(typeof stAuth !== 'undefined' && stAuth && loginEl && loginEl.style.display === 'none');
+    if (isRunningInsideInstalledAppV82() || isLoggedIn) {
+      hideInstallOptionsInsideAppV82();
+      return;
+    }
+    if (typeof _origShowBarV82 === 'function') _origShowBarV82();
+  };
+
+  // Hook renderAllStudentUI & page load to enforce hiding install options inside app/dashboard
+  const _origRenderAllV82 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV82 === 'function') _origRenderAllV82();
+    hideInstallOptionsInsideAppV82();
+  };
+  document.addEventListener('DOMContentLoaded', hideInstallOptionsInsideAppV82);
+  window.addEventListener('load', () => setTimeout(hideInstallOptionsInsideAppV82, 700));
+  hideInstallOptionsInsideAppV82();
+
+  // 2. Timed Step-by-Step APK Download Modal
   window.closeV80ApkModal = function () {
+    if (_v82StageTimer) { clearTimeout(_v82StageTimer); _v82StageTimer = null; }
     const m = document.getElementById('v80ApkDownloadModal');
     if (m) m.style.display = 'none';
   };
@@ -8326,6 +8479,33 @@ document.addEventListener('DOMContentLoaded', function () {
     if (bar) bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
     if (txt) txt.textContent = Math.round(Math.min(100, Math.max(0, pct))) + '%';
     if (st && statusMsg) st.textContent = statusMsg;
+  }
+
+  window.showV82OpenStepNow = function () {
+    if (_v82StageTimer) { clearTimeout(_v82StageTimer); _v82StageTimer = null; }
+    const waitBox = document.getElementById('v82WaitBox');
+    const anywayBox = document.getElementById('v82AnywayBox');
+    const doneGuide = document.getElementById('v80ApkDoneGuide');
+    if (waitBox) waitBox.style.display = 'none';
+    if (anywayBox) anywayBox.style.display = 'none';
+    if (doneGuide) doneGuide.style.display = 'block';
+    setV80Progress(100, 'ডাউনলোড শেষ! এবার Open-এ ট্যাপ করো 👆');
+  };
+
+  function enterV82PostDownloadFlow() {
+    const waitBox = document.getElementById('v82WaitBox');
+    const anywayBox = document.getElementById('v82AnywayBox');
+    const doneGuide = document.getElementById('v80ApkDoneGuide');
+    if (waitBox) waitBox.style.display = 'none';
+    if (doneGuide) doneGuide.style.display = 'none';
+    if (anywayBox) anywayBox.style.display = 'block';
+    setV80Progress(100, 'নিচের Download anyway / Download চাপো 👇');
+
+    if (_v82StageTimer) clearTimeout(_v82StageTimer);
+    // Auto-switch to Open & Install steps after 3.2 seconds when Chrome finishes saving
+    _v82StageTimer = setTimeout(() => {
+      window.showV82OpenStepNow();
+    }, 3200);
   }
 
   function triggerBlobDownloadV80(blob) {
@@ -8340,12 +8520,19 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   window.startDirectApkDownloadV80 = async function () {
+    if (_v82StageTimer) { clearTimeout(_v82StageTimer); _v82StageTimer = null; }
     const modal = document.getElementById('v80ApkDownloadModal');
+    const waitBox = document.getElementById('v82WaitBox');
+    const anywayBox = document.getElementById('v82AnywayBox');
     const doneGuide = document.getElementById('v80ApkDoneGuide');
     const errBox = document.getElementById('v80ApkErrBox');
+
+    if (waitBox) waitBox.style.display = 'block';
+    if (anywayBox) anywayBox.style.display = 'none';
     if (doneGuide) doneGuide.style.display = 'none';
     if (errBox) errBox.style.display = 'none';
-    setV80Progress(5, 'অ্যাপ ডাউনলোড হচ্ছে...');
+
+    setV80Progress(5, 'অ্যাপ ডাউনলোড হচ্ছে, কিছুক্ষণ অপেক্ষা করুন...');
     if (modal) modal.style.display = 'flex';
 
     try {
@@ -8366,50 +8553,47 @@ document.addEventListener('DOMContentLoaded', function () {
           received += value.length;
           if (contentLength > 0) {
             const pct = Math.min(99, Math.round((received / contentLength) * 100));
-            setV80Progress(pct, 'অ্যাপ ডাউনলোড হচ্ছে...');
+            setV80Progress(pct, 'অ্যাপ ডাউনলোড হচ্ছে, কিছুক্ষণ অপেক্ষা করুন...');
           } else {
             const fakePct = Math.min(95, 10 + Math.round(received / 40000));
-            setV80Progress(fakePct, 'অ্যাপ ডাউনলোড হচ্ছে...');
+            setV80Progress(fakePct, 'অ্যাপ ডাউনলোড হচ্ছে, কিছুক্ষণ অপেক্ষা করুন...');
           }
         }
         const blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
-        setV80Progress(100, 'ডাউনলোড সম্পূর্ণ হয়েছে ✅');
         triggerBlobDownloadV80(blob);
       } else {
-        setV80Progress(60, 'অ্যাপ ডাউনলোড হচ্ছে...');
+        setV80Progress(60, 'অ্যাপ ডাউনলোড হচ্ছে, কিছুক্ষণ অপেক্ষা করুন...');
         const blob = await res.blob();
-        setV80Progress(100, 'ডাউনলোড সম্পূর্ণ হয়েছে ✅');
         triggerBlobDownloadV80(blob);
       }
 
-      if (doneGuide) doneGuide.style.display = 'block';
+      enterV82PostDownloadFlow();
     } catch (err) {
+      if (waitBox) waitBox.style.display = 'none';
       if (err && err.message === 'APK_NOT_FOUND') {
         setV80Progress(0, 'APK ফাইল পাওয়া যায়নি');
         if (errBox) {
-          errBox.textContent = 'GitHub-এ এখনো students portal (3).apk ফাইলটি আপলোড করা হয়নি। ফাইলটি আপলোড করলেই ১ ক্লিকে ডাউনলোড হবে।';
+          errBox.textContent = 'GitHub-এ এখনো students portal (3).apk ফাইলটি আপলোড করা হয়নি। ফাইলটি আপলোড করলেই 1 ক্লিকে ডাউনলোড হবে।';
           errBox.style.display = 'block';
         }
       } else {
-        // Direct link fallback
         const a = document.createElement('a');
         a.href = APK_FILE_URL;
         a.download = APK_SAVE_NAME;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setV80Progress(100, 'ডাউনলোড শুরু হয়েছে ✅');
-        if (doneGuide) doneGuide.style.display = 'block';
+        enterV82PostDownloadFlow();
       }
     }
   };
 
-  // Override triggerMobileAppInstall: On Android, start direct APK download with progress bar!
+  // Override triggerMobileAppInstall
   const _origTriggerV80 = window.triggerMobileAppInstall;
   window.triggerMobileAppInstall = async function () {
     if (typeof closeSidebar === 'function') closeSidebar();
-    if (typeof isAppAlreadyInstalled === 'function' && isAppAlreadyInstalled()) {
-      toast('✅ অ্যাপটি আগেই মোবাইলে ইনস্টল করা আছে!');
+    if (isRunningInsideInstalledAppV82()) {
+      hideInstallOptionsInsideAppV82();
       return;
     }
     if (/Android/i.test(navigator.userAgent || '')) {
