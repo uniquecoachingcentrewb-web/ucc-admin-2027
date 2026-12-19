@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v72)</span>
-      <span class="side-pill">v72</span>
+      <span class="side-left">🔄 Force Refresh App (v73)</span>
+      <span class="side-pill">v73</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v72_premium_widescreen_pdf_thumbs';
+    const UI_BUILD = 'ucc_student_v73_clean_reused_id_history';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7545,6 +7545,53 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       </div>`;
     }).join('') + `</div>`;
+  };
+})();
+</script>
+
+
+<script>
+// ===== V73: FILTER OUT OLD DELETED STUDENT'S PAYMENTS & REQUESTS ON REUSED ID =====
+(function () {
+  function sanitizeStPaymentsV73(data) {
+    if (!data || !data.student) return data;
+    const s = data.student;
+    const adm = String(s.admissionDate || '').trim();
+    const myName = String(s.name || '').trim().toLowerCase();
+
+    const isBelongsToCurrentStudent = (rec) => {
+      if (!rec) return false;
+      const rName = String(rec.studentName || '').trim().toLowerCase();
+      if (rName && myName && rName !== myName) return false;
+      const rDate = String(rec.date || '').trim();
+      if (adm.length >= 10 && rDate.length >= 10 && rDate.slice(0, 10) < adm.slice(0, 10)) {
+        return false;
+      }
+      return true;
+    };
+
+    if (Array.isArray(data.payments)) {
+      data.payments = data.payments.filter(isBelongsToCurrentStudent);
+    }
+    if (Array.isArray(data.requests)) {
+      data.requests = data.requests.filter(isBelongsToCurrentStudent);
+    }
+    return data;
+  }
+
+  // Sanitize cached data immediately
+  if (typeof stData !== 'undefined' && stData && stData.student) {
+    sanitizeStPaymentsV73(stData);
+    try { localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData)); } catch (e) {}
+  }
+
+  // Always sanitize before rendering Student UI
+  const _origRenderAllV73 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof stData !== 'undefined' && stData && stData.student) {
+      sanitizeStPaymentsV73(stData);
+    }
+    if (typeof _origRenderAllV73 === 'function') _origRenderAllV73();
   };
 })();
 </script>
