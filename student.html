@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v71)</span>
-      <span class="side-pill">v71</span>
+      <span class="side-left">🔄 Force Refresh App (v72)</span>
+      <span class="side-pill">v72</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v71_adaptive_ott_theme';
+    const UI_BUILD = 'ucc_student_v72_premium_widescreen_pdf_thumbs';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7213,6 +7213,338 @@ document.addEventListener('DOMContentLoaded', function () {
       const topBg = getComputedStyle(document.documentElement).getPropertyValue('--dash-hero-top').trim() || '#0f766e';
       meta.setAttribute('content', topBg);
     }
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V72: ULTRA-PREMIUM WIDESCREEN OTT VIDEOS + BIG THUMBNAIL PDF CARDS ===== */
+  /* 1. Premium 16:9 Hero Banner (Zero cropping of YouTube/Custom Thumbnails!) */
+  body.v64-ott-mode .v63-hero-wrap {
+    height: auto !important;
+    aspect-ratio: 16 / 10 !important;
+    min-height: 230px !important;
+    max-height: 310px !important;
+    border-radius: 0 0 28px 28px !important;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22) !important;
+    border-bottom: 2px solid var(--accent-border) !important;
+  }
+  .v63-hero-bg {
+    filter: brightness(0.92) contrast(1.03) !important;
+  }
+  .v63-hero-grad {
+    background: linear-gradient(180deg, rgba(6, 17, 33, 0.10) 0%, rgba(6, 17, 33, 0.22) 48%, rgba(6, 17, 33, 0.94) 100%) !important;
+  }
+  .v63-hero-title {
+    font-size: 19px !important;
+    letter-spacing: -0.2px !important;
+  }
+  .v63-play-big {
+    background: var(--accent-grad) !important;
+    color: var(--accent-text) !important;
+    border: 2px solid rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  /* 2. Premium Widescreen 16:9 Video Cards (Like Hotstar / PW / Netflix) */
+  .v72-vid-strip {
+    display: flex;
+    gap: 13px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .v72-vid-strip::-webkit-scrollbar { display: none; }
+  .v72-vid-card {
+    width: 248px;
+    flex-shrink: 0;
+    scroll-snap-align: start;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+    cursor: pointer;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .v72-vid-card:active {
+    transform: scale(0.96);
+    border-color: var(--accent);
+  }
+  .v72-vid-card.playing {
+    border: 2px solid var(--accent);
+    box-shadow: 0 12px 28px var(--accent-soft);
+  }
+  .v72-thumb-169 {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    overflow: hidden;
+  }
+  .v72-thumb-169 img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .v72-thumb-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 17, 33, 0.05) 45%, rgba(6, 17, 33, 0.65) 100%);
+  }
+  .v72-play-pill {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    z-index: 2;
+  }
+  .v72-badge-top {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 8px;
+    letter-spacing: 0.4px;
+    z-index: 2;
+    backdrop-filter: blur(6px);
+  }
+  .v72-badge-live { background: #e11d48; color: #ffffff; }
+  .v72-badge-chap { background: rgba(6, 17, 33, 0.78); color: #fde047; border: 1px solid rgba(253, 224, 71, 0.4); }
+  .v72-card-body {
+    padding: 11px 12px 12px;
+  }
+  .v72-card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 35px;
+  }
+  .v72-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* 3. Premium Big Thumbnail PDF Cards */
+  .v72-pdf-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .v72-pdf-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .v72-pdf-card:active {
+    transform: scale(0.98);
+    border-color: var(--accent);
+  }
+  .v72-pdf-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: linear-gradient(135deg, #0f766e 0%, #0b2545 60%, #1e1b4b 100%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+  }
+  .v72-pdf-cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .v72-pdf-cover-grad {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 17, 33, 0.12) 0%, rgba(6, 17, 33, 0.72) 100%);
+  }
+  .v72-pdf-body {
+    padding: 13px 14px 14px;
+  }
+</style>
+
+<script>
+// ===== V72: ULTRA-PREMIUM WIDESCREEN VIDEO CARDS + CUSTOM THUMBNAIL PDF CARDS =====
+(function () {
+  const META_TAG_V72 = '[V52_HUB_META]';
+
+  function getV72Meta() {
+    const noticesArr = (stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(META_TAG_V72));
+    if (!srv.length) return { itemEdits: {} };
+    try {
+      return JSON.parse(srv[srv.length - 1].message || '{}') || { itemEdits: {} };
+    } catch (e) {
+      return { itemEdits: {} };
+    }
+  }
+
+  function getBestThumbV72(c, meta) {
+    const ed = (meta && meta.itemEdits && meta.itemEdits[c.id]) || {};
+    if (ed.thumb) return ed.thumb;
+    if (c.thumb) return c.thumb;
+    const m = String(c.link || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
+  }
+
+  function isLiveV72(c) {
+    const tLow = String(c && c.type || '').toLowerCase();
+    const lnk = String(c && c.link || '').toLowerCase();
+    return tLow.includes('live') && !c.driveFileId && !lnk.includes('drive.google.com');
+  }
+
+  // Upgrade Video OTT rows to 16:9 widescreen premium cards (with custom thumbnail support!)
+  const _origRenderStudyV72 = window.renderStudyContentList;
+  window.renderStudyContentList = function (containerId, list, isLocked, emptyMsg) {
+    if (containerId !== 'videoListContainer' || activeSubjectFolder) {
+      if (typeof _origRenderStudyV72 === 'function') return _origRenderStudyV72(containerId, list, isLocked, emptyMsg);
+      return;
+    }
+    if (typeof _origRenderStudyV72 === 'function') _origRenderStudyV72(containerId, list, isLocked, emptyMsg);
+
+    const shell = document.querySelector('#videoListContainer .v63-ott-shell');
+    if (!shell) return;
+    const items = Array.isArray(list) ? list : [];
+    if (!items.length) return;
+    const meta = getV72Meta();
+
+    // Update hero banner to also use custom thumbnail if set
+    const heroImg = shell.querySelector('.v63-hero-bg');
+    if (heroImg && items.length) {
+      const latest = items.slice().reverse()[0];
+      const customHero = getBestThumbV72(latest, meta);
+      if (customHero && heroImg.tagName === 'IMG') heroImg.src = customHero;
+    }
+
+    // Replace narrow portrait rows with sleek 16:9 widescreen premium cards
+    const subGroups = {};
+    items.slice().reverse().forEach(it => {
+      const sub = String(it.subject || 'General').trim();
+      if (!subGroups[sub]) subGroups[sub] = [];
+      subGroups[sub].push(it);
+    });
+    const subKeys = Object.keys(subGroups);
+
+    const rowsHtml = subKeys.map(sub => {
+      const vids = subGroups[sub];
+      const safeSub = sub.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `
+      <div class="v63-row-sec">
+        <div class="v63-row-head">
+          <div class="v63-row-title">${sub}</div>
+          <button type="button" class="v63-row-more" onclick="selectSubjectFolder('${safeSub}')">See All (${vids.length}) ›</button>
+        </div>
+        <div class="v72-vid-strip">
+          ${vids.map(c => {
+            const thumb = getBestThumbV72(c, meta);
+            const liveFlag = isLiveV72(c);
+            const isPlaying = activeVideoId === c.id;
+            return `
+            <div class="v72-vid-card ${isPlaying ? 'playing' : ''}" onclick="openInAppVideoClass('${c.id}')">
+              <div class="v72-thumb-169">
+                ${thumb ? `<img src="${thumb}" alt="Class" loading="lazy">` : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:38px;color:#fff;">🎬</div>'}
+                <div class="v72-thumb-scrim"></div>
+                <span class="v72-badge-top ${liveFlag ? 'v72-badge-live' : 'v72-badge-chap'}">${isPlaying ? '▶ PLAYING' : (liveFlag ? '● LIVE' : (c.chapter || 'CLASS').slice(0, 14))}</span>
+                <div class="v72-play-pill">${isPlaying ? '❚❚' : '▶'}</div>
+              </div>
+              <div class="v72-card-body">
+                <div class="v72-card-title">${c.title}</div>
+                <div class="v72-card-meta">
+                  <span>${c.chapter || 'General'}</span>
+                  <span>${c.date || ''}</span>
+                </div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('');
+
+    const heroSlot = shell.querySelector('#v63HeroSlot');
+    const heroHtml = heroSlot ? heroSlot.outerHTML : '<div id="v63HeroSlot"></div>';
+    shell.innerHTML = heroHtml + rowsHtml;
+  };
+
+  // Upgrade PDF Notes to Big Premium Thumbnail Cards!
+  const _origRenderAllV72 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV72 === 'function') _origRenderAllV72();
+    const pdfBox = document.getElementById('pdfListContainer');
+    if (!pdfBox || !stData || !stData.student) return;
+    const s = stData.student;
+    const allContent = stData.classesContent || [];
+    const classPdfs = (typeof getStudentClassFilteredItems === 'function')
+      ? getStudentClassFilteredItems(allContent, ['PDF'])
+      : allContent.filter(c => c.type === 'PDF');
+
+    if (!classPdfs.length) return;
+    const meta = getV72Meta();
+
+    pdfBox.innerHTML = `<div class="v72-pdf-grid">` + classPdfs.slice().reverse().map(c => {
+      const locked = (typeof isItemPremiumLocked === 'function') ? isItemPremiumLocked(c, s) : false;
+      const thumb = getBestThumbV72(c, meta);
+      return `
+      <div class="v72-pdf-card">
+        <div class="v72-pdf-cover">
+          ${thumb
+            ? `<img src="${thumb}" alt="PDF Cover" loading="lazy"><div class="v72-pdf-cover-grad"></div>`
+            : `<div style="font-size:44px;line-height:1;margin-bottom:6px;position:relative;z-index:2;">📄</div>
+               <div style="font-size:13px;font-weight:800;color:#fde047;letter-spacing:0.6px;position:relative;z-index:2;">${String(c.subject || 'PDF NOTES').toUpperCase()}</div>
+               <div style="font-size:11.5px;color:#e2e8f0;margin-top:3px;position:relative;z-index:2;">${c.chapter || 'Study Material'}</div>`
+          }
+          <span class="v72-badge-top v72-badge-chap">${c.subject || 'PDF'}</span>
+          <span style="position:absolute;top:9px;right:9px;z-index:2;font-size:9.5px;font-weight:800;padding:3px 8px;border-radius:8px;background:${locked ? '#dc2626' : '#059669'};color:#fff;">${locked ? '🔒 PREMIUM' : 'PDF NOTE'}</span>
+        </div>
+        <div class="v72-pdf-body">
+          <div style="font-size:15.5px;font-weight:800;color:var(--text);line-height:1.3;">${c.title}</div>
+          <div style="font-size:12px;color:var(--muted);font-weight:600;margin-top:4px;">📂 ${c.chapter || 'General'} • ${c.date || '2027'}</div>
+          <div style="margin-top:11px;">
+            ${locked
+              ? `<button type="button" class="btn btn-accent" style="background:var(--danger-soft);color:var(--danger);padding:10.5px;font-size:13px;" onclick="openPage('fees')">🔒 Unlock to Open PDF</button>`
+              : `<a href="${c.link}" target="_blank" class="btn btn-accent" style="padding:10.5px;font-size:13px;text-decoration:none;">📥 Open / Download PDF</a>`
+            }
+          </div>
+        </div>
+      </div>`;
+    }).join('') + `</div>`;
   };
 })();
 </script>
