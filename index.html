@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v115)</span>
-      <span class="side-pill">v115</span>
+      <span class="side-left">🔄 Force Refresh App (v117)</span>
+      <span class="side-pill">v117</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1510,9 +1510,11 @@
       <div class="form-group"><label>Address</label><input type="text" id="saEdAddr"></div>
       <div style="font-size:11.5px;font-weight:800;color:var(--accent-light);margin:6px 0;">2027 Monthly Fees Edit (0 বা খালি করলে Unpaid হবে):</div>
       <div id="saEdMonthsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;"></div>
-      <div class="row-2">
-        <button type="button" id="saSaveStBtn" class="btn btn-accent" style="padding:10px;font-size:12.5px;" onclick="superSaveStudentFull()">💾 Save to Sheet</button>
-        <button type="button" id="saDelStBtn" class="btn btn-red" style="padding:10px;font-size:12.5px;" onclick="superDeleteStudentFull()">🗑️ Delete Student</button>
+      <button type="button" id="saSaveStBtn" class="btn btn-accent" style="padding:10px;font-size:12.5px;margin-bottom:8px;" onclick="superSaveStudentFull()">💾 Save Changes to Sheet</button>
+      <div style="font-size:11px;font-weight:800;color:var(--text-2);margin:4px 0 6px;">অ্যাকাউন্ট বন্ধ / ডিলিট করার দুটি অপশন:</div>
+      <div class="row-2" style="gap:7px;">
+        <button type="button" id="saFreezeStBtnV116" class="btn" style="padding:9.5px 6px;font-size:11.5px;background:rgba(245,158,11,0.14);border-color:#d97706;color:#d97706;" onclick="toggleStudentFreezeV116()">⏸️ Pause (হিসাব থাকবে)</button>
+        <button type="button" id="saDelStBtn" class="btn btn-red" style="padding:9.5px 6px;font-size:11.5px;" onclick="superDeleteStudentFullV116()">🗑️ Full Delete (টাকা মাইনাস)</button>
       </div>
     </div>
     <div style="text-align:center;margin-top:14px;">
@@ -1836,7 +1838,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v115_student_login_share';
+    const UI_BUILD = 'ucc_teacher_v117_auto_absent_excl_thu';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -19796,6 +19798,237 @@ window.getRealNoticesList = function () {
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     if (typeof toast === 'function') toast('📤 Student Login Link শেয়ারের জন্য খুলছে...');
+  };
+})();
+</script>
+
+
+<script>
+// ===== V116: 2-OPTION STUDENT ARCHIVE/PAUSE (KEEP HISAB, LOCK CLASSES) & FULL DELETE (MINUS FROM MAIN HISAB) =====
+(function () {
+  const FROZEN_TAG_V116 = '[ST_FROZEN_V74]';
+
+  window.getFrozenStudentsSetV116 = function () {
+    const set = new Set();
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_frozen_students_v116') || '[]');
+      if (Array.isArray(loc)) loc.forEach(id => set.add(String(id).toUpperCase()));
+    } catch (e) {}
+    const srv = (notices || []).filter(n => n && String(n.title || '').startsWith(FROZEN_TAG_V116));
+    if (srv.length) {
+      try {
+        const arr = JSON.parse(srv[srv.length - 1].message || '[]');
+        if (Array.isArray(arr)) {
+          set.clear();
+          arr.forEach(id => set.add(String(id).toUpperCase()));
+          localStorage.setItem('ucc_frozen_students_v116', JSON.stringify(Array.from(set)));
+        }
+      } catch (e) {}
+    }
+    return set;
+  };
+
+  async function saveFrozenStudentsSetV116(setObj) {
+    const arr = Array.from(setObj);
+    localStorage.setItem('ucc_frozen_students_v116', JSON.stringify(arr));
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'addNotice',
+            targetClass: 'ALL',
+            title: FROZEN_TAG_V116,
+            message: JSON.stringify(arr),
+            link: ''
+          })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+      } catch (e) {}
+    }
+  }
+
+  function updateFreezeBtnUiV116(sid) {
+    const btn = document.getElementById('saFreezeStBtnV116');
+    if (!btn || !sid) return;
+    const isFrz = window.getFrozenStudentsSetV116().has(String(sid).toUpperCase());
+    if (isFrz) {
+      btn.textContent = '▶️ Unpause (চালু করো)';
+      btn.style.background = 'rgba(5,150,105,0.14)';
+      btn.style.borderColor = '#059669';
+      btn.style.color = '#059669';
+    } else {
+      btn.textContent = '⏸️ Pause (হিসাব থাকবে)';
+      btn.style.background = 'rgba(245,158,11,0.14)';
+      btn.style.borderColor = '#d97706';
+      btn.style.color = '#d97706';
+    }
+  }
+
+  const _origOpenProfV116 = window.openProfile;
+  window.openProfile = function (id, keepReceipt = false) {
+    if (typeof _origOpenProfV116 === 'function') _origOpenProfV116(id, keepReceipt);
+    updateFreezeBtnUiV116(id);
+  };
+
+  // Option 1: Pause / Archive Student (Money stays in Main Hisab, Student can ONLY see Receipts/Hisab, NO videos/notes/updates)
+  window.toggleStudentFreezeV116 = async function () {
+    if (!isSuperEditMode() || !activeStudentId) return;
+    const s = students.find(x => x.id === activeStudentId);
+    if (!s) return;
+    const sidU = String(s.id).toUpperCase();
+    const fSet = window.getFrozenStudentsSetV116();
+    const isCurrentlyFrozen = fSet.has(sidU);
+
+    if (isCurrentlyFrozen) {
+      if (!confirm(`${s.name} (${sidU})-এর অ্যাকাউন্ট আবার চালু (Active) করবেন?\n\nচালু করলে ও আবার ভিডিও, নোটস ও নোটিশ দেখতে পাবে।`)) return;
+      fSet.delete(sidU);
+      await saveFrozenStudentsSetV116(fSet);
+      updateFreezeBtnUiV116(sidU);
+      renderAll(true);
+      toast(`✅ ${s.name}-এর অ্যাকাউন্ট আবার চালু করা হয়েছে!`);
+    } else {
+      if (!confirm(`⏸️ Pause / Complete Account কনফার্ম করুন:\n\nStudent: ${s.name} (${sidU})\n\n• ওর সমস্ত পেমেন্ট ও মেইন হিসাবের টাকা সুরক্ষিত থাকবে।\n• স্টুডেন্ট অ্যাপে ও শুধু নিজের ফি রসিদ ও হিসাব দেখতে পাবে।\n• কোনো ভিডিও, PDF নোটস, মক টেস্ট বা নতুন আপডেট দেখতে পারবে না।`)) return;
+      fSet.add(sidU);
+      await saveFrozenStudentsSetV116(fSet);
+      updateFreezeBtnUiV116(sidU);
+      renderAll(true);
+      toast(`⏸️ ${s.name}-এর ক্লাস/নোটস বন্ধ করা হয়েছে (হিসাব সুরক্ষিত আছে)!`);
+    }
+  };
+
+  // Option 2: Full Permanent Delete (Removes Student + ALL Payments/Attendance/Requests + Minuses from Main Collection Hisab!)
+  window.superDeleteStudentFullV116 = async function () {
+    if (!isSuperEditMode() || !activeStudentId) return;
+    const s = students.find(x => x.id === activeStudentId);
+    if (!s) return;
+    const delId = String(s.id).toUpperCase();
+
+    const stPayments = (paymentLog || []).filter(p => String(p.studentId || '').toUpperCase() === delId);
+    const totalPaidToMinus = stPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+    const ok1 = confirm(
+      `⚠️ FULL DELETE WARNING!\n\n` +
+      `Student: ${s.name} (${delId})\n` +
+      `মোট পেমেন্ট ডিলিট হবে: ${stPayments.length}টি (₹${totalPaidToMinus})\n\n` +
+      `• স্টুডেন্টের প্রোফাইল, সমস্ত পেমেন্ট, হাজিরা ও রিকোয়েস্ট পুরোপুরি মুছে যাবে।\n` +
+      `• মেইন কালেকশন হিসাব থেকেও ₹${totalPaidToMinus} মাইনাস হয়ে যাবে!\n\n` +
+      `আপনি কি সত্যিই পুরো ডিলিট করতে চান?`
+    );
+    if (!ok1) return;
+
+    // 1. Remove from local arrays immediately
+    students = students.filter(x => String(x.id || '').toUpperCase() !== delId);
+    paymentLog = (paymentLog || []).filter(p => String(p.studentId || '').toUpperCase() !== delId);
+    onlineRequests = (onlineRequests || []).filter(r => String(r.studentId || '').toUpperCase() !== delId);
+    attendance = (attendance || []).filter(a => String(a.studentId || '').toUpperCase() !== delId);
+    absentLog = (absentLog || []).filter(a => String(a.studentId || '').toUpperCase() !== delId);
+
+    // Deduct from Super Admin Totals immediately
+    if (totalPaidToMinus > 0 && typeof saTotals !== 'undefined') {
+      saTotals.col = Math.max(0, (Number(saTotals.col) || 0) - totalPaidToMinus);
+      saTotals.net = saTotals.col - (Number(saTotals.sal) || 0);
+      localStorage.setItem('ucc_sa_totals', JSON.stringify(saTotals));
+    }
+
+    // Also remove from frozen list if present
+    const fSet = window.getFrozenStudentsSetV116();
+    if (fSet.has(delId)) {
+      fSet.delete(delId);
+      localStorage.setItem('ucc_frozen_students_v116', JSON.stringify(Array.from(fSet)));
+    }
+
+    saveLocal();
+    closeProfile();
+    renderAll();
+    toast(`🗑️ ${s.name} (${delId}) ও ₹${totalPaidToMinus} হিসাব থেকে পুরোপুরি ডিলিট হচ্ছে...`);
+
+    // 2. Delete payments & student from Google Sheet
+    if (navigator.onLine) {
+      try {
+        for (const p of stPayments) {
+          await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'superDeletePayment',
+              receiptNo: p.receiptNo || '',
+              studentId: p.studentId,
+              month: p.month,
+              amount: p.amount,
+              date: p.date
+            })
+          }).catch(() => {});
+        }
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'superDeleteStudent', studentId: delId })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') applyServerPayload(data, true);
+        toast(`✅ ${delId} এবং ₹${totalPaidToMinus} মেইন হিসাব থেকে পুরোপুরি ডিলিট হয়েছে!`);
+      } catch (err) {
+        toast('Locally deleted! ইন্টারনেট এলে Sync করুন।');
+      }
+    }
+  };
+
+  // Show a small ⏸️ PAUSED badge next to paused students in the Classes list
+  const _origRowHtmlV116 = window.studentRowHtml;
+  window.studentRowHtml = function (s) {
+    let html = typeof _origRowHtmlV116 === 'function' ? _origRowHtmlV116(s) : '';
+    if (s && window.getFrozenStudentsSetV116().has(String(s.id || '').toUpperCase())) {
+      html = html.replace('<div class="st-name">', '<div class="st-name"><span style="font-size:10px;background:#fef3c7;color:#b45309;padding:1px 6px;border-radius:6px;margin-right:5px;border:1px solid #f59e0b;">⏸️ PAUSED</span>');
+    }
+    return html;
+  };
+})();
+</script>
+
+
+<script>
+// ===== V117: AUTO ABSENT COUNTER (EXCLUDING EVERY THURSDAY WEEKLY OFF) =====
+(function () {
+  window.countWorkingDaysExclThuV117 = function (admIso) {
+    if (!admIso || String(admIso).length < 10) return 0;
+    const adm = new Date(String(admIso).slice(0, 10) + 'T00:00:00');
+    if (isNaN(adm.getTime())) return 0;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (adm > today) return 0;
+    let count = 0;
+    const cur = new Date(adm.getTime());
+    while (cur <= today) {
+      if (cur.getDay() !== 4) { // 4 = Thursday (বৃহস্পতিবার বন্ধ)
+        count++;
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  };
+
+  const _origOpenProfV117 = window.openProfile;
+  window.openProfile = function (id, keepReceipt = false) {
+    if (typeof _origOpenProfV117 === 'function') _origOpenProfV117(id, keepReceipt);
+    const s = (students || []).find(x => x.id === id);
+    if (!s) return;
+    const adm = String(s.admissionDate || '').trim();
+    const presentSet = new Set(
+      (attendance || [])
+        .filter(a => a && String(a.studentId || '').toUpperCase() === String(s.id || '').toUpperCase() && (!adm || String(a.date || '') >= adm))
+        .map(a => a.date)
+    );
+    const presentDays = presentSet.size;
+    const workingDays = window.countWorkingDaysExclThuV117(adm);
+    const absentDays = Math.max(0, workingDays - presentDays);
+
+    const pPresEl = document.getElementById('pPresent');
+    const pAbsEl = document.getElementById('pAbsent');
+    if (pPresEl) pPresEl.textContent = presentDays;
+    if (pAbsEl) pAbsEl.textContent = absentDays;
   };
 })();
 </script>
