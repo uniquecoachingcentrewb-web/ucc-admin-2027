@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v70)</span>
-      <span class="side-pill">v70</span>
+      <span class="side-left">🔄 Force Refresh App (v71)</span>
+      <span class="side-pill">v71</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v70_true_fullscreen';
+    const UI_BUILD = 'ucc_student_v71_adaptive_ott_theme';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7094,6 +7094,126 @@ document.addEventListener('DOMContentLoaded', function () {
       syncFsStateV70(false);
     }
   });
+})();
+</script>
+
+
+<style>
+  /* ===== V71: THEME-ADAPTIVE PREMIUM OTT VIDEO PAGE (DAY & NIGHT FRIENDLY) ===== */
+  body.v64-ott-mode {
+    background: var(--bg-page) fixed !important;
+    background-color: var(--bg-solid) !important;
+    color: var(--text) !important;
+  }
+  body.v64-ott-mode header.app-topbar {
+    background: var(--dash-hero-top, var(--bg-header)) !important;
+    color: var(--dash-hero-fg, #ffffff) !important;
+    border-bottom: 1px solid var(--accent-border) !important;
+  }
+  body.v64-ott-mode .v63-ott-shell {
+    background: transparent !important;
+    color: var(--text) !important;
+  }
+  /* Premium Hero Banner: keeps cinematic look + crisp contrast in daylight */
+  body.v64-ott-mode .v63-hero-wrap {
+    border-radius: 0 0 26px 26px !important;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18) !important;
+    border-bottom: 2px solid var(--accent-border) !important;
+  }
+  .v63-dots {
+    margin: 12px 0 16px !important;
+  }
+  .v63-dot {
+    background: var(--border) !important;
+    opacity: 0.9;
+  }
+  .v63-dot.active {
+    background: var(--accent) !important;
+    width: 24px !important;
+  }
+  /* Subject Rows: Clean, high-contrast, theme-matched */
+  .v63-row-title {
+    color: var(--text) !important;
+    font-size: 16.5px !important;
+    font-weight: 800 !important;
+  }
+  .v63-row-more {
+    color: var(--accent-light) !important;
+    background: var(--accent-soft) !important;
+    border: 1px solid var(--accent-border) !important;
+    border-radius: 99px !important;
+    padding: 4px 11px !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+  }
+  .v63-poster-card {
+    background: var(--bg-card) !important;
+    border: 1.5px solid var(--border) !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+  .v63-poster-card.playing {
+    border: 2px solid var(--accent) !important;
+    box-shadow: 0 8px 22px var(--accent-soft) !important;
+  }
+  /* Custom Control Bar: Theme-aware sleek bar (still dark in true fullscreen) */
+  .v67-ctrl-bar {
+    background: var(--bg-card) !important;
+    color: var(--text) !important;
+    border-top: 1px solid var(--border) !important;
+  }
+  .v67-time {
+    color: var(--text-2) !important;
+  }
+  .v67-cbtn {
+    border: 1px solid var(--accent-border) !important;
+    background: var(--accent-soft) !important;
+    color: var(--accent-light) !important;
+  }
+  .v67-cbtn.primary {
+    background: var(--accent-grad) !important;
+    color: var(--accent-text) !important;
+    border-color: transparent !important;
+  }
+  .v67-seek {
+    accent-color: var(--accent) !important;
+  }
+  /* Keep true fullscreen mode dark & cinematic */
+  #inAppClassroomCard.v70-fs-active .v67-ctrl-bar,
+  #inAppClassroomCard:fullscreen .v67-ctrl-bar,
+  #inAppClassroomCard:-webkit-full-screen .v67-ctrl-bar {
+    background: rgba(6, 17, 33, 0.94) !important;
+    color: #ffffff !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+  }
+  #inAppClassroomCard.v70-fs-active .v67-time,
+  #inAppClassroomCard:fullscreen .v67-time {
+    color: #cbd5e1 !important;
+  }
+  #inAppClassroomCard.v70-fs-active .v67-cbtn,
+  #inAppClassroomCard:fullscreen .v67-cbtn {
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+  #inAppClassroomCard.v70-fs-active .v67-cbtn.primary,
+  #inAppClassroomCard:fullscreen .v67-cbtn.primary {
+    background: #14b8a6 !important;
+    color: #061121 !important;
+  }
+</style>
+
+<script>
+// ===== V71: KEEP STATUS BAR THEME-COLOR MATCHED TO ACTIVE APP THEME ON VIDEO PAGE =====
+(function () {
+  const _origOpenPageV71 = window.openPage;
+  window.openPage = function (name) {
+    if (typeof _origOpenPageV71 === 'function') _origOpenPageV71(name);
+    const meta = document.getElementById('metaThemeColor');
+    if (meta) {
+      const topBg = getComputedStyle(document.documentElement).getPropertyValue('--dash-hero-top').trim() || '#0f766e';
+      meta.setAttribute('content', topBg);
+    }
+  };
 })();
 </script>
 
