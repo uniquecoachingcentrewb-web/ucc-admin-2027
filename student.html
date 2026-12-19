@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v73)</span>
-      <span class="side-pill">v73</span>
+      <span class="side-left">🔄 Force Refresh App (v75)</span>
+      <span class="side-pill">v75</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v73_clean_reused_id_history';
+    const UI_BUILD = 'ucc_student_v75_auto_absent_excl_thu';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7592,6 +7592,127 @@ document.addEventListener('DOMContentLoaded', function () {
       sanitizeStPaymentsV73(stData);
     }
     if (typeof _origRenderAllV73 === 'function') _origRenderAllV73();
+  };
+})();
+</script>
+
+
+<script>
+// ===== V74: PAUSED / COMPLETED STUDENT ACCOUNT (ONLY FEES & RECEIPTS VISIBLE, ALL CLASSES/NOTES/UPDATES LOCKED) =====
+(function () {
+  const FROZEN_TAG_V74 = '[ST_FROZEN_V74]';
+  const BLOCKED_PAGES_WHEN_FROZEN = ['videos', 'pdfs', 'tests', 'routine', 'notices', 'comp_hub', 'comp_batch', 'comp_test', 'primary_hub'];
+
+  window.isCurrentStudentFrozenV74 = function () {
+    if (typeof stData === 'undefined' || !stData || !stData.student) return false;
+    const myId = String(stData.student.id || '').toUpperCase();
+    const noticesArr = Array.isArray(stData.notices) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(FROZEN_TAG_V74));
+    if (!srv.length) return false;
+    try {
+      const arr = JSON.parse(srv[srv.length - 1].message || '[]');
+      return Array.isArray(arr) && arr.map(x => String(x).toUpperCase()).includes(myId);
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const _origOpenPageV74 = window.openPage;
+  window.openPage = function (name) {
+    if (window.isCurrentStudentFrozenV74() && BLOCKED_PAGES_WHEN_FROZEN.includes(name)) {
+      toast('⏸️ আপনার অ্যাকাউন্টটি স্থগিত আছে — আপনি শুধু নিজের ফি রসিদ ও হিসাব দেখতে পারবেন।');
+      if (typeof _origOpenPageV74 === 'function') _origOpenPageV74('fees');
+      return;
+    }
+    if (typeof _origOpenPageV74 === 'function') _origOpenPageV74(name);
+  };
+
+  const _origRenderAllV74 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV74 === 'function') _origRenderAllV74();
+    const isFrz = window.isCurrentStudentFrozenV74();
+    const bWrap = document.getElementById('stHomeBirthdayBanner');
+    let fBanner = document.getElementById('v74FrozenBanner');
+    if (isFrz) {
+      if (!fBanner && bWrap && bWrap.parentElement) {
+        fBanner = document.createElement('div');
+        fBanner.id = 'v74FrozenBanner';
+        bWrap.parentElement.insertBefore(fBanner, bWrap);
+      }
+      if (fBanner) {
+        fBanner.innerHTML = `
+          <div class="card" style="background:rgba(245,158,11,0.14);border:1.5px solid #d97706;margin-bottom:14px;">
+            <div style="font-weight:800;font-size:14px;color:#b45309;">⏸️ অ্যাকাউন্ট স্থগিত / কমপ্লিট করা হয়েছে</div>
+            <div style="font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.45;">
+              আপনি শুধুমাত্র আপনার পুরোনো <strong>ফি রসিদ ও হিসাব (Fees &amp; Pay)</strong> দেখতে পারবেন। কোনো ভিডিও ক্লাস, PDF নোটস বা নতুন আপডেট দেখা যাবে না।
+            </div>
+          </div>`;
+      }
+      // Hide featured home autoplay video if frozen
+      const homeFeat = document.getElementById('v53HomeFeaturedWrap');
+      if (homeFeat) homeFeat.style.display = 'none';
+      // Visually lock blocked tiles on Home
+      const grid = document.getElementById('dashTilesGrid');
+      if (grid) {
+        grid.querySelectorAll('.dash-tile').forEach(tile => {
+          const oc = tile.getAttribute('onclick') || '';
+          const isBlocked = BLOCKED_PAGES_WHEN_FROZEN.some(p => oc.includes(`'${p}'`));
+          if (isBlocked) {
+            tile.style.opacity = '0.42';
+            const sub = tile.querySelector('.dash-tile-sub');
+            if (sub) sub.textContent = '🔒 Locked';
+          }
+        });
+      }
+    } else if (fBanner) {
+      fBanner.remove();
+    }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V75: AUTO ABSENT COUNTER (EXCLUDING EVERY THURSDAY WEEKLY OFF) =====
+(function () {
+  window.countWorkingDaysExclThuV75 = function (admIso) {
+    if (!admIso || String(admIso).length < 10) return 0;
+    const adm = new Date(String(admIso).slice(0, 10) + 'T00:00:00');
+    if (isNaN(adm.getTime())) return 0;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (adm > today) return 0;
+    let count = 0;
+    const cur = new Date(adm.getTime());
+    while (cur <= today) {
+      if (cur.getDay() !== 4) { // 4 = Thursday (বৃহস্পতিবার বন্ধ)
+        count++;
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  };
+
+  function applyAutoAbsentV75(data) {
+    if (!data || !data.student) return;
+    const adm = String(data.student.admissionDate || '').trim();
+    if (!adm || adm.length < 10) return;
+    const workingDays = window.countWorkingDaysExclThuV75(adm);
+    const presentDays = Math.min(workingDays, Math.max(0, Number(data.presentDays) || 0));
+    data.presentDays = presentDays;
+    data.absentDays = Math.max(0, workingDays - presentDays);
+  }
+
+  if (typeof stData !== 'undefined' && stData && stData.student) {
+    applyAutoAbsentV75(stData);
+  }
+
+  const _origRenderAllV75 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof stData !== 'undefined' && stData && stData.student) {
+      applyAutoAbsentV75(stData);
+    }
+    if (typeof _origRenderAllV75 === 'function') _origRenderAllV75();
   };
 })();
 </script>
