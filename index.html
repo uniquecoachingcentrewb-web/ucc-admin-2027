@@ -845,8 +845,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v114)</span>
-      <span class="side-pill">v114</span>
+      <span class="side-left">🔄 Force Refresh App (v115)</span>
+      <span class="side-pill">v115</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1480,6 +1480,9 @@
       <a id="btnSmsDue" href="#" class="act-link" style="background:#7c3aed;">Due SMS</a>
       <a id="btnWaDue" href="#" target="_blank" class="act-link" style="background:#059669;">WhatsApp</a>
     </div>
+    <button type="button" id="btnShareStudentLoginV115" class="btn" style="margin-top:9px;padding:10px;font-size:12.5px;background:rgba(2,132,199,0.12);border-color:rgba(2,132,199,0.38);color:#0284c7;" onclick="shareStudentLoginV115()">
+      📤 Share Student Login (ID, Mobile &amp; App Link)
+    </button>
     <details id="profileEditBox" style="margin-top:12px;background:var(--bg-card);padding:11px;border-radius:12px;border:1px solid var(--border);">
       <summary style="font-size:13px;font-weight:700;cursor:pointer;color:var(--accent-light);">Edit Father / Mobile / Address</summary>
       <div style="margin-top:10px;">
@@ -1833,7 +1836,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v114_pdf_android_fix';
+    const UI_BUILD = 'ucc_teacher_v115_student_login_share';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -19746,6 +19749,53 @@ window.getRealNoticesList = function () {
       if (inputEl) inputEl.value = '';
       if (btn) { btn.disabled = false; btn.textContent = origText || '📷 Scan QR Image (গ্যালারি থেকে UPI ID অটো সেভ)'; }
     }
+  };
+})();
+</script>
+
+
+<script>
+// ===== V115: SHARE STUDENT LOGIN DETAILS (NAME, ID, MOBILE & APP LINK) DIRECTLY TO PERSONAL WHATSAPP =====
+(function () {
+  window.shareStudentLoginV115 = async function (sidArg) {
+    const sid = String(sidArg || (typeof activeStudentId !== 'undefined' ? activeStudentId : '') || '').trim().toUpperCase();
+    const list = (typeof students !== 'undefined' && Array.isArray(students)) ? students : [];
+    const s = list.find(x => x && String(x.id || '').toUpperCase() === sid);
+    if (!s) {
+      if (typeof toast === 'function') toast('স্টুডেন্টের তথ্য পাওয়া যায়নি!');
+      return;
+    }
+    const baseDir = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+    const studentAppUrl = baseDir + 'student.html';
+    const mob = String(s.mobile || '').replace(/\D/g, '').slice(-10);
+    const msg =
+      `🎓 *U.C.C Institute — Student App Login*\n\n` +
+      `👤 *Name:* ${s.name}\n` +
+      `📚 *Class:* ${s.studentClass || '-'}\n` +
+      `🆔 *Student ID:* ${String(s.id || '').toUpperCase()}\n` +
+      `📱 *Mobile:* ${mob || '-'}\n` +
+      `🔗 *App Link:* ${studentAppUrl}\n\n` +
+      `উপরের লিংকে ক্লিক করে তোমার *Student ID* ও *Mobile Number* দিয়ে লগইন করে ক্লাস, নোটস ও রুটিন দেখে নাও।`;
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    } catch (e) {}
+
+    if (mob && mob.length === 10) {
+      window.open(`https://wa.me/91${mob}?text=${encodeURIComponent(msg)}`, '_blank');
+      if (typeof toast === 'function') toast(`📤 ${s.name}-এর Login Link WhatsApp-এ খুলছে...`);
+      return;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `U.C.C Student Login (${s.id})`, text: msg });
+        return;
+      } catch (e) {}
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    if (typeof toast === 'function') toast('📤 Student Login Link শেয়ারের জন্য খুলছে...');
   };
 })();
 </script>
