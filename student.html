@@ -958,14 +958,14 @@
     <!-- LOGIN FORM (DEFAULT, JUST LIKE BEFORE) -->
     <form id="stLoginForm" style="display:block;" onsubmit="handleStudentLogin(event)">
       <div class="form-group">
-        <label id="stLoginIdLabel">Student / Teacher ID *</label>
+        <label id="stLoginIdLabel">Student ID *</label>
         <input type="text" id="stLoginId" required placeholder="e.g. UCC001" autocomplete="username" style="text-transform:uppercase;">
       </div>
       <div class="form-group">
-        <label>Registered Mobile Number *</label>
+        <label>Mobile Number *</label>
         <input type="tel" id="stLoginMob" required maxlength="10" placeholder="10-digit mobile number" autocomplete="tel">
       </div>
-      <button type="submit" id="stLoginBtn" class="btn btn-accent" style="margin-top:8px;">Open Dashboard</button>
+      <button type="submit" id="stLoginBtn" class="btn btn-accent" style="margin-top:8px;">Login &amp; Open Dashboard</button>
     </form>
 
     <!-- SIGN UP FORM (TOGGLED FROM TOP-RIGHT SMALL FOLDER ICON) -->
@@ -1035,9 +1035,9 @@
       <span class="side-left">🏫 School Classes</span>
     </button>
     
-    <button class="side-item" onclick="triggerPhotoUpload()">
-      <span class="side-left">📷 Change My Profile Photo</span>
-      <span class="side-pill">Photo</span>
+    <button class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openStudentMyProfileV79()">
+      <span class="side-left">👤 My Profile (মাই প্রোফাইল)</span>
+      <span class="side-pill">Edit</span>
     </button>
     <button class="side-item" onclick="openPage('idcard')">
       <span class="side-left">🪪 Smart QR ID Card</span>
@@ -1076,8 +1076,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v78)</span>
-      <span class="side-pill">v78</span>
+      <span class="side-left">🔄 Force Refresh App (v79)</span>
+      <span class="side-pill">v79</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1131,11 +1131,11 @@
           <div class="dash-welcome">Welcome Back!</div>
           <div id="heroClassBadge" class="dash-role-chip">UCC001 • Class 5</div>
         </div>
-        <div class="st-photo-box" onclick="triggerPhotoUpload()" title="Tap to set or update your photo">
+        <div class="st-photo-box" onclick="openStudentMyProfileV79()" title="Tap to open My Profile">
           <div class="st-photo-ring" id="heroPhotoRing">
             <div class="st-photo-fallback" id="heroPhotoFallback">ST</div>
           </div>
-          <span class="st-cam-pill">📷 Photo</span>
+          <span class="st-cam-pill">👤 Profile</span>
         </div>
       </div>
     </div>
@@ -1533,7 +1533,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v78_strict_dedupe_and_extra_class';
+    const UI_BUILD = 'ucc_student_v79_my_profile_and_premium_intro';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -8001,6 +8001,282 @@ document.addEventListener('DOMContentLoaded', function () {
     if (btn) { btn.disabled = false; btn.textContent = 'Create Account & Continue'; }
 
     if (typeof _origSignupV78 === 'function') return _origSignupV78.call(this, e);
+  };
+})();
+</script>
+
+
+<style>
+  /* ===== V79: PREMIUM ANIMATED OPENING & LOGO AURA ===== */
+  @keyframes v79SpinAura {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes v79Shimmer {
+    0% { background-position: -200% center; }
+    100% { background-position: 200% center; }
+  }
+  @keyframes v79FloatLogo {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50% { transform: translateY(-5px) scale(1.04); }
+  }
+  #splashScreen {
+    background: radial-gradient(circle at 50% 35%, #115e59 0%, #061121 58%, #020617 100%) !important;
+  }
+  #splashScreen .splash-ring {
+    position: relative;
+    width: 128px !important;
+    height: 128px !important;
+    padding: 5px !important;
+    background: conic-gradient(from 0deg, #fde047, #14b8a6, #38bdf8, #f59e0b, #fde047) !important;
+    box-shadow: 0 0 0 10px rgba(20, 184, 166, 0.16), 0 0 46px rgba(253, 224, 71, 0.35) !important;
+    animation: v79SpinAura 3.6s linear infinite, v79FloatLogo 2.8s ease-in-out infinite !important;
+  }
+  #splashScreen .splash-ring img {
+    animation: v79SpinAura 3.6s linear infinite reverse;
+    border: 3px solid #ffffff;
+  }
+  #splashScreen .splash-title {
+    font-size: 29px !important;
+    letter-spacing: 0.6px;
+    background: linear-gradient(90deg, #fde047 0%, #ffffff 45%, #5eead4 75%, #fde047 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: slideUp 0.35s var(--ease-fast) 0.1s forwards, v79Shimmer 2.8s linear infinite !important;
+  }
+  #splashScreen .splash-tag {
+    color: #fde68a !important;
+    background: rgba(253, 224, 71, 0.14) !important;
+    border: 1px solid rgba(253, 224, 71, 0.4) !important;
+    letter-spacing: 2.6px !important;
+  }
+  #loginScreen .login-card {
+    border: 1.5px solid rgba(13, 148, 136, 0.45) !important;
+    box-shadow: 0 20px 50px rgba(15, 118, 110, 0.16) !important;
+  }
+  #loginScreen .login-logo {
+    width: 86px !important;
+    height: 86px !important;
+    border: 3px solid #d4af37 !important;
+    box-shadow: 0 0 0 6px rgba(13, 148, 136, 0.14), 0 8px 24px rgba(15, 118, 110, 0.25) !important;
+    animation: v79FloatLogo 3.4s ease-in-out infinite;
+  }
+  #loginBrandTitle {
+    background: linear-gradient(90deg, #0f766e, #0284c7, #d97706, #0f766e);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: v79Shimmer 4.2s linear infinite;
+  }
+  .v79-prof-avatar {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    margin: 0 auto 10px;
+    padding: 3px;
+    background: linear-gradient(135deg, #fde047, #0d9488, #0284c7);
+    position: relative;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(15, 118, 110, 0.25);
+  }
+  .v79-prof-avatar img,
+  .v79-prof-avatar .v79-prof-init {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f172a;
+    color: #fde047;
+    font-size: 26px;
+    font-weight: 800;
+  }
+  .v79-cam-badge {
+    position: absolute;
+    bottom: 0;
+    right: -4px;
+    background: #fde047;
+    color: #0f172a;
+    border: 2px solid #ffffff;
+    border-radius: 99px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+</style>
+
+<!-- V79: STUDENT MY PROFILE MODAL -->
+<div id="v79MyProfileModal" style="display:none;position:fixed;inset:0;z-index:340;background:rgba(2,8,18,0.82);justify-content:center;align-items:center;padding:14px;" onclick="if(event.target===this) closeStudentMyProfileV79()">
+  <div style="width:100%;max-width:410px;max-height:92vh;overflow-y:auto;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:24px;padding:18px 16px;box-shadow:0 22px 54px rgba(0,0,0,0.48);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div>
+        <strong style="font-size:17px;color:var(--accent-light);">👤 My Profile (মাই প্রোফাইল)</strong>
+        <div id="v79ProfIdLbl" style="font-size:11.5px;color:var(--muted);font-weight:700;">ID: -</div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeStudentMyProfileV79()">✕</button>
+    </div>
+
+    <div class="v79-prof-avatar" onclick="triggerPhotoUpload()" title="ছবি বদলাতে ট্যাপ করো">
+      <div id="v79ProfPhotoSlot" class="v79-prof-init">ST</div>
+      <span class="v79-cam-badge">📷 Change</span>
+    </div>
+    <div style="text-align:center;font-size:11.5px;color:var(--muted);margin-bottom:12px;">ছবির ওপর ট্যাপ করে নিজের প্রোফাইল ছবি আপলোড / পরিবর্তন করো</div>
+
+    <form id="v79MyProfileForm" onsubmit="saveStudentMyProfileV79(event)">
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Student Name (নামের বানান) *</label>
+        <input type="text" id="v79ProfName" required placeholder="তোমার সঠিক নাম লেখো">
+      </div>
+      <div class="row-2" style="margin-bottom:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Class (ক্লাস) *</label>
+          <select id="v79ProfClass" required>
+            <option value="Nursery">Nursery</option>
+            <option value="KG">KG</option>
+            <option value="Class 1">Class 1</option>
+            <option value="Class 2">Class 2</option>
+            <option value="Class 3">Class 3</option>
+            <option value="Class 4">Class 4</option>
+            <option value="Class 5">Class 5</option>
+            <option value="Class 6">Class 6</option>
+            <option value="Class 7">Class 7</option>
+            <option value="Class 8">Class 8</option>
+            <option value="Class 9">Class 9</option>
+            <option value="Class 10">Class 10</option>
+            <option value="Class 11">Class 11</option>
+            <option value="Class 12">Class 12</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Mobile Number *</label>
+          <input type="tel" id="v79ProfMobile" required maxlength="10" placeholder="10-digit mobile">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Father's Name (বাবার নাম)</label>
+        <input type="text" id="v79ProfFather" placeholder="বাবার নাম লেখো">
+      </div>
+      <div class="form-group" style="margin-bottom:13px;">
+        <label>Address (ঠিকানা)</label>
+        <input type="text" id="v79ProfAddress" placeholder="গ্রাম, পোস্ট, জেলা">
+      </div>
+      <button type="submit" id="v79ProfSaveBtn" class="btn btn-accent" style="padding:12px;font-size:14px;">💾 Save Profile &amp; Sync</button>
+    </form>
+  </div>
+</div>
+
+<script>
+// ===== V79: STUDENT MY PROFILE MODAL + GOOGLE SHEET SYNC =====
+(function () {
+  function refreshV79ModalPhoto() {
+    const slot = document.getElementById('v79ProfPhotoSlot');
+    if (!slot || !stData || !stData.student) return;
+    const s = stData.student;
+    const photoUrl = (typeof getStudentPhotoUrl === 'function') ? getStudentPhotoUrl(s) : '';
+    const initials = String(s.name || 'ST').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'ST';
+    if (photoUrl) {
+      slot.outerHTML = `<img id="v79ProfPhotoSlot" src="${photoUrl}" alt="${s.name}">`;
+    } else {
+      slot.outerHTML = `<div id="v79ProfPhotoSlot" class="v79-prof-init">${initials}</div>`;
+    }
+  }
+
+  window.openStudentMyProfileV79 = function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    if (!stData || !stData.student) {
+      if (typeof toast === 'function') toast('আগে লগইন করো!');
+      return;
+    }
+    const s = stData.student;
+    document.getElementById('v79ProfIdLbl').textContent = `Student ID: ${s.id}`;
+    document.getElementById('v79ProfName').value = s.name || '';
+    document.getElementById('v79ProfClass').value = s.studentClass || 'Class 5';
+    document.getElementById('v79ProfMobile').value = String(s.mobile || '').replace(/\D/g, '').slice(-10);
+    document.getElementById('v79ProfFather').value = (s.fatherName && s.fatherName !== '-') ? s.fatherName : '';
+    document.getElementById('v79ProfAddress').value = s.address || '';
+    refreshV79ModalPhoto();
+    document.getElementById('v79MyProfileModal').style.display = 'flex';
+  };
+
+  window.closeStudentMyProfileV79 = function () {
+    const m = document.getElementById('v79MyProfileModal');
+    if (m) m.style.display = 'none';
+  };
+
+  // Refresh photo preview inside My Profile modal immediately after photo upload
+  const _origRenderAllV79 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV79 === 'function') _origRenderAllV79();
+    const m = document.getElementById('v79MyProfileModal');
+    if (m && m.style.display === 'flex') refreshV79ModalPhoto();
+  };
+
+  window.saveStudentMyProfileV79 = async function (e) {
+    e.preventDefault();
+    if (!stData || !stData.student) return;
+    const newName = document.getElementById('v79ProfName').value.trim();
+    const newClass = document.getElementById('v79ProfClass').value;
+    const newMob = document.getElementById('v79ProfMobile').value.replace(/\D/g, '').slice(-10);
+    const newFather = document.getElementById('v79ProfFather').value.trim();
+    const newAddr = document.getElementById('v79ProfAddress').value.trim();
+
+    if (!newName || newMob.length < 10) {
+      toast('সঠিক নাম এবং 10 সংখ্যার মোবাইল নম্বর দাও!');
+      return;
+    }
+
+    const btn = document.getElementById('v79ProfSaveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving to Sheet...';
+
+    const s = stData.student;
+    s.name = newName;
+    s.studentClass = newClass;
+    s.mobile = newMob;
+    s.fatherName = newFather || '-';
+    s.address = newAddr;
+
+    // Update local auth so mobile number change doesn't log the student out
+    if (stAuth) {
+      stAuth.mobile = newMob;
+      localStorage.setItem('ucc_st_auth_v2', JSON.stringify(stAuth));
+    }
+    localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData));
+
+    // Also update local student DB if present
+    try {
+      const ldb = JSON.parse(localStorage.getItem('ucc_local_students_db') || '{}');
+      const key = String(s.id || '').toUpperCase();
+      if (ldb[key]) {
+        ldb[key] = { ...ldb[key], name: newName, studentClass: newClass, mobile: newMob, fatherName: s.fatherName, address: newAddr };
+        localStorage.setItem('ucc_local_students_db', JSON.stringify(ldb));
+      }
+    } catch (err) {}
+
+    let synced = false;
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'superEditStudent',
+            student: s
+          })
+        });
+        const data = await res.json();
+        if (data && data.status === 'ok') synced = true;
+      } catch (err) {}
+    }
+
+    btn.disabled = false;
+    btn.textContent = '💾 Save Profile & Sync';
+    if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+    closeStudentMyProfileV79();
+    toast(synced ? '✅ প্রোফাইল আপডেট ও Google Sheet-এ সেভ হয়েছে!' : '✅ প্রোফাইল আপডেট হয়েছে! (অনলাইন হলে Sheet-এ Sync হবে)');
   };
 })();
 </script>
