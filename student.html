@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <script>
   async function forceClearAppCache() {
     toast('ক্যাশ পরিষ্কার করে নতুন ভার্সন লোড হচ্ছে...');
@@ -925,7 +925,7 @@
 <input type="file" id="studentPhotoInput" accept="image/*" style="display:none;" onchange="handleStudentPhotoSelected(event)">
 
 <!-- SPLASH -->
-<div id="splashScreen">
+<div id="splashScreen"><script>try{if(localStorage.getItem("ucc_st_auth_v2")&&localStorage.getItem("ucc_st_cache_v2")){document.getElementById("splashScreen").style.display="none";}}catch(e){}</script>
   <div class="splash-ring"><img src="logo.png?v=4" alt="Logo" onerror="this.style.display='none'"></div>
   <h1 id="splashBrandTitle" class="splash-title">U.C.C</h1>
   <p class="splash-tag">Student Portal • 2027</p>
@@ -1082,8 +1082,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v86)</span>
-      <span class="side-pill">v86</span>
+      <span class="side-left">🔄 Force Refresh App (v89)</span>
+      <span class="side-pill">v89</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1552,7 +1552,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v86_fast_shorts_and_admin_channels';
+    const UI_BUILD = 'ucc_student_v89_superfast';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -9201,6 +9201,10 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="v83-act-lbl">Like</div>
           </div>
           <div style="text-align:center;">
+            <button type="button" class="v83-act-btn" onclick="openShortCommentsV88('${item.id}', this)">💬</button>
+            <div class="v83-act-lbl">Comment</div>
+          </div>
+          <div style="text-align:center;">
             <button type="button" class="v83-act-btn ${isSaved ? 'saved' : ''}" onclick="toggleSaveShortV83('${item.id}', this)">🔖</button>
             <div class="v83-act-lbl">Save</div>
           </div>
@@ -9696,7 +9700,409 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  setTimeout(syncAdminChannelsV86, 4000);
+  // handled by v87 class-wise sync
+})();
+</script>
+
+
+<!-- V87: CLASS-WISE ADMIN SHORTS CHANNELS FILTER -->
+<script>
+(function () {
+  const ADMIN_CH_TAG = '[SHORTS_CHANNELS_V86]';
+
+  function extractYtIdV87(url) {
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function getMyClassLowerV87() {
+    return (typeof stData !== 'undefined' && stData && stData.student && stData.student.studentClass)
+      ? String(stData.student.studentClass).trim().toLowerCase()
+      : '';
+  }
+
+  function isClassMatchV87(itemTargetClass) {
+    const tc = String(itemTargetClass || 'ALL').trim().toLowerCase();
+    const myCls = getMyClassLowerV87();
+    if (!tc || tc === 'all' || !myCls) return true;
+    return tc === myCls;
+  }
+
+  // Wrap _v84GetAutoShortsCache so each student only sees Shorts for their own class (or ALL)
+  const _origGetAutoV87 = window._v84GetAutoShortsCache;
+  window._v84GetAutoShortsCache = function () {
+    const raw = (typeof _origGetAutoV87 === 'function') ? (_origGetAutoV87() || []) : [];
+    const myCls = getMyClassLowerV87();
+    const filtered = raw.filter(it => isClassMatchV87(it && it.targetClass));
+    // Prioritize class-specific Shorts over ALL Shorts
+    filtered.sort((a, b) => {
+      const aSpec = myCls && String(a && a.targetClass || '').trim().toLowerCase() === myCls ? 1 : 0;
+      const bSpec = myCls && String(b && b.targetClass || '').trim().toLowerCase() === myCls ? 1 : 0;
+      return bSpec - aSpec;
+    });
+    return filtered;
+  };
+
+  async function syncClasswiseAdminChannelsV87() {
+    if (!navigator.onLine || typeof stData === 'undefined' || !stData || !Array.isArray(stData.notices)) return;
+    const srv = stData.notices.filter(n => n && String(n.title || '').startsWith(ADMIN_CH_TAG));
+    if (!srv.length) return;
+    let chs = [];
+    try { chs = JSON.parse(srv[srv.length - 1].message || '[]'); } catch (e) {}
+    if (!Array.isArray(chs) || !chs.length) return;
+
+    // Only fetch channels that match this student's class or ALL
+    const myChs = chs.filter(c => c && isClassMatchV87(c.targetClass));
+    if (!myChs.length) return;
+
+    let store = { items: [], resolvedIds: {}, rssTs: 0 };
+    try {
+      const raw = JSON.parse(localStorage.getItem('ucc_v85_channel_shorts_only') || 'null');
+      if (raw && typeof raw === 'object') store = raw;
+    } catch (e) {}
+    store.items = Array.isArray(store.items) ? store.items : [];
+    store.resolvedIds = store.resolvedIds || {};
+
+    const existingVids = new Set(store.items.map(x => extractYtIdV87(x && x.link)));
+    let added = false;
+
+    for (const ch of myChs) {
+      const u = String(ch.url || '').trim();
+      let chId = (u.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || u.match(/^(UC[A-Za-z0-9_-]{22})$/) || [])[1] || '';
+      const handle = (u.match(/@([A-Za-z0-9._-]+)/) || [])[1] || '';
+      if (!chId && handle) {
+        chId = store.resolvedIds[handle] || '';
+        if (!chId) {
+          try {
+            const r = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent('https://www.youtube.com/@' + handle)}`);
+            if (r.ok) {
+              const html = await r.text();
+              const m = html.match(/"externalId":"(UC[A-Za-z0-9_-]{22})"/) || html.match(/"channelId":"(UC[A-Za-z0-9_-]{22})"/);
+              if (m && m[1]) { chId = m[1]; store.resolvedIds[handle] = chId; }
+            }
+          } catch (e) {}
+        }
+      }
+      if (!chId || !chId.startsWith('UC')) continue;
+      const uush = 'UUSH' + chId.slice(2);
+      try {
+        const rss = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(uush)}`;
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rss)}`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        (Array.isArray(data.items) ? data.items : []).forEach(it => {
+          const vid = extractYtIdV87(it.link);
+          if (!vid || existingVids.has(vid)) return;
+          existingVids.add(vid);
+          const tCls = ch.targetClass || 'ALL';
+          store.items.unshift({
+            id: 'AUTO_CLS_' + vid,
+            title: String(it.title || 'Study Short').trim(),
+            subject: ch.name || 'Study Shorts',
+            chapter: `${tCls === 'ALL' ? 'U.C.C' : tCls} • ${ch.name || 'Channel'}`,
+            targetClass: tCls,
+            date: `${ch.name || 'Channel'} • Short`,
+            link: `https://www.youtube.com/shorts/${vid}`,
+            isAuto: true
+          });
+          added = true;
+        });
+      } catch (e) {}
+    }
+
+    if (added) {
+      if (store.items.length > 120) store.items = store.items.slice(0, 120);
+      try { localStorage.setItem('ucc_v85_channel_shorts_only', JSON.stringify(store)); } catch (e) {}
+      if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+    }
+  }
+
+  setTimeout(syncClasswiseAdminChannelsV87, 3200);
+})();
+</script>
+
+
+<!-- V88: SHORTS COMMENTS DRAWER (USES OUR OWN APP'S APPS SCRIPT CHAT SYSTEM) -->
+<style>
+  .v88-cmt-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 370;
+    background: rgba(2, 8, 18, 0.65);
+    justify-content: center;
+    align-items: flex-end;
+  }
+  .v88-cmt-bg.open {
+    display: flex;
+  }
+  .v88-cmt-sheet {
+    width: 100%;
+    max-width: 540px;
+    height: 70vh;
+    max-height: 76dvh;
+    background: var(--bg-card);
+    color: var(--text);
+    border-top: 2px solid var(--accent);
+    border-radius: 22px 22px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.45);
+    animation: sheetUp 0.2s var(--ease-fast);
+  }
+  .v88-cmt-head {
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-card);
+  }
+  .v88-cmt-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    background: var(--bg-subcard);
+    user-select: text;
+  }
+  .v88-cmt-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 9px 11px;
+    margin-bottom: 9px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .v88-cmt-item.sir {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .v88-cmt-item.mine {
+    border-left: 3.5px solid var(--success);
+  }
+  .v88-cmt-form {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+</style>
+
+<div id="v88ShortCommentModal" class="v88-cmt-bg" onclick="if(event.target===this) closeShortCommentsV88()">
+  <div class="v88-cmt-sheet">
+    <div class="v88-cmt-head">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:15px;font-weight:800;color:var(--accent-light);">💬 Comments (<span id="v88CmtCount">0</span>)</div>
+        <div id="v88CmtTitle" style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">Study Short</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" onclick="loadShortCommentsV88(false)" title="Refresh" style="border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent-light);width:32px;height:32px;border-radius:50%;font-weight:800;cursor:pointer;">↻</button>
+        <button type="button" class="close-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeShortCommentsV88()">✕</button>
+      </div>
+    </div>
+    <div id="v88CmtList" class="v88-cmt-list"></div>
+    <form class="v88-cmt-form" onsubmit="sendShortCommentV88(event)">
+      <input type="text" id="v88CmtInput" required placeholder="তোমার কমেন্ট এখানে লেখো..." style="flex:1;padding:10px 12px;font-size:13.5px;border-radius:99px;">
+      <button type="submit" id="v88CmtSendBtn" class="btn btn-accent" style="width:auto;padding:10px 16px;border-radius:99px;font-size:13px;">Send</button>
+    </form>
+  </div>
+</div>
+
+<script>
+// ===== V88: SHORTS COMMENTS ENGINE (SYNCED VIA APPS SCRIPT CHAT SYSTEM) =====
+(function () {
+  let _v88ActiveShortId = '';
+  let _v88PollTimer = null;
+
+  function cmtKeyV88(sid) {
+    return 'SHORT_' + String(sid || '').trim();
+  }
+
+  function getCachedCmtsV88(sid) {
+    try {
+      const arr = JSON.parse(localStorage.getItem('ucc_v88_scmt_' + sid) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function setCachedCmtsV88(sid, arr) {
+    try { localStorage.setItem('ucc_v88_scmt_' + sid, JSON.stringify((arr || []).slice(-100))); } catch (e) {}
+  }
+
+  function escHtmlV88(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderShortCommentsV88(msgs) {
+    const listEl = document.getElementById('v88CmtList');
+    const cntEl = document.getElementById('v88CmtCount');
+    if (cntEl) cntEl.textContent = (msgs || []).length;
+    if (!listEl) return;
+
+    const myId = (typeof stData !== 'undefined' && stData && stData.student)
+      ? String(stData.student.id || '').toUpperCase()
+      : '';
+
+    if (!msgs || !msgs.length) {
+      listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;margin-top:48px;line-height:1.6;">এখনো কোনো কমেন্ট নেই।<br>প্রথম কমেন্টটা তুমিই করো 👇</div>';
+      return;
+    }
+
+    listEl.innerHTML = msgs.map(m => {
+      const isAdmin = String(m.role || '').toLowerCase() === 'admin';
+      const isMine = myId && String(m.senderId || '').toUpperCase() === myId;
+      return `<div class="v88-cmt-item ${isAdmin ? 'sir' : (isMine ? 'mine' : '')}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+          <strong style="font-size:12px;color:${isAdmin ? 'var(--accent-light)' : 'var(--text)'};">${escHtmlV88(m.senderName || 'Student')}${isAdmin ? '<span class="sir-tag">SIR</span>' : ''}</strong>
+          <span style="font-size:10px;color:var(--muted);">${escHtmlV88(m.date ? (m.date + ' • ' + (m.time || '')) : (m.time || ''))}</span>
+        </div>
+        <div style="color:var(--text);word-break:break-word;">${escHtmlV88(m.message || '')}</div>
+      </div>`;
+    }).join('');
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  window.openShortCommentsV88 = function (sid, btnEl) {
+    _v88ActiveShortId = String(sid || '');
+    if (!_v88ActiveShortId) return;
+
+    // Grab title from the slide DOM
+    const slide = btnEl && btnEl.closest ? btnEl.closest('.v83-short-slide') : null;
+    const ttl = slide ? (slide.querySelector('.v83-short-title')?.textContent || 'Study Short') : 'Study Short';
+    const ttlEl = document.getElementById('v88CmtTitle');
+    if (ttlEl) ttlEl.textContent = ttl;
+
+    const modal = document.getElementById('v88ShortCommentModal');
+    if (modal) modal.classList.add('open');
+
+    // Show cached comments immediately while fetching latest from server
+    const cached = getCachedCmtsV88(_v88ActiveShortId);
+    if (cached.length) renderShortCommentsV88(cached);
+    else {
+      const listEl = document.getElementById('v88CmtList');
+      if (listEl) listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:12.5px;margin-top:48px;">পুরোনো কমেন্ট লোড হচ্ছে...</div>';
+    }
+
+    window.loadShortCommentsV88(true);
+    if (_v88PollTimer) clearInterval(_v88PollTimer);
+    _v88PollTimer = setInterval(() => window.loadShortCommentsV88(true), 8000);
+  };
+
+  window.closeShortCommentsV88 = function () {
+    _v88ActiveShortId = '';
+    if (_v88PollTimer) { clearInterval(_v88PollTimer); _v88PollTimer = null; }
+    const modal = document.getElementById('v88ShortCommentModal');
+    if (modal) modal.classList.remove('open');
+  };
+
+  window.loadShortCommentsV88 = async function (silent = true) {
+    const sid = _v88ActiveShortId;
+    if (!sid || !navigator.onLine) return;
+    try {
+      const res = await fetch(`${API_URL}?mode=chat&contentId=${encodeURIComponent(cmtKeyV88(sid))}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.status === 'ok' && _v88ActiveShortId === sid) {
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        setCachedCmtsV88(sid, msgs);
+        renderShortCommentsV88(msgs);
+        if (!silent && typeof toast === 'function') toast('কমেন্ট আপডেট হয়েছে ✓');
+      }
+    } catch (e) {}
+  };
+
+  window.sendShortCommentV88 = async function (e) {
+    e.preventDefault();
+    const sid = _v88ActiveShortId;
+    if (!sid || typeof stData === 'undefined' || !stData || !stData.student) return;
+    const inp = document.getElementById('v88CmtInput');
+    const msg = (inp && inp.value || '').trim();
+    if (!msg) return;
+    if (!navigator.onLine) {
+      if (typeof toast === 'function') toast('কমেন্ট পাঠাতে ইন্টারনেট চালু রাখো।');
+      return;
+    }
+
+    const s = stData.student;
+    inp.value = '';
+    const optimistic = getCachedCmtsV88(sid);
+    optimistic.push({
+      senderId: s.id,
+      senderName: `${s.name} (${s.id})`,
+      role: 'Student',
+      time: 'Just now',
+      message: msg
+    });
+    setCachedCmtsV88(sid, optimistic);
+    renderShortCommentsV88(optimistic);
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'sendChat',
+          contentId: cmtKeyV88(sid),
+          senderId: s.id,
+          senderName: `${s.name} (${s.id})`,
+          role: 'Student',
+          message: msg
+        })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok' && _v88ActiveShortId === sid) {
+        const msgs = Array.isArray(data.messages) ? data.messages : optimistic;
+        setCachedCmtsV88(sid, msgs);
+        renderShortCommentsV88(msgs);
+      }
+    } catch (err) {
+      if (typeof toast === 'function') toast('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করো।');
+    }
+  };
+
+  // Close comments drawer on Android back button
+  window.addEventListener('popstate', () => {
+    const m = document.getElementById('v88ShortCommentModal');
+    if (m && m.classList.contains('open')) {
+      window.closeShortCommentsV88();
+      window.history.pushState({ stApp: true }, '');
+    }
+  });
+})();
+</script>
+
+
+<!-- V89: SUPERFAST PERFORMANCE ENGINE (60FPS SCROLL + INSTANT BOOT + COALESCED RENDER) -->
+<style>
+  .req-card, .v72-pdf-card, .v61-topic-acc, .info-item, .pw-batch-card, .batch-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 110px;
+  }
+  .v63-act-sm, .v64-ott-back-pill, .v72-badge-top, .v83-act-btn, .v83-algo-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .dash-tile, .dash-stat-card, .v72-vid-card, .v61-subj-card {
+    will-change: transform;
+  }
+</style>
+<script>
+(function () {
+  // Batch rapid back-to-back renderAllStudentUI() calls into a single animation frame
+  const _rawRenderAllV89 = window.renderAllStudentUI;
+  if (typeof _rawRenderAllV89 === 'function') {
+    let _rafId = 0;
+    window.renderAllStudentUI = function () {
+      if (_rafId) return;
+      _rafId = requestAnimationFrame(() => {
+        _rafId = 0;
+        _rawRenderAllV89();
+      });
+    };
+  }
 })();
 </script>
 
