@@ -14,6 +14,8 @@
   <link rel="apple-touch-icon" href="logo.png?v=17">
   <title>U.C.C Institute Student Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
+  <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -1080,8 +1082,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v85)</span>
-      <span class="side-pill">v85</span>
+      <span class="side-left">🔄 Force Refresh App (v86)</span>
+      <span class="side-pill">v86</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1550,7 +1552,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v85_curated_channels_shorts_only';
+    const UI_BUILD = 'ucc_student_v86_fast_shorts_and_admin_channels';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -9489,6 +9491,212 @@ document.addEventListener('DOMContentLoaded', function () {
   setTimeout(() => {
     if (navigator.onLine) syncTrustedChannelsShortsV85(false);
   }, 3000);
+})();
+</script>
+
+
+<!-- V86: SUPER-FAST SHORTS PRELOADER (PRE-MOUNTS NEXT SHORT + INSTANT PLAY) + ADMIN CHANNEL SYNC -->
+<script>
+// ===== V86: INSTANT-START SHORTS PRELOADER & ADMIN-SYNCED CHANNELS =====
+(function () {
+  const ADMIN_CH_TAG = '[SHORTS_CHANNELS_V86]';
+
+  // Helper: send YouTube iframe postMessage command without reloading iframe
+  function sendYtCmdV86(iframe, func) {
+    if (!iframe || !iframe.contentWindow) return;
+    try {
+      iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: [] }), '*');
+    } catch (e) {}
+  }
+
+  function extractYtIdV86(url) {
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function mountShortIframeV86(slideEl, item, shouldAutoplay) {
+    if (!slideEl || !item) return;
+    const stage = slideEl.querySelector('.v83-short-stage');
+    if (!stage) return;
+
+    // If already mounted, just play or pause instantaneously via postMessage!
+    if (stage.dataset.mounted === '1') {
+      const ifr = stage.querySelector('iframe');
+      const vid = stage.querySelector('video');
+      if (ifr) sendYtCmdV86(ifr, shouldAutoplay ? 'playVideo' : 'pauseVideo');
+      if (vid) {
+        if (shouldAutoplay) vid.play().catch(() => {});
+        else vid.pause();
+      }
+      return;
+    }
+
+    const ytId = extractYtIdV86(item.link);
+    if (ytId) {
+      const ap = shouldAutoplay ? '1' : '0';
+      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${ap}&enablejsapi=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item.link || ''))) {
+      stage.innerHTML = `<video src="${item.link}" ${shouldAutoplay ? 'autoplay' : 'preload="auto"'} loop playsinline controls></video>`;
+    } else {
+      stage.innerHTML = `<iframe src="${item.link}" allow="autoplay" allowfullscreen></iframe>`;
+    }
+    stage.dataset.mounted = '1';
+  }
+
+  function unmountShortIframeV86(slideEl, item) {
+    if (!slideEl || !item) return;
+    const stage = slideEl.querySelector('.v83-short-stage');
+    if (!stage || stage.dataset.mounted !== '1') return;
+    const ytId = extractYtIdV86(item.link);
+    const thumb = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
+    stage.innerHTML = thumb
+      ? `<img src="${thumb}" class="v83-short-poster" alt="Short">`
+      : '<div style="font-size:44px;">⚡</div>';
+    stage.dataset.mounted = '0';
+  }
+
+  // Upgrade rebuildShortsFeedV83 with instant pre-mounting of active + next (+1) slide
+  let _v86Observer = null;
+  const _origRebuildV86 = window.rebuildShortsFeedV83;
+  window.rebuildShortsFeedV83 = function (showToastMsg) {
+    if (_v86Observer) { _v86Observer.disconnect(); _v86Observer = null; }
+    if (typeof _origRebuildV86 === 'function') _origRebuildV86(showToastMsg);
+
+    const feed = document.getElementById('v83ShortsFeed');
+    if (!feed) return;
+    const slides = Array.from(feed.querySelectorAll('.v83-short-slide'));
+    if (!slides.length) return;
+
+    // Build quick lookup from V83/V85 pool
+    const allAuto = (typeof window._v84GetAutoShortsCache === 'function') ? window._v84GetAutoShortsCache() : [];
+    const allClass = (typeof stData !== 'undefined' && stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const itemMap = {};
+    [...allClass, ...allAuto].forEach(it => { if (it && it.id) itemMap[it.id] = it; });
+
+    function activateSlideWindow(activeIdx) {
+      slides.forEach((sl, i) => {
+        const it = itemMap[sl.dataset.sid];
+        if (!it) return;
+        if (i === activeIdx) {
+          mountShortIframeV86(sl, it, true);
+        } else if (i === activeIdx + 1 || i === activeIdx - 1) {
+          // Pre-mount next & keep previous 1 warm (paused) so swipe starts INSTANTLY!
+          mountShortIframeV86(sl, it, false);
+        } else {
+          unmountShortIframeV86(sl, it);
+        }
+      });
+    }
+
+    // Immediately pre-mount Slide 0 (autoplay) and Slide 1 (warm standby)
+    activateSlideWindow(0);
+
+    _v86Observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          const idx = Number(entry.target.dataset.idx);
+          if (!isNaN(idx)) activateSlideWindow(idx);
+        }
+      });
+    }, { root: feed, threshold: [0.6] });
+
+    slides.forEach(sl => _v86Observer.observe(sl));
+  };
+
+  // Read Admin-Added YouTube Channel Links from [SHORTS_CHANNELS_V86] notice & fetch their Shorts too!
+  function parseYoutubeChannelEntryV86(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const chMatch = s.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || s.match(/^(UC[A-Za-z0-9_-]{22})$/);
+    if (chMatch) return { name: 'U.C.C Channel', handle: '', channelId: chMatch[1] };
+    const hMatch = s.match(/@([A-Za-z0-9._-]+)/);
+    if (hMatch) return { name: '@' + hMatch[1], handle: hMatch[1], channelId: '' };
+    return null;
+  }
+
+  function getAdminAddedChannelsV86() {
+    if (typeof stData === 'undefined' || !stData || !Array.isArray(stData.notices)) return [];
+    const srv = stData.notices.filter(n => n && String(n.title || '').startsWith(ADMIN_CH_TAG));
+    if (!srv.length) return [];
+    try {
+      const arr = JSON.parse(srv[srv.length - 1].message || '[]');
+      if (!Array.isArray(arr)) return [];
+      return arr.map(x => {
+        if (typeof x === 'string') return parseYoutubeChannelEntryV86(x);
+        if (x && (x.url || x.handle || x.channelId)) {
+          const parsed = parseYoutubeChannelEntryV86(x.url || x.channelId || ('@' + x.handle));
+          if (parsed && x.name) parsed.name = x.name;
+          return parsed;
+        }
+        return null;
+      }).filter(Boolean);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function syncAdminChannelsV86() {
+    if (!navigator.onLine) return;
+    const adminChs = getAdminAddedChannelsV86();
+    if (!adminChs.length) return;
+    let store = { items: [], resolvedIds: {}, rssTs: 0 };
+    try {
+      const raw = JSON.parse(localStorage.getItem('ucc_v85_channel_shorts_only') || 'null');
+      if (raw && typeof raw === 'object') store = raw;
+    } catch (e) {}
+    store.items = Array.isArray(store.items) ? store.items : [];
+    store.resolvedIds = store.resolvedIds || {};
+
+    const existingVids = new Set(store.items.map(x => extractYtIdV86(x && x.link)));
+    let added = false;
+
+    for (const ch of adminChs) {
+      let chId = ch.channelId || (ch.handle && store.resolvedIds[ch.handle]) || '';
+      if (!chId && ch.handle) {
+        try {
+          const pUrl = `https://www.youtube.com/@${encodeURIComponent(ch.handle)}`;
+          const r = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(pUrl)}`);
+          if (r.ok) {
+            const html = await r.text();
+            const m = html.match(/"externalId":"(UC[A-Za-z0-9_-]{22})"/) || html.match(/"channelId":"(UC[A-Za-z0-9_-]{22})"/);
+            if (m && m[1]) { chId = m[1]; store.resolvedIds[ch.handle] = chId; }
+          }
+        } catch (e) {}
+      }
+      if (!chId || !chId.startsWith('UC')) continue;
+      const uush = 'UUSH' + chId.slice(2);
+      try {
+        const rss = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(uush)}`;
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rss)}`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        (Array.isArray(data.items) ? data.items : []).forEach(it => {
+          const vid = extractYtIdV86(it.link);
+          if (!vid || existingVids.has(vid)) return;
+          existingVids.add(vid);
+          store.items.unshift({
+            id: 'AUTO_ADM_' + vid,
+            title: String(it.title || 'Study Short').trim(),
+            subject: ch.name || 'Study Shorts',
+            chapter: `${ch.name || 'Channel'} Shorts`,
+            targetClass: 'ALL',
+            date: `${ch.name || 'Channel'} • Short`,
+            link: `https://www.youtube.com/shorts/${vid}`,
+            isAuto: true
+          });
+          added = true;
+        });
+      } catch (e) {}
+    }
+
+    if (added) {
+      if (store.items.length > 100) store.items = store.items.slice(0, 100);
+      try { localStorage.setItem('ucc_v85_channel_shorts_only', JSON.stringify(store)); } catch (e) {}
+      if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+    }
+  }
+
+  setTimeout(syncAdminChannelsV86, 4000);
 })();
 </script>
 
