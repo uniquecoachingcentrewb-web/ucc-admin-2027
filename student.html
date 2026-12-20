@@ -1080,8 +1080,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v83)</span>
-      <span class="side-pill">v83</span>
+      <span class="side-left">🔄 Force Refresh App (v85)</span>
+      <span class="side-pill">v85</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1550,7 +1550,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v83_study_shorts_algo';
+    const UI_BUILD = 'ucc_student_v85_curated_channels_shorts_only';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -8934,6 +8934,16 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
 
+    if (typeof window._v84GetAutoShortsCache === 'function') {
+      const autoArr = window._v84GetAutoShortsCache() || [];
+      autoArr.forEach(item => {
+        const key = item && (item.id || item.link);
+        if (item && item.link && !seen.has(key)) {
+          seen.add(key);
+          pool.push(item);
+        }
+      });
+    }
     return pool;
   }
 
@@ -9268,6 +9278,217 @@ document.addEventListener('DOMContentLoaded', function () {
       else grid.insertAdjacentHTML('beforeend', tileHtml);
     }
   };
+})();
+</script>
+
+
+<!-- V85: CURATED 2-CHANNEL SHORTS-ONLY AUTO ENGINE (@yourstudyeducation + @lakshyanavodayacoaching) -->
+<script>
+// ===== V85: SHORTS-ONLY AUTO ENGINE (YOURSTUDY + LAKSHYA NAVODAYA) =====
+(function () {
+  const YOUTUBE_API_KEY = '';
+
+  // শুধু এই 2টো চ্যানেল থেকেই শুধুমাত্র Shorts অটোমেটিক আসবে (কোনো লম্বা ভিডিও নয়!)
+  const TRUSTED_CHANNELS = [
+    { name: 'Yourstudy', handle: 'yourstudyeducation', channelId: '' },
+    { name: 'Lakshya Navodaya', handle: 'lakshyanavodayacoaching', channelId: 'UCkYLXwXV0r-zb8WhRFzoMGA' }
+  ];
+
+  // ইনস্ট্যান্ট স্টার্টার Shorts (দুটো চ্যানেলের ভেরিফায়েড Shorts — প্রথম ক্লিকেই সঙ্গে সঙ্গে চলবে!)
+  const VERIFIED_STARTER_SHORTS = [
+    { id: 'SH_YS_MbHfBNlde8E', title: '99% ছাত্রই এই সহজ অঙ্কে ভুল করে! Best Reasoning & Math Trick', subject: 'Mathematics', chapter: 'Yourstudy Shorts', targetClass: 'ALL', date: 'Yourstudy • Short', link: 'https://www.youtube.com/shorts/MbHfBNlde8E', isAuto: true },
+    { id: 'SH_LN_4gTAJytxQPo', title: '1 থেকে 37 পর্যন্ত জোড় সংখ্যার যোগফল কত? Navodaya Math Trick', subject: 'Mathematics', chapter: 'Lakshya Navodaya Shorts', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/4gTAJytxQPo', isAuto: true },
+    { id: 'SH_YS_S_adjTu9TV8', title: 'অংকের জাদু: Percentage Shortcut Trick', subject: 'Mathematics', chapter: 'Percentage', targetClass: 'ALL', date: 'Yourstudy • Short', link: 'https://www.youtube.com/shorts/S_adjTu9TV8', isAuto: true },
+    { id: 'SH_LN_KE6t_eYePyg', title: 'Multiplication Short Tricks & Simplification', subject: 'Mathematics', chapter: 'Multiplication', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/KE6t_eYePyg', isAuto: true },
+    { id: 'SH_YS_3wDK4RVghCY', title: 'অংকের জাদু: Number System Short Trick', subject: 'Mathematics', chapter: 'Number System', targetClass: 'ALL', date: 'Yourstudy • Short', link: 'https://www.youtube.com/shorts/3wDK4RVghCY', isAuto: true },
+    { id: 'SH_LN_AsE77gfdBno', title: 'নিমিষে এককের অংক বের করা ট্রিক্স (Unit Digit Trick)', subject: 'Mathematics', chapter: 'Number System', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/AsE77gfdBno', isAuto: true },
+    { id: 'SH_YS_hMzXX2UR9Tk', title: 'অংকের জাদু: Percentage Shortcut Trick Part 2', subject: 'Mathematics', chapter: 'Percentage', targetClass: 'ALL', date: 'Yourstudy • Short', link: 'https://www.youtube.com/shorts/hMzXX2UR9Tk', isAuto: true },
+    { id: 'SH_LN_X3i6bX-UmoQ', title: 'Just সেকেন্ডে গুন করার ট্রিক্স (Multiplication Tricks)', subject: 'Mathematics', chapter: 'Multiplication', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/X3i6bX-UmoQ', isAuto: true },
+    { id: 'SH_LN_tu45vrbveMo', title: 'মাত্র 10 সেকেন্ডে A : B : C বের করার শর্টকাট (Ratio Tricks)', subject: 'Mathematics', chapter: 'Ratio & Proportion', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/tu45vrbveMo', isAuto: true },
+    { id: 'SH_LN_Et-YJ7983Q4', title: 'NH-44: ভারতের দীর্ঘতম জাতীয় সড়ক | Important GK', subject: 'Geography & GK', chapter: 'India GK', targetClass: 'ALL', date: 'Lakshya Navodaya • Short', link: 'https://www.youtube.com/shorts/Et-YJ7983Q4', isAuto: true },
+    { id: 'SH_YS_oFyEYreqwEw', title: '99% ছাত্রই এই One Word Substitution ভুল করে | English Grammar', subject: 'English', chapter: 'English Grammar', targetClass: 'ALL', date: 'Yourstudy • Short', link: 'https://www.youtube.com/shorts/oFyEYreqwEw', isAuto: true }
+  ];
+
+  const RSS_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours auto-refresh
+  let _v85Fetching = false;
+
+  function getAutoCacheKeyV85() {
+    return 'ucc_v85_channel_shorts_only';
+  }
+
+  function loadAutoStoreV85() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(getAutoCacheKeyV85()) || 'null');
+      if (raw && typeof raw === 'object') {
+        raw.items = Array.isArray(raw.items) ? raw.items : [];
+        raw.resolvedIds = raw.resolvedIds || {};
+        raw.rssTs = raw.rssTs || 0;
+        return raw;
+      }
+    } catch (e) {}
+    return { items: [], resolvedIds: {}, rssTs: 0 };
+  }
+
+  function saveAutoStoreV85(store) {
+    try {
+      if (store.items.length > 90) store.items = store.items.slice(-90);
+      localStorage.setItem(getAutoCacheKeyV85(), JSON.stringify(store));
+    } catch (e) {}
+  }
+
+  function detectSubjectFromTitleV85(title, fallbackName) {
+    const t = String(title || '').toLowerCase();
+    if (/math|অংক|অঙ্ক|গণিত|percentage|শতকরা|ratio|অনুপাত|multiplication|গুন|গুণ|number|যোগফল|average|গড়|interest|সুদ|simplification|reasoning|ত্রিকোণমিতি|বীজগণিত/.test(t)) return 'Mathematics';
+    if (/english|grammar|vocabulary|synonym|antonym|one word|tense|voice|narration|ইংরেজি/.test(t)) return 'English';
+    if (/science|physics|chemistry|biology|ভৌত|জীবন|বিজ্ঞান/.test(t)) return 'Science';
+    if (/history|ইতিহাস/.test(t)) return 'History';
+    if (/geography|ভূগোল|highway|নদী|পর্বত|gk|সাধারণ জ্ঞান/.test(t)) return 'Geography & GK';
+    if (/bengali|বাংলা|ব্যাকরণ/.test(t)) return 'Bengali';
+    return fallbackName || 'Study Shorts';
+  }
+
+  // Expose merged (auto-fetched + verified starter) Shorts to V83 Smart Algorithm
+  window._v84GetAutoShortsCache = function () {
+    const store = loadAutoStoreV85();
+    const merged = [];
+    const seenVid = new Set();
+    const extractVid = (u) => {
+      const m = String(u || '').match(/(?:v=|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : String(u || '');
+    };
+    // Fresh auto-fetched Shorts first, then verified starter Shorts
+    (store.items || []).forEach(it => {
+      const vid = extractVid(it && it.link);
+      if (vid && !seenVid.has(vid)) { seenVid.add(vid); merged.push(it); }
+    });
+    VERIFIED_STARTER_SHORTS.forEach(it => {
+      const vid = extractVid(it.link);
+      if (vid && !seenVid.has(vid)) { seenVid.add(vid); merged.push(it); }
+    });
+    return merged;
+  };
+
+  async function resolveHandleToChannelIdV85(handle, store) {
+    if (!handle) return '';
+    if (store.resolvedIds && store.resolvedIds[handle]) return store.resolvedIds[handle];
+    try {
+      const pageUrl = `https://www.youtube.com/@${encodeURIComponent(handle)}`;
+      const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(pageUrl)}`;
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 7000);
+      const res = await fetch(proxy, { signal: ctrl.signal });
+      clearTimeout(tm);
+      if (res.ok) {
+        const html = await res.text();
+        const m = html.match(/"externalId":"(UC[A-Za-z0-9_-]{22})"/) ||
+                  html.match(/"channelId":"(UC[A-Za-z0-9_-]{22})"/) ||
+                  html.match(/youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})/);
+        if (m && m[1]) {
+          store.resolvedIds[handle] = m[1];
+          return m[1];
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async function fetchChannelShortsOnlyV85(ch, store) {
+    let chId = ch.channelId || (store.resolvedIds && store.resolvedIds[ch.handle]) || '';
+    if (!chId && ch.handle) {
+      chId = await resolveHandleToChannelIdV85(ch.handle, store);
+    }
+    if (!chId || !chId.startsWith('UC')) return false;
+
+    const existingVids = new Set((store.items || []).map(x => {
+      const m = String(x.link || '').match(/(?:v=|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }));
+
+    // 1. Official YouTube SHORTS-ONLY playlist RSS (UUSH + channelId without 'UC')
+    const shortsPlaylistId = 'UUSH' + chId.slice(2);
+    const feedUrls = [
+      { url: `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(shortsPlaylistId)}`, isShortsOnlyFeed: true },
+      { url: `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(chId)}`, isShortsOnlyFeed: false }
+    ];
+
+    let addedAny = false;
+    for (const feedObj of feedUrls) {
+      try {
+        const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedObj.url)}`;
+        const res = await fetch(api);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) continue;
+
+        let addedFromThisFeed = 0;
+        items.forEach(it => {
+          const lnk = String(it.link || '');
+          const m = lnk.match(/(?:v=|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+          if (!m) return;
+          const vid = m[1];
+          // STRICT SHORTS-ONLY RULE: if not from UUSH playlist, MUST have '/shorts/' in link!
+          if (!feedObj.isShortsOnlyFeed && !lnk.includes('/shorts/')) return;
+          if (existingVids.has(vid)) return;
+          existingVids.add(vid);
+
+          const title = String(it.title || `${ch.name} Short`).trim();
+          store.items.unshift({
+            id: 'AUTO_SH_' + vid,
+            title: title,
+            subject: detectSubjectFromTitleV85(title, ch.name),
+            chapter: `${ch.name} Shorts`,
+            targetClass: 'ALL',
+            date: `${ch.name} • Short`,
+            link: `https://www.youtube.com/shorts/${vid}`,
+            isAuto: true
+          });
+          addedAny = true;
+          addedFromThisFeed++;
+        });
+        // If UUSH Shorts-only feed worked, stop here (no need to scan general uploads)
+        if (feedObj.isShortsOnlyFeed && items.length > 0) break;
+      } catch (e) {}
+    }
+    return addedAny;
+  }
+
+  async function syncTrustedChannelsShortsV85(forceRefresh) {
+    if (_v85Fetching || !navigator.onLine) return;
+    const store = loadAutoStoreV85();
+    const now = Date.now();
+    if (!forceRefresh && (now - (store.rssTs || 0)) < RSS_TTL_MS && store.items.length > 0) return;
+
+    _v85Fetching = true;
+    try {
+      let addedAny = false;
+      for (const ch of TRUSTED_CHANNELS) {
+        const ok = await fetchChannelShortsOnlyV85(ch, store);
+        if (ok) addedAny = true;
+      }
+      store.rssTs = now;
+      saveAutoStoreV85(store);
+      if (addedAny) {
+        if (document.body.classList.contains('v83-shorts-mode') && typeof window.rebuildShortsFeedV83 === 'function') {
+          window.rebuildShortsFeedV83(false);
+        }
+        if (typeof renderAllStudentUI === 'function') renderAllStudentUI();
+      }
+    } finally {
+      _v85Fetching = false;
+    }
+  }
+
+  const _origRebuildV85 = window.rebuildShortsFeedV83;
+  window.rebuildShortsFeedV83 = function (showToastMsg) {
+    if (typeof _origRebuildV85 === 'function') _origRebuildV85(showToastMsg);
+    syncTrustedChannelsShortsV85(Boolean(showToastMsg));
+  };
+
+  // Quietly pre-sync in background 3 seconds after app opens
+  setTimeout(() => {
+    if (navigator.onLine) syncTrustedChannelsShortsV85(false);
+  }, 3000);
 })();
 </script>
 
