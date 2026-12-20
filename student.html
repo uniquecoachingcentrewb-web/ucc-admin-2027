@@ -1051,6 +1051,10 @@
       <span class="side-left">🎬 Live &amp; Recorded Classes</span>
       <span>→</span>
     </button>
+    <button class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openPage('shorts')">
+      <span class="side-left">⚡ Study Shorts (Smart Feed)</span>
+      <span id="sideShortsPill" class="side-pill">Auto</span>
+    </button>
     <button class="side-item" onclick="openPage('pdfs')">
       <span class="side-left">📄 Smart PDF Notes</span>
       <span>→</span>
@@ -1076,8 +1080,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v82)</span>
-      <span class="side-pill">v82</span>
+      <span class="side-left">🔄 Force Refresh App (v83)</span>
+      <span class="side-pill">v83</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1358,6 +1362,19 @@
     </div>
   </div>
 
+  <!-- PAGE: STUDY SHORTS (VERTICAL SMART ALGORITHM FEED) -->
+  <div id="page-shorts" class="page">
+    <div class="v83-shorts-topbar">
+      <button type="button" class="v83-top-back" onclick="openPage('home')">← Home</button>
+      <div class="v83-top-tabs">
+        <button type="button" id="v83TabForYou" class="v83-tab-pill active" onclick="setShortsModeV83('foryou')">✨ For You</button>
+        <button type="button" id="v83TabSaved" class="v83-tab-pill" onclick="setShortsModeV83('saved')">🔖 Saved</button>
+      </div>
+      <button type="button" class="v83-top-refresh" title="Refresh Smart Feed" onclick="rebuildShortsFeedV83(true)">↻</button>
+    </div>
+    <div id="v83ShortsFeed" class="v83-shorts-feed"></div>
+  </div>
+
   <!-- PAGE: NOTICES -->
   <div id="page-notices" class="page">
     <div class="card">
@@ -1533,7 +1550,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v82_timed_guide_and_hide_in_app';
+    const UI_BUILD = 'ucc_student_v83_study_shorts_algo';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7601,7 +7618,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // ===== V74: PAUSED / COMPLETED STUDENT ACCOUNT (ONLY FEES & RECEIPTS VISIBLE, ALL CLASSES/NOTES/UPDATES LOCKED) =====
 (function () {
   const FROZEN_TAG_V74 = '[ST_FROZEN_V74]';
-  const BLOCKED_PAGES_WHEN_FROZEN = ['videos', 'pdfs', 'tests', 'routine', 'notices', 'comp_hub', 'comp_batch', 'comp_test', 'primary_hub'];
+  const BLOCKED_PAGES_WHEN_FROZEN = ['videos', 'shorts', 'pdfs', 'tests', 'routine', 'notices', 'comp_hub', 'comp_batch', 'comp_test', 'primary_hub'];
 
   window.isCurrentStudentFrozenV74 = function () {
     if (typeof stData === 'undefined' || !stData || !stData.student) return false;
@@ -8600,6 +8617,656 @@ document.addEventListener('DOMContentLoaded', function () {
       return window.startDirectApkDownloadV80();
     }
     if (typeof _origTriggerV80 === 'function') return _origTriggerV80();
+  };
+})();
+</script>
+
+
+<!-- V83: STUDY SHORTS (CURATED VERTICAL REELS + SMART AUTO-RECOMMENDATION ALGORITHM) -->
+<style>
+  body.v83-shorts-mode {
+    background: #000000 !important;
+    background-color: #000000 !important;
+    padding-bottom: 0 !important;
+    overflow: hidden !important;
+  }
+  body.v83-shorts-mode header.app-topbar,
+  body.v83-shorts-mode #subpageBar,
+  body.v83-shorts-mode #pwaInstallBar {
+    display: none !important;
+  }
+  body.v83-shorts-mode .container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .v83-shorts-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .v83-shorts-topbar > * { pointer-events: auto; }
+  .v83-top-back, .v83-top-refresh {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(8px);
+    color: #ffffff;
+    border-radius: 99px;
+    padding: 7px 13px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v83-top-refresh { width: 36px; height: 36px; padding: 0; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; }
+  .v83-top-tabs {
+    display: flex;
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(8px);
+    padding: 3px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .v83-tab-pill {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    padding: 6px 13px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v83-tab-pill.active {
+    background: linear-gradient(135deg, #14b8a6, #059669);
+    color: #ffffff;
+  }
+  .v83-shorts-feed {
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    background: #000000;
+    scrollbar-width: none;
+  }
+  .v83-shorts-feed::-webkit-scrollbar { display: none; }
+  .v83-short-slide {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    background: #050810;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v83-short-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v83-short-stage iframe,
+  .v83-short-stage video {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+  }
+  .v83-short-poster {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.7);
+  }
+  .v83-short-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.92) 100%);
+    pointer-events: none;
+    z-index: 4;
+  }
+  .v83-short-meta {
+    position: absolute;
+    left: 14px;
+    right: 76px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 6;
+    color: #ffffff;
+    pointer-events: none;
+  }
+  .v83-algo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(20, 184, 166, 0.25);
+    border: 1px solid rgba(94, 234, 212, 0.5);
+    color: #99f6e4;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-bottom: 7px;
+    backdrop-filter: blur(6px);
+  }
+  .v83-algo-badge.weak {
+    background: rgba(245, 158, 11, 0.26);
+    border-color: rgba(253, 224, 71, 0.6);
+    color: #fde047;
+  }
+  .v83-short-title {
+    font-size: 16.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+    margin-bottom: 5px;
+  }
+  .v83-short-sub {
+    font-size: 12px;
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+  .v83-short-actions {
+    position: absolute;
+    right: 12px;
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    z-index: 7;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+  }
+  .v83-act-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(8px);
+    color: #ffffff;
+    font-size: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.15s ease;
+  }
+  .v83-act-btn:active { transform: scale(0.88); }
+  .v83-act-btn.liked { background: rgba(225, 29, 72, 0.85); border-color: #fda4af; }
+  .v83-act-btn.saved { background: rgba(245, 158, 11, 0.88); border-color: #fde047; color: #061121; }
+  .v83-act-lbl {
+    font-size: 10px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-top: 3px;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  }
+  .v83-empty-box {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px;
+    color: #f8fafc;
+  }
+</style>
+
+<script>
+// ===== V83: STUDY SHORTS + SMART RECOMMENDATION ALGORITHM =====
+(function () {
+  const SHORTS_NOTICE_TAG = '[STUDY_SHORTS_V83]';
+  if (typeof PAGE_TITLES !== 'undefined') PAGE_TITLES.shorts = 'Study Shorts';
+
+  let _v83Mode = 'foryou'; // 'foryou' | 'saved'
+  let _v83Observer = null;
+  let _v83ActiveId = null;
+  let _v83ActiveEnterTs = 0;
+  let _v83SessionWatched = new Set();
+  let _v83CurrentList = [];
+
+  function getStudentAlgoKeyV83() {
+    const sid = (typeof stData !== 'undefined' && stData && stData.student && stData.student.id)
+      ? String(stData.student.id).toUpperCase()
+      : 'GUEST';
+    return 'ucc_st_shorts_algo_v83_' + sid;
+  }
+
+  function loadAlgoProfileV83() {
+    try {
+      const p = JSON.parse(localStorage.getItem(getStudentAlgoKeyV83()) || 'null');
+      if (p && typeof p === 'object') {
+        p.subjectScore = p.subjectScore || {};
+        p.chapterScore = p.chapterScore || {};
+        p.likedIds = Array.isArray(p.likedIds) ? p.likedIds : [];
+        p.savedIds = Array.isArray(p.savedIds) ? p.savedIds : [];
+        p.watchedIds = Array.isArray(p.watchedIds) ? p.watchedIds : [];
+        return p;
+      }
+    } catch (e) {}
+    return { subjectScore: {}, chapterScore: {}, likedIds: [], savedIds: [], watchedIds: [] };
+  }
+
+  function saveAlgoProfileV83(p) {
+    try { localStorage.setItem(getStudentAlgoKeyV83(), JSON.stringify(p)); } catch (e) {}
+  }
+
+  function isShortContentItemV83(c) {
+    if (!c || !c.link) return false;
+    const url = String(c.link || '').toLowerCase();
+    const type = String(c.type || '').toLowerCase();
+    const title = String(c.title || '').toLowerCase();
+    const chap = String(c.chapter || '').toLowerCase();
+    if (url.includes('/shorts/')) return true;
+    if (type.includes('short') || type.includes('reel') || type.includes('shot')) return true;
+    if (title.includes('#short') || chap.includes('#short') || chap.includes('study short') || chap.includes('study shot') || chap.includes('shorts')) return true;
+    return false;
+  }
+
+  function extractYtIdV83(url) {
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function getCuratedShortsPoolV83() {
+    if (typeof stData === 'undefined' || !stData) return [];
+    const s = stData.student || {};
+    const myClass = String(s.studentClass || '').trim().toLowerCase();
+    const pool = [];
+    const seen = new Set();
+
+    // 1. From notices tagged [STUDY_SHORTS_V83] (if admin publishes dedicated shorts list)
+    const noticesArr = Array.isArray(stData.notices) ? stData.notices : [];
+    noticesArr.forEach(n => {
+      if (!n || !String(n.title || '').startsWith(SHORTS_NOTICE_TAG)) return;
+      try {
+        const arr = JSON.parse(n.message || '[]');
+        if (Array.isArray(arr)) {
+          arr.forEach(item => {
+            if (item && item.link && !seen.has(item.id || item.link)) {
+              seen.add(item.id || item.link);
+              pool.push({
+                id: item.id || ('SH_' + seen.size),
+                title: item.title || 'Study Short',
+                subject: item.subject || 'General',
+                chapter: item.chapter || 'Quick Revision',
+                targetClass: item.targetClass || 'ALL',
+                date: item.date || n.date || '2027',
+                link: item.link
+              });
+            }
+          });
+        }
+      } catch (e) {}
+    });
+
+    // 2. From classesContent (any YouTube Shorts link or #shorts tagged video uploaded by Sir)
+    const allC = Array.isArray(stData.classesContent) ? stData.classesContent : [];
+    allC.forEach(c => {
+      if (!isShortContentItemV83(c)) return;
+      const tCls = String(c.targetClass || 'ALL').trim().toLowerCase();
+      if (tCls && tCls !== 'all' && myClass && tCls !== myClass) return;
+      const key = c.id || c.link;
+      if (!seen.has(key)) {
+        seen.add(key);
+        pool.push(c);
+      }
+    });
+
+    return pool;
+  }
+
+  function getWeakSubjectsFromResultsV83() {
+    const weak = new Set();
+    try {
+      if (typeof getMyStudentResultsV34 === 'function') {
+        const resList = getMyStudentResultsV34() || [];
+        resList.forEach(r => {
+          (r.subjects || []).forEach(sub => {
+            const full = Number(sub.full) || 100;
+            const u = (sub.ucc !== null && sub.ucc !== '') ? Number(sub.ucc) : null;
+            const sc = (sub.school !== null && sub.school !== '') ? Number(sub.school) : null;
+            const score = (u !== null && sc !== null) ? Math.min(u, sc) : (u !== null ? u : sc);
+            if (score !== null && full > 0 && (score / full) < 0.6) {
+              weak.add(String(sub.name || '').trim().toLowerCase());
+            }
+          });
+        });
+      }
+    } catch (e) {}
+    return weak;
+  }
+
+  function rankShortsWithAlgorithmV83(pool) {
+    const profile = loadAlgoProfileV83();
+    const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : {};
+    const myClass = String(s.studentClass || '').trim().toLowerCase();
+    const weakSubjects = getWeakSubjectsFromResultsV83();
+
+    const scored = pool.map(item => {
+      const subKey = String(item.subject || 'General').trim().toLowerCase();
+      const chapKey = String(item.chapter || 'General').trim().toLowerCase();
+      const tCls = String(item.targetClass || 'ALL').trim().toLowerCase();
+      let score = 0;
+      let reason = `✨ ${s.studentClass || 'U.C.C'} Recommended`;
+      let isWeakBoost = false;
+
+      // 1. Class relevance
+      if (myClass && tCls === myClass) score += 40;
+      else if (tCls === 'all' || !tCls) score += 15;
+
+      // 2. Weak Subject Auto-Boost from Exam Results
+      for (const ws of weakSubjects) {
+        if (ws && (subKey.includes(ws) || ws.includes(subKey))) {
+          score += 38;
+          reason = `🎯 Weak Subject Focus • ${item.subject}`;
+          isWeakBoost = true;
+          break;
+        }
+      }
+
+      // 3. Learned Interest from Watch-Time, Likes & Saves
+      const subAff = Number(profile.subjectScore[subKey]) || 0;
+      const chapAff = Number(profile.chapterScore[chapKey]) || 0;
+      score += Math.max(-25, Math.min(45, subAff)) + Math.max(-15, Math.min(25, chapAff));
+      if (!isWeakBoost && subAff >= 15) {
+        reason = `🔥 তোমার পছন্দের সাবজেক্ট • ${item.subject}`;
+      }
+
+      // 4. Freshness vs Already Watched
+      const isWatchedBefore = profile.watchedIds.includes(item.id);
+      const isWatchedNow = _v83SessionWatched.has(item.id);
+      if (isWatchedNow) score -= 60;
+      else if (isWatchedBefore) score -= 22;
+      else {
+        score += 28;
+        if (!isWeakBoost && subAff < 15) reason = `🆕 নতুন Study Short • ${item.subject}`;
+      }
+
+      // 5. Controlled exploration factor so feed stays dynamic
+      score += Math.random() * 9;
+
+      return { ...item, _score: score, _reason: reason, _weak: isWeakBoost };
+    });
+
+    scored.sort((a, b) => b._score - a._score);
+    return scored;
+  }
+
+  function recordWatchEngagementV83(shortId, durationSec) {
+    if (!shortId) return;
+    const item = _v83CurrentList.find(x => x.id === shortId);
+    if (!item) return;
+    const profile = loadAlgoProfileV83();
+    const subKey = String(item.subject || 'General').trim().toLowerCase();
+    const chapKey = String(item.chapter || 'General').trim().toLowerCase();
+
+    if (durationSec >= 10) {
+      profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) + 14;
+      profile.chapterScore[chapKey] = (profile.chapterScore[chapKey] || 0) + 10;
+    } else if (durationSec >= 4) {
+      profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) + 6;
+    } else if (durationSec > 0.4 && durationSec < 2.2) {
+      // Quick swipe away -> reduce priority slightly
+      profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) - 5;
+      profile.chapterScore[chapKey] = (profile.chapterScore[chapKey] || 0) - 6;
+    }
+
+    if (durationSec >= 3) {
+      _v83SessionWatched.add(shortId);
+      if (!profile.watchedIds.includes(shortId)) {
+        profile.watchedIds.push(shortId);
+        if (profile.watchedIds.length > 120) profile.watchedIds.shift();
+      }
+    }
+    saveAlgoProfileV83(profile);
+  }
+
+  function mountSlidePlayerV83(slideEl, item) {
+    if (!slideEl || !item) return;
+    const stage = slideEl.querySelector('.v83-short-stage');
+    if (!stage || stage.dataset.mounted === '1') return;
+    const ytId = extractYtIdV83(item.link);
+    if (ytId) {
+      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item.link || ''))) {
+      stage.innerHTML = `<video src="${item.link}" autoplay loop playsinline controls></video>`;
+    } else {
+      stage.innerHTML = `<iframe src="${item.link}" allow="autoplay" allowfullscreen></iframe>`;
+    }
+    stage.dataset.mounted = '1';
+  }
+
+  function unmountSlidePlayerV83(slideEl, item) {
+    if (!slideEl || !item) return;
+    const stage = slideEl.querySelector('.v83-short-stage');
+    if (!stage || stage.dataset.mounted !== '1') return;
+    const ytId = extractYtIdV83(item.link);
+    const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+    stage.innerHTML = thumb
+      ? `<img src="${thumb}" class="v83-short-poster" alt="Short">`
+      : '<div style="font-size:44px;">⚡</div>';
+    stage.dataset.mounted = '0';
+  }
+
+  window.toggleLikeShortV83 = function (sid, btn) {
+    const item = _v83CurrentList.find(x => x.id === sid);
+    const profile = loadAlgoProfileV83();
+    const idx = profile.likedIds.indexOf(sid);
+    const subKey = item ? String(item.subject || 'General').trim().toLowerCase() : '';
+    if (idx === -1) {
+      profile.likedIds.push(sid);
+      if (subKey) profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) + 22;
+      if (btn) btn.classList.add('liked');
+      if (typeof toast === 'function') toast('❤️ Liked! এই বিষয়ের আরও Study Shorts সামনে আসবে');
+    } else {
+      profile.likedIds.splice(idx, 1);
+      if (subKey) profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) - 10;
+      if (btn) btn.classList.remove('liked');
+    }
+    saveAlgoProfileV83(profile);
+  };
+
+  window.toggleSaveShortV83 = function (sid, btn) {
+    const item = _v83CurrentList.find(x => x.id === sid);
+    const profile = loadAlgoProfileV83();
+    const idx = profile.savedIds.indexOf(sid);
+    const subKey = item ? String(item.subject || 'General').trim().toLowerCase() : '';
+    if (idx === -1) {
+      profile.savedIds.push(sid);
+      if (subKey) profile.subjectScore[subKey] = (profile.subjectScore[subKey] || 0) + 18;
+      if (btn) btn.classList.add('saved');
+      if (typeof toast === 'function') toast('🔖 Saved! পরে রিভিশনের জন্য সেভ হলো');
+    } else {
+      profile.savedIds.splice(idx, 1);
+      if (btn) btn.classList.remove('saved');
+      if (_v83Mode === 'saved') window.rebuildShortsFeedV83(false);
+    }
+    saveAlgoProfileV83(profile);
+  };
+
+  window.scrollNextShortV83 = function (idx) {
+    const feed = document.getElementById('v83ShortsFeed');
+    if (!feed) return;
+    const slides = feed.querySelectorAll('.v83-short-slide');
+    if (slides[idx + 1]) {
+      slides[idx + 1].scrollIntoView({ behavior: 'smooth' });
+    } else if (slides[0]) {
+      slides[0].scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  window.setShortsModeV83 = function (mode) {
+    _v83Mode = mode === 'saved' ? 'saved' : 'foryou';
+    const b1 = document.getElementById('v83TabForYou');
+    const b2 = document.getElementById('v83TabSaved');
+    if (b1) b1.classList.toggle('active', _v83Mode === 'foryou');
+    if (b2) b2.classList.toggle('active', _v83Mode === 'saved');
+    window.rebuildShortsFeedV83(false);
+  };
+
+  function cleanupShortsObserverV83() {
+    if (_v83ActiveId && _v83ActiveEnterTs) {
+      recordWatchEngagementV83(_v83ActiveId, (Date.now() - _v83ActiveEnterTs) / 1000);
+    }
+    _v83ActiveId = null;
+    _v83ActiveEnterTs = 0;
+    if (_v83Observer) { _v83Observer.disconnect(); _v83Observer = null; }
+  }
+
+  window.rebuildShortsFeedV83 = function (showToastMsg) {
+    cleanupShortsObserverV83();
+    const feed = document.getElementById('v83ShortsFeed');
+    if (!feed) return;
+    const pool = getCuratedShortsPoolV83();
+    const profile = loadAlgoProfileV83();
+
+    let list = _v83Mode === 'saved'
+      ? pool.filter(x => profile.savedIds.includes(x.id)).map(x => ({ ...x, _reason: '🔖 তোমার সেভ করা Study Short', _weak: false }))
+      : rankShortsWithAlgorithmV83(pool);
+
+    _v83CurrentList = list;
+
+    if (!list.length) {
+      feed.innerHTML = `
+        <div class="v83-empty-box">
+          <div style="font-size:52px;margin-bottom:10px;">⚡</div>
+          <div style="font-size:18px;font-weight:800;color:#fde047;margin-bottom:6px;">
+            ${_v83Mode === 'saved' ? 'কোনো Study Short সেভ করা নেই' : 'Study Shorts খুব শীঘ্রই আসছে!'}
+          </div>
+          <div style="font-size:13px;color:#cbd5e1;max-width:300px;line-height:1.5;margin-bottom:18px;">
+            ${_v83Mode === 'saved'
+              ? 'যে Study Short-টা ভালো লাগবে, ডানদিকের 🔖 বাটনে চাপলেই এখানে সেভ হয়ে থাকবে।'
+              : 'স্যার যখনই কোনো YouTube Shorts লিংক বা #shorts ভিডিও আপলোড করবেন, Smart Algorithm তোমার পড়াশোনা অনুযায়ী এখানে সাজিয়ে দেখাবে।'}
+          </div>
+          <button type="button" class="btn btn-accent" style="max-width:200px;" onclick="${_v83Mode === 'saved' ? "setShortsModeV83('foryou')" : "openPage('home')"}">
+            ${_v83Mode === 'saved' ? '✨ For You দেখো' : '← Home-এ ফিরে যাও'}
+          </button>
+        </div>`;
+      return;
+    }
+
+    feed.innerHTML = list.map((item, idx) => {
+      const ytId = extractYtIdV83(item.link);
+      const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+      const isLiked = profile.likedIds.includes(item.id);
+      const isSaved = profile.savedIds.includes(item.id);
+      return `
+      <div class="v83-short-slide" data-sid="${item.id}" data-idx="${idx}">
+        <div class="v83-short-stage" data-mounted="0">
+          ${thumb ? `<img src="${thumb}" class="v83-short-poster" alt="Short">` : '<div style="font-size:44px;">⚡</div>'}
+        </div>
+        <div class="v83-short-scrim"></div>
+        <div class="v83-short-meta">
+          <div class="v83-algo-badge ${item._weak ? 'weak' : ''}">${item._reason}</div>
+          <div class="v83-short-title">${item.title}</div>
+          <div class="v83-short-sub">${item.subject || 'General'} • ${item.chapter || 'Quick Trick'} • ${item.date || '2027'}</div>
+        </div>
+        <div class="v83-short-actions">
+          <div style="text-align:center;">
+            <button type="button" class="v83-act-btn ${isLiked ? 'liked' : ''}" onclick="toggleLikeShortV83('${item.id}', this)">❤️</button>
+            <div class="v83-act-lbl">Like</div>
+          </div>
+          <div style="text-align:center;">
+            <button type="button" class="v83-act-btn ${isSaved ? 'saved' : ''}" onclick="toggleSaveShortV83('${item.id}', this)">🔖</button>
+            <div class="v83-act-lbl">Save</div>
+          </div>
+          <div style="text-align:center;">
+            <button type="button" class="v83-act-btn" onclick="scrollNextShortV83(${idx})">⬇️</button>
+            <div class="v83-act-lbl">Next</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    feed.scrollTop = 0;
+
+    // Lazy-mount ONLY the visible Short for zero-lag playback & watch-time tracking
+    _v83Observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        const slide = entry.target;
+        const sid = slide.dataset.sid;
+        const item = _v83CurrentList.find(x => x.id === sid);
+        if (!item) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+          if (_v83ActiveId && _v83ActiveId !== sid && _v83ActiveEnterTs) {
+            recordWatchEngagementV83(_v83ActiveId, (Date.now() - _v83ActiveEnterTs) / 1000);
+          }
+          _v83ActiveId = sid;
+          _v83ActiveEnterTs = Date.now();
+          mountSlidePlayerV83(slide, item);
+        } else if (!entry.isIntersecting) {
+          unmountSlidePlayerV83(slide, item);
+        }
+      });
+    }, { root: feed, threshold: [0.2, 0.65] });
+
+    feed.querySelectorAll('.v83-short-slide').forEach(sl => _v83Observer.observe(sl));
+    if (showToastMsg && typeof toast === 'function') toast('✨ Smart Feed রিফ্রেশ হয়েছে!');
+  };
+
+  // Hook openPage to toggle full-screen Shorts mode & clean up players when leaving
+  const _origOpenPageV83 = window.openPage;
+  window.openPage = function (name) {
+    const leavingShorts = document.body.classList.contains('v83-shorts-mode') && name !== 'shorts';
+    if (leavingShorts) {
+      cleanupShortsObserverV83();
+      const feed = document.getElementById('v83ShortsFeed');
+      if (feed) feed.innerHTML = '';
+    }
+    if (typeof _origOpenPageV83 === 'function') _origOpenPageV83(name);
+    const isShorts = name === 'shorts';
+    document.body.classList.toggle('v83-shorts-mode', isShorts);
+    if (isShorts) {
+      window.rebuildShortsFeedV83(false);
+    }
+  };
+
+  // Inject Study Shorts Hero Tile on Home Dashboard & update sidebar pill count
+  const _origRenderAllV83 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV83 === 'function') _origRenderAllV83();
+    const pool = getCuratedShortsPoolV83();
+    const pill = document.getElementById('sideShortsPill');
+    if (pill) pill.textContent = pool.length > 0 ? String(pool.length) : 'Auto';
+
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid && !grid.querySelector('[data-tile="shorts"]')) {
+      const tileHtml = `
+        <div class="dash-tile" data-tile="shorts" onclick="openPage('shorts')">
+          <span class="dash-tile-badge" style="background:linear-gradient(135deg,#ec4899,#f59e0b);">${pool.length > 0 ? pool.length + ' Shorts' : 'SMART'}</span>
+          <div class="dash-tile-circle" style="background:rgba(236,72,153,0.14);color:#db2777;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div class="dash-tile-label">Study Shorts</div>
+          <div class="dash-tile-sub">Smart Auto Feed</div>
+        </div>`;
+      // Insert right after the first tile (Live & Video) so students see it prominently!
+      const firstTile = grid.firstElementChild;
+      if (firstTile) firstTile.insertAdjacentHTML('afterend', tileHtml);
+      else grid.insertAdjacentHTML('beforeend', tileHtml);
+    }
   };
 })();
 </script>
