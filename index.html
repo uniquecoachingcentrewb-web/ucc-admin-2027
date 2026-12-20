@@ -722,7 +722,7 @@
 <body>
 
 <!-- SPLASH -->
-<div id="splashScreen">
+<div id="splashScreen"><script>try{if(localStorage.getItem("ucc_user_v4")){document.getElementById("splashScreen").style.display="none";}}catch(e){}</script>
   <div class="splash-ring"><img src="logo.png?v=4" alt="Logo" onerror="this.style.display='none'"></div>
   <h1 id="splashBrandTitle" class="splash-title">U.C.C Institute</h1>
   <p class="splash-tag">Learn • Grow • Succeed</p>
@@ -803,6 +803,10 @@
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Live / Video / PDF / Test</span>
       <span style="color:var(--accent-light);">→</span>
     </button>
+    <button id="sideShortsChBtnV119" class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openShortsChModalV119()">
+      <span class="side-left">⚡ Study Shorts Channels</span>
+      <span id="sideShortsChPillV119" class="side-pill">Class</span>
+    </button>
     <button id="sideRoutineBtn" class="side-item" onclick="openSidePage('routine')">
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Class &amp; Exam Routine</span>
       <span id="sideRoutinePill" class="side-pill">0</span>
@@ -845,8 +849,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v118)</span>
-      <span class="side-pill">v118</span>
+      <span class="side-left">🔄 Force Refresh App (v120)</span>
+      <span class="side-pill">v120</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1838,7 +1842,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v118_strict_dedupe_fix';
+    const UI_BUILD = 'ucc_teacher_v120_superfast';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -20099,6 +20103,242 @@ window.getRealNoticesList = function () {
     }
     if (typeof _origRenderAllV118 === 'function') _origRenderAllV118(keepReceipt);
   };
+})();
+</script>
+
+
+<!-- V119 ADMIN: CLASS-WISE STUDY SHORTS CHANNELS MANAGER -->
+<div id="v119ShortsChModal" style="display:none;position:fixed;inset:0;z-index:360;background:rgba(2,8,18,0.82);justify-content:center;align-items:center;padding:14px;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="width:100%;max-width:440px;max-height:92vh;overflow-y:auto;background:var(--bg-card);color:var(--text);border:2px solid var(--accent);border-radius:22px;padding:18px 16px;box-shadow:0 22px 54px rgba(0,0,0,0.5);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div>
+        <strong style="font-size:16.5px;color:var(--accent-light);">⚡ Study Shorts Channels (Class-wise)</strong>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">প্রতিটি ক্লাসের জন্য আলাদা আলাদা YouTube চ্যানেলের লিংক দিন</div>
+      </div>
+      <button type="button" class="close-btn" onclick="document.getElementById('v119ShortsChModal').style.display='none'">✕</button>
+    </div>
+
+    <div style="background:var(--bg-subcard);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:12px;">
+      <div class="row-2" style="margin-bottom:8px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:11.5px;">Target Class *</label>
+          <select id="v119ChClass" style="padding:9px;font-size:13px;font-weight:700;"></select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:11.5px;">Channel Name</label>
+          <input id="v119ChName" type="text" placeholder="e.g. Yourstudy" style="padding:9px;font-size:13px;">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:9px;">
+        <label style="font-size:11.5px;">YouTube Channel Link *</label>
+        <input id="v119ChUrl" type="url" placeholder="https://youtube.com/@... বা channel/UC..." style="padding:9px;font-size:13px;">
+      </div>
+      <button type="button" class="btn btn-accent" style="padding:10px;font-size:13px;" onclick="addShortsChV119()">➕ Add Channel for This Class</button>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <strong style="font-size:12.5px;color:var(--accent-light);">Added Channels (<span id="v119ChCount">0</span>)</strong>
+      <select id="v119ChFilter" onchange="renderShortsChListV119()" style="width:auto;padding:5px 9px;font-size:11.5px;font-weight:700;"></select>
+    </div>
+
+    <div id="v119ChList" style="display:grid;gap:7px;margin-bottom:13px;max-height:240px;overflow-y:auto;"></div>
+
+    <button type="button" id="v119ChSaveBtn" class="btn btn-accent" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;padding:12px;font-size:13.5px;" onclick="saveShortsChV119()">
+      💾 Save &amp; Sync to Student App
+    </button>
+  </div>
+</div>
+
+<script>
+// ===== V119 ADMIN: CLASS-WISE STUDY SHORTS CHANNELS MANAGER =====
+(function () {
+  const CH_KEY = 'ucc_admin_shorts_channels_v119';
+  const CH_TAG = '[SHORTS_CHANNELS_V86]';
+  let chList = [];
+
+  function populateClassDropdownsV119() {
+    const clsList = (typeof CLASSES !== 'undefined' && Array.isArray(CLASSES))
+      ? CLASSES
+      : ['Nursery','KG','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7','Class 8','Class 9','Class 10','Class 11','Class 12'];
+    const addSel = document.getElementById('v119ChClass');
+    const filtSel = document.getElementById('v119ChFilter');
+    if (addSel && !addSel.options.length) {
+      addSel.innerHTML = '<option value="ALL">All Classes (সব ক্লাস)</option>' +
+        clsList.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+    if (filtSel && !filtSel.options.length) {
+      filtSel.innerHTML = '<option value="SHOW_ALL">Filter: All</option><option value="ALL">Only All Classes</option>' +
+        clsList.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+  }
+
+  function loadShortsChV119() {
+    // 1. Prefer latest synced from server notices
+    if (typeof notices !== 'undefined' && Array.isArray(notices)) {
+      const srv = notices.filter(n => n && String(n.title || '').startsWith(CH_TAG));
+      if (srv.length) {
+        try {
+          const parsed = JSON.parse(srv[srv.length - 1].message || '[]');
+          if (Array.isArray(parsed)) {
+            localStorage.setItem(CH_KEY, JSON.stringify(parsed));
+            return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+    // 2. Fallback to localStorage
+    try {
+      const saved = JSON.parse(localStorage.getItem(CH_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (e) {}
+    return [
+      { name: 'Yourstudy', url: 'https://youtube.com/@yourstudyeducation', targetClass: 'ALL' },
+      { name: 'Lakshya Navodaya', url: 'https://youtube.com/@lakshyanavodayacoaching', targetClass: 'ALL' }
+    ];
+  }
+
+  window.renderShortsChListV119 = function () {
+    const box = document.getElementById('v119ChList');
+    const cnt = document.getElementById('v119ChCount');
+    const filtEl = document.getElementById('v119ChFilter');
+    const filt = filtEl ? filtEl.value : 'SHOW_ALL';
+    if (cnt) cnt.textContent = chList.length;
+    const pill = document.getElementById('sideShortsChPillV119');
+    if (pill) pill.textContent = chList.length + ' Ch';
+    if (!box) return;
+
+    const indexed = chList.map((c, idx) => ({ ...c, _idx: idx }));
+    const filtered = filt === 'SHOW_ALL' ? indexed : indexed.filter(c => (c.targetClass || 'ALL') === filt);
+
+    box.innerHTML = filtered.length ? filtered.map(c => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subcard);border:1px solid var(--accent-border);border-radius:12px;padding:9px 10px;">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:13px;color:var(--text);">${c.name || 'YouTube Channel'}</strong>
+            <span class="badge-ok" style="font-size:10px;padding:2px 7px;">${c.targetClass === 'ALL' || !c.targetClass ? 'All Classes' : c.targetClass}</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${c.url}</div>
+        </div>
+        <button type="button" onclick="delShortsChV119(${c._idx})" style="border:none;background:var(--danger-soft);color:var(--danger);padding:6px 9px;border-radius:8px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
+      </div>
+    `).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px 0;">এই ক্লাসে এখনো কোনো চ্যানেল যোগ করা হয়নি।</div>';
+  };
+
+  window.openShortsChModalV119 = function () {
+    if (typeof closeSidebar === 'function') closeSidebar();
+    populateClassDropdownsV119();
+    chList = loadShortsChV119();
+    window.renderShortsChListV119();
+    document.getElementById('v119ShortsChModal').style.display = 'flex';
+  };
+
+  window.addShortsChV119 = function () {
+    const clsEl = document.getElementById('v119ChClass');
+    const nameEl = document.getElementById('v119ChName');
+    const urlEl = document.getElementById('v119ChUrl');
+    const targetClass = (clsEl && clsEl.value) || 'ALL';
+    const url = (urlEl && urlEl.value || '').trim();
+    if (!url || (!url.includes('youtube.com/') && !url.startsWith('UC') && !url.startsWith('@'))) {
+      toast('সঠিক YouTube চ্যানেলের লিংক দিন!');
+      return;
+    }
+    const autoName = (url.match(/@([A-Za-z0-9._-]+)/) || [])[1] || 'YouTube Channel';
+    const name = (nameEl && nameEl.value || '').trim() || autoName;
+    chList.push({ name, url, targetClass });
+    localStorage.setItem(CH_KEY, JSON.stringify(chList));
+    if (nameEl) nameEl.value = '';
+    if (urlEl) urlEl.value = '';
+    window.renderShortsChListV119();
+    toast(`+ ${name} (${targetClass}) যোগ হয়েছে — নিচে Save & Sync চাপুন`);
+  };
+
+  window.delShortsChV119 = function (idx) {
+    chList.splice(idx, 1);
+    localStorage.setItem(CH_KEY, JSON.stringify(chList));
+    window.renderShortsChListV119();
+  };
+
+  window.saveShortsChV119 = async function () {
+    localStorage.setItem(CH_KEY, JSON.stringify(chList));
+    const btn = document.getElementById('v119ChSaveBtn');
+    btn.disabled = true; btn.textContent = 'Syncing to Student App...';
+    const api = (typeof API_URL !== 'undefined' && API_URL)
+      ? API_URL
+      : 'https://script.google.com/macros/s/AKfycbwAuSfDoikCc998pVuwz0HySky1fChn-Tj8p7OeuUAr_WPG7IFZkfGB5LUO6NlvkiKO/exec';
+    try {
+      const res = await fetch(api, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: 'ALL',
+          title: CH_TAG,
+          message: JSON.stringify(chList),
+          link: ''
+        })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok' && typeof applyServerPayload === 'function') {
+        applyServerPayload(data);
+      }
+      toast('✅ সব ক্লাসের Study Shorts Channels সেভ ও সিঙ্ক হয়েছে!');
+      document.getElementById('v119ShortsChModal').style.display = 'none';
+    } catch (e) {
+      toast('নেটওয়ার্ক সমস্যা! আবার চেষ্টা করুন।');
+    } finally {
+      btn.disabled = false; btn.textContent = '💾 Save & Sync to Student App';
+    }
+  };
+
+  // Hide [SHORTS_CHANNELS_V86] from Admin's regular Active Notices list
+  const _origRenderContentV119 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (typeof _origRenderContentV119 === 'function') _origRenderContentV119();
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox && typeof notices !== 'undefined' && Array.isArray(notices)) {
+      const cleanN = notices.filter(n => {
+        const t = String(n && n.title || '');
+        return !t.startsWith('[');
+      });
+      const nCnt = document.getElementById('notCount');
+      if (nCnt) nCnt.textContent = cleanN.length;
+      nBox.innerHTML = cleanN.length
+        ? cleanN.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
+    }
+  };
+})();
+</script>
+
+
+<!-- V120: SUPERFAST PERFORMANCE ENGINE (INSTANT BOOT + 60FPS LISTS + COALESCED RENDER) -->
+<style>
+  .student-row, .req-card, .info-item, .class-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+  }
+  .dash-tile, .dash-stat-card, .student-row, .class-card {
+    will-change: transform;
+  }
+</style>
+<script>
+(function () {
+  // Batch rapid back-to-back renderAll() calls into a single animation frame
+  const _rawRenderAllV120 = window.renderAll;
+  if (typeof _rawRenderAllV120 === 'function') {
+    let _rafId = 0;
+    let _keepFlag = false;
+    window.renderAll = function (keepReceipt = false) {
+      if (keepReceipt) _keepFlag = true;
+      if (_rafId) return;
+      _rafId = requestAnimationFrame(() => {
+        const keep = _keepFlag;
+        _rafId = 0;
+        _keepFlag = false;
+        _rawRenderAllV120(keep);
+      });
+    };
+  }
 })();
 </script>
 
