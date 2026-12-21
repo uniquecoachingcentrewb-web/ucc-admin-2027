@@ -1091,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v102)</span>
-      <span class="side-pill">v102</span>
+      <span class="side-left">🔄 Force Refresh App (v105)</span>
+      <span class="side-pill">v105</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1695,7 +1695,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v102_streaming_katex_gemini_ui';
+    const UI_BUILD = 'ucc_student_v105_zero_lag_krishna_touch';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -11901,20 +11901,80 @@ document.addEventListener('DOMContentLoaded', function () {
   };
 
   // Upgrade Microphone button: explicitly request audio permission via getUserMedia FIRST
-  const _origMicV99 = window.toggleKrishnaMicV99;
-  window.toggleKrishnaMicV99 = async function () {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-        s.getTracks().forEach(t => t.stop());
-      } catch (err) {
-        if (typeof toast === 'function') {
-          toast('🎤 মাইক্রোফোন পারমিশন ব্লক আছে! ফোনের Settings > Apps > Permissions থেকে Microphone Allow করো।');
-        }
-        return;
-      }
+  // V104: Clean, accurate Bengali/English live voice input (no duplicate text, no getUserMedia lock)
+  window.toggleKrishnaMicV99 = function () {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      if (typeof toast === 'function') toast('এই ব্রাউজারে মাইক সাপোর্ট করছে না, লিখে প্রশ্ন করো।');
+      return;
     }
-    if (typeof _origMicV99 === 'function') _origMicV99();
+    const micBtn = document.getElementById('v99MicBtn');
+    const inp = document.getElementById('v99PromptInput');
+
+    if (window._v104Listening && window._v104Recog) {
+      try { window._v104Recog.stop(); } catch (e) {}
+      return;
+    }
+
+    // Stop any ongoing AI speech so mic does not pick up speaker audio
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+
+    const baseText = (inp && inp.value.trim()) ? inp.value.trim() + ' ' : '';
+    const rec = new SpeechRec();
+    window._v104Recog = rec;
+    rec.lang = 'bn-IN';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+      window._v104Listening = true;
+      if (micBtn) micBtn.classList.add('listening');
+      if (typeof toast === 'function') toast('🎤 বলো, আমি শুনছি...');
+    };
+
+    rec.onresult = (ev) => {
+      let finalChunk = '';
+      let interimChunk = '';
+      for (let i = 0; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        const t = (res && res[0] && res[0].transcript) ? res[0].transcript : '';
+        if (res.isFinal) finalChunk += t;
+        else interimChunk += t;
+      }
+      const combined = (finalChunk + interimChunk).trim();
+      if (inp && combined) {
+        inp.value = (baseText + combined).trim();
+      }
+    };
+
+    rec.onerror = (ev) => {
+      const errCode = ev && ev.error ? ev.error : '';
+      if (typeof toast === 'function') {
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          toast('🎤 মাইক পারমিশন ব্লক আছে! Chrome/App Settings থেকে Microphone Allow করো।');
+        } else if (errCode === 'no-speech') {
+          toast('🎤 কোনো কথা শোনা যায়নি, একটু জোরে বলো।');
+        } else {
+          toast('🎤 মাইক শুনতে পায়নি, আবার চেষ্টা করো।');
+        }
+      }
+    };
+
+    rec.onend = () => {
+      window._v104Listening = false;
+      if (micBtn) micBtn.classList.remove('listening');
+      if (inp) inp.focus();
+    };
+
+    try {
+      rec.start();
+    } catch (e) {
+      window._v104Listening = false;
+      if (micBtn) micBtn.classList.remove('listening');
+    }
   };
 
   // Wire Krishna AI camera buttons to use the new Live Camera Scanner
@@ -12384,6 +12444,512 @@ document.addEventListener('DOMContentLoaded', function () {
     color: #064e3b;
   }
 </style>
+
+
+<!-- V103: COMPACT INTRO BANNER + REORDERED HOME TILES + TRUE GEMINI APP INTERFACE -->
+<style>
+  /* ===== 1. COMPACT & SLEEK INTRODUCING KRISHNA AI BANNER ===== */
+  #page-home .dash-hero {
+    padding-bottom: 46px !important;
+  }
+  .v101-intro-banner {
+    margin: -34px 0 6px !important;
+    padding: 9px 12px !important;
+    border-radius: 18px !important;
+  }
+  .v101-mascot-wrap svg {
+    width: 54px !important;
+    height: 62px !important;
+  }
+  .v101-feather-left, .v101-feather-right {
+    width: 48px !important;
+    height: 72px !important;
+    opacity: 0.65 !important;
+  }
+  .v101-intro-pill {
+    font-size: 9.5px !important;
+    padding: 1px 9px !important;
+    margin-bottom: 2px !important;
+  }
+  .v101-intro-title {
+    font-size: 20px !important;
+    line-height: 1.1 !important;
+  }
+  .v101-intro-sub {
+    font-size: 10.5px !important;
+    margin-top: 1px !important;
+  }
+  .v101-intro-bottom {
+    margin-top: 5px !important;
+    gap: 6px !important;
+  }
+  .v101-smart-tag {
+    font-size: 9.5px !important;
+    padding: 3px 8px !important;
+  }
+  .v101-try-btn {
+    font-size: 10.5px !important;
+    padding: 3.5px 10px !important;
+  }
+
+  /* ===== 2. TRUE GEMINI APP STYLE CHAT INTERFACE ===== */
+  body.v101-ai-fullscreen #page-krishna_ai.active,
+  body.v101-ai-fullscreen .v99-ai-shell {
+    background: #ffffff !important;
+  }
+  /* Minimalist Gemini Top Bar */
+  body.v101-ai-fullscreen .v99-ai-header {
+    background: #ffffff !important;
+    color: #1f1f1f !important;
+    border-bottom: 1px solid #f0f2f5 !important;
+    box-shadow: none !important;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px !important;
+  }
+  body.v101-ai-fullscreen .v101-ai-back {
+    background: #f0f4f9 !important;
+    color: #1f1f1f !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 38px !important;
+    height: 38px !important;
+  }
+  body.v101-ai-fullscreen .v99-ai-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 18px !important;
+    background: linear-gradient(135deg, #e0f2fe, #e6f4f1) !important;
+    border: 1.5px solid #0d9488 !important;
+  }
+  body.v101-ai-fullscreen .v101-ai-hdr-title {
+    color: #1f1f1f !important;
+    font-size: 17.5px !important;
+  }
+  body.v101-ai-fullscreen .v101-ai-hdr-title span {
+    color: #0f766e !important;
+  }
+  body.v101-ai-fullscreen .v101-ai-hdr-sub {
+    color: #5f6368 !important;
+    font-size: 11px !important;
+  }
+  body.v101-ai-fullscreen .v99-hdr-btn {
+    background: #f0f4f9 !important;
+    color: #1f1f1f !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  /* Clean Gemini Chat Area */
+  body.v101-ai-fullscreen .v99-chat-body {
+    background: #ffffff !important;
+    padding: 16px 16px 24px !important;
+    gap: 18px !important;
+  }
+  /* Gemini-style Welcome Screen */
+  body.v101-ai-fullscreen .v99-welcome-box {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    padding: 10px 4px !important;
+    margin: auto 0 !important;
+  }
+  .v103-gem-hi {
+    font-family: 'Baloo Da 2', 'Noto Sans Bengali', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    background: linear-gradient(90deg, #1a73e8, #0f766e, #7c3aed);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .v103-gem-sub {
+    font-size: 18px;
+    font-weight: 600;
+    color: #5f6368;
+    line-height: 1.4;
+    margin-bottom: 18px;
+  }
+  body.v101-ai-fullscreen .v99-quick-grid {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 9px !important;
+  }
+  body.v101-ai-fullscreen .v99-quick-btn {
+    flex-direction: row !important;
+    padding: 10px 15px !important;
+    border-radius: 99px !important;
+    background: #f0f4f9 !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #1f1f1f !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+  }
+
+  /* User Bubble: Soft Gemini Pill */
+  body.v101-ai-fullscreen .v99-msg.user {
+    background: #f0f4f9 !important;
+    color: #1f1f1f !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 22px 22px 6px 22px !important;
+    padding: 12px 16px !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    max-width: 85% !important;
+  }
+
+  /* AI Response: Borderless Clean Gemini Document Look */
+  body.v101-ai-fullscreen .v99-msg.ai {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 2px !important;
+    border-radius: 0 !important;
+    color: #1f1f1f !important;
+    font-size: 16.5px !important;
+    line-height: 1.82 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  body.v101-ai-fullscreen .v99-ai-foot {
+    border-top: none !important;
+    padding-top: 6px !important;
+    margin-top: 8px !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+  }
+  body.v101-ai-fullscreen .v99-speak-pill {
+    background: #f0f4f9 !important;
+    border: none !important;
+    color: #444746 !important;
+    padding: 5px 12px !important;
+    border-radius: 99px !important;
+    font-size: 12px !important;
+  }
+
+  /* Floating Pill Input Bar (Gemini Style) */
+  body.v101-ai-fullscreen .v99-input-bar {
+    background: #f0f4f9 !important;
+    margin: 6px 12px calc(12px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 8px !important;
+    border-radius: 28px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important;
+  }
+  body.v101-ai-fullscreen .v99-tool-btn {
+    background: transparent !important;
+    border: none !important;
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    font-size: 18px !important;
+  }
+  body.v101-ai-fullscreen .v99-input-bar input[type="text"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 8px 6px !important;
+    font-size: 15.5px !important;
+    color: #1f1f1f !important;
+  }
+  body.v101-ai-fullscreen .v99-send-btn {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    background: #0f766e !important;
+    color: #ffffff !important;
+  }
+</style>
+
+<script>
+// ===== V103: REORDER HOME TILES (VIDEOS & SHORTS ON TOP, MOCK TEST LOWER) + GEMINI WELCOME =====
+(function () {
+  function reorderHomeTilesV103() {
+    const grid = document.getElementById('dashTilesGrid');
+    if (!grid) return;
+    const priority = {
+      fees: 1,
+      idcard: 2,
+      routine: 3,
+      notices: 4,
+      results: 5,
+      videos: 6,
+      shorts: 7,
+      pdfs: 8,
+      tests: 9,
+      krishna_ai: 10
+    };
+    const tiles = Array.from(grid.children);
+    tiles.sort((a, b) => {
+      const getKey = (el) => {
+        const dt = el.getAttribute('data-tile');
+        if (dt) return dt;
+        const oc = el.getAttribute('onclick') || '';
+        const m = oc.match(/openPage\('([^']+)'\)/);
+        return m ? m[1] : 'zzz';
+      };
+      return (priority[getKey(a)] || 50) - (priority[getKey(b)] || 50);
+    });
+    tiles.forEach(t => grid.appendChild(t));
+  }
+
+  // Upgrade Welcome screen inside Krishna AI to Gemini-style greeting
+  const _origRenderAllV103 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV103 === 'function') _origRenderAllV103();
+    reorderHomeTilesV103();
+  };
+
+  // Observe chat body for welcome box upgrade
+  const obs = new MutationObserver(() => {
+    const wb = document.querySelector('#v99ChatBody .v99-welcome-box');
+    if (wb && !wb.dataset.v103Done) {
+      wb.dataset.v103Done = '1';
+      const sName = (typeof stData !== 'undefined' && stData && stData.student && stData.student.name)
+        ? stData.student.name.split(' ')[0]
+        : 'বন্ধু';
+      wb.innerHTML = `
+        <div class="v103-gem-hi">হ্যালো, ${sName}</div>
+        <div class="v103-gem-sub">আজ পড়াশোনায় কীভাবে সাহায্য করতে পারি?</div>
+        <div class="v99-quick-grid">
+          <button type="button" class="v99-quick-btn" onclick="document.getElementById('v99CamInput').click()">📷 অঙ্ক স্ক্যান করো</button>
+          <button type="button" class="v99-quick-btn" onclick="document.getElementById('v99MicBtn').click()">🎤 মুখে প্রশ্ন বলো</button>
+          <button type="button" class="v99-quick-btn" onclick="document.getElementById('v99PromptInput').focus()">✍️ লিখে জিজ্ঞাসা করো</button>
+        </div>
+      `;
+    }
+  });
+  const chatBody = document.getElementById('v99ChatBody');
+  if (chatBody) obs.observe(chatBody, { childList: true });
+
+  setTimeout(reorderHomeTilesV103, 300);
+})();
+</script>
+
+
+<!-- V105: ZERO-LAG 60FPS ENGINE + DIVINE "SRI KRISHNA'S TOUCH" MICRO-ANIMATIONS -->
+<style>
+  /* 1. Zero-Lag Touch & Scroll Performance (Removes 300ms delay, GPU-only compositing) */
+  html, body {
+    touch-action: manipulation;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+  button, a, .dash-tile, .dash-stat-card, .side-item, .v101-intro-banner, .v72-vid-card, .v61-subj-card {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 2. Smooth 60fps Page Glide (GPU translate3d + opacity only — zero lag) */
+  @keyframes v105DivineGlide {
+    0% { opacity: 0; transform: translate3d(0, 9px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .page.active {
+    animation: v105DivineGlide 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform, opacity;
+  }
+
+  /* 3. Divine Peacock-Gold Touch Ripple ("শ্রীকৃষ্ণের ছোঁয়া") */
+  @keyframes v105AuraBloom {
+    0% {
+      transform: translate3d(-50%, -50%, 0) scale(0.2);
+      opacity: 0.72;
+    }
+    65% {
+      transform: translate3d(-50%, -50%, 0) scale(1.15);
+      opacity: 0.28;
+    }
+    100% {
+      transform: translate3d(-50%, -50%, 0) scale(1.65);
+      opacity: 0;
+    }
+  }
+  @keyframes v105FeatherFloat {
+    0% {
+      transform: translate3d(-50%, -50%, 0) scale(0.55) rotate(-14deg);
+      opacity: 0;
+    }
+    30% {
+      transform: translate3d(-50%, -72%, 0) scale(1) rotate(4deg);
+      opacity: 0.92;
+    }
+    100% {
+      transform: translate3d(-50%, -135%, 0) scale(0.75) rotate(16deg);
+      opacity: 0;
+    }
+  }
+  .v105-touch-aura {
+    position: fixed;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    background: radial-gradient(circle, rgba(253, 224, 71, 0.55) 0%, rgba(20, 184, 166, 0.34) 48%, rgba(56, 189, 248, 0) 74%);
+    animation: v105AuraBloom 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+  }
+  .v105-touch-spark {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    font-size: 13px;
+    line-height: 1;
+    filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.85));
+    animation: v105FeatherFloat 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  /* 4. Divine Golden-Peacock Top Shimmer Wave (On Refresh / Sync / AI Thinking) */
+  @keyframes v105WaveSweep {
+    0% { transform: translate3d(-100%, 0, 0); opacity: 0.95; }
+    100% { transform: translate3d(200%, 0, 0); opacity: 0.95; }
+  }
+  #v105DivineWaveBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    z-index: 10000;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  #v105DivineWaveBar.active {
+    opacity: 1;
+  }
+  #v105DivineWaveBar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 55%;
+    background: linear-gradient(90deg, transparent 0%, #38bdf8 22%, #14b8a6 48%, #fde047 75%, transparent 100%);
+    animation: v105WaveSweep 0.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+
+  /* Soft tactile press feedback on tiles & cards */
+  .dash-tile, .dash-stat-card, .v101-intro-banner {
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  .dash-tile:active, .dash-stat-card:active {
+    transform: scale(0.955) !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page.active, .v105-touch-aura, .v105-touch-spark, #v105DivineWaveBar::after {
+      animation: none !important;
+    }
+  }
+</style>
+
+<div id="v105DivineWaveBar" aria-hidden="true"></div>
+
+<script>
+// ===== V105: ZERO-LAG DIVINE TOUCH & REFRESH AURA CONTROLLER =====
+(function () {
+  let _v105LastTapTs = 0;
+  let _v105WaveTimer = null;
+
+  window.triggerDivineWaveV105 = function (durationMs = 950) {
+    const bar = document.getElementById('v105DivineWaveBar');
+    if (!bar) return;
+    bar.classList.add('active');
+    if (_v105WaveTimer) clearTimeout(_v105WaveTimer);
+    if (durationMs > 0) {
+      _v105WaveTimer = setTimeout(() => {
+        bar.classList.remove('active');
+      }, durationMs);
+    }
+  };
+
+  window.stopDivineWaveV105 = function () {
+    const bar = document.getElementById('v105DivineWaveBar');
+    if (bar) bar.classList.remove('active');
+    if (_v105WaveTimer) { clearTimeout(_v105WaveTimer); _v105WaveTimer = null; }
+  };
+
+  // Ultra-lightweight pooled touch aura on interactive taps (max 1 every 120ms = zero lag)
+  document.addEventListener('pointerdown', function (ev) {
+    const target = ev.target && ev.target.closest
+      ? ev.target.closest('button, .dash-tile, .dash-stat-card, .side-item, .v101-intro-banner, .v72-vid-card, .v61-subj-card, .m-cell, .top-ic-btn, #v100KrishnaFab')
+      : null;
+    if (!target) return;
+
+    const now = performance.now();
+    if (now - _v105LastTapTs < 120) return;
+    _v105LastTapTs = now;
+
+    const x = ev.clientX;
+    const y = ev.clientY;
+    if (!x && !y) return;
+
+    const aura = document.createElement('span');
+    aura.className = 'v105-touch-aura';
+    aura.style.left = x + 'px';
+    aura.style.top = y + 'px';
+    document.body.appendChild(aura);
+    setTimeout(() => aura.remove(), 440);
+
+    // Subtle divine sparkle/feather micro-accent on Krishna AI banner, FAB, or Sync
+    if (target.id === 'v101KrishnaIntroBanner' || target.id === 'v100KrishnaFab' || target.id === 'syncBtn' || target.id === 'v99SendBtn') {
+      const spark = document.createElement('span');
+      spark.className = 'v105-touch-spark';
+      spark.textContent = (target.id === 'syncBtn') ? '✨' : '🦚';
+      spark.style.left = x + 'px';
+      spark.style.top = y + 'px';
+      document.body.appendChild(spark);
+      setTimeout(() => spark.remove(), 640);
+    }
+  }, { passive: true });
+
+  // Trigger divine wave gently on Sync / Refresh
+  const _origRefreshV105 = window.refreshStudentData;
+  if (typeof _origRefreshV105 === 'function') {
+    window.refreshStudentData = async function (silent = false) {
+      if (!silent) window.triggerDivineWaveV105(2500);
+      try {
+        return await _origRefreshV105.apply(this, arguments);
+      } finally {
+        if (!silent) setTimeout(() => window.stopDivineWaveV105(), 350);
+      }
+    };
+  }
+
+  // Trigger subtle wave on page switch
+  const _origOpenPageV105 = window.openPage;
+  if (typeof _origOpenPageV105 === 'function') {
+    window.openPage = function (name) {
+      window.triggerDivineWaveV105(520);
+      return _origOpenPageV105.apply(this, arguments);
+    };
+  }
+
+  // Trigger wave while Krishna AI is streaming a response
+  const _origSendAiV105 = window.sendKrishnaPromptV99;
+  if (typeof _origSendAiV105 === 'function') {
+    window.sendKrishnaPromptV99 = async function (e) {
+      window.triggerDivineWaveV105(0);
+      try {
+        return await _origSendAiV105.apply(this, arguments);
+      } finally {
+        window.stopDivineWaveV105();
+      }
+    };
+  }
+
+  // Gentle welcome shimmer once on app open
+  window.addEventListener('load', () => {
+    setTimeout(() => window.triggerDivineWaveV105(900), 150);
+  });
+})();
+</script>
 
 </body>
 </html>
