@@ -22,6 +22,9 @@
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script>
   async function forceClearAppCache() {
     toast('ক্যাশ পরিষ্কার করে নতুন ভার্সন লোড হচ্ছে...');
@@ -1088,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v101)</span>
-      <span class="side-pill">v101</span>
+      <span class="side-left">🔄 Force Refresh App (v102)</span>
+      <span class="side-pill">v102</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1692,7 +1695,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v101_premium_krishna_banner_fullpage';
+    const UI_BUILD = 'ucc_student_v102_streaming_katex_gemini_ui';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -11270,7 +11273,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 (function () {
-  const KRISHNA_AI_URL = 'https://script.google.com/macros/s/AKfycbym9dIQK5rRXqsKxre9_nrDLGV5Ni8L-xF38TXq8IRtamqhb10nx0kMQLoqdxye3rZ5tQ/exec';
+  const KRISHNA_AI_URL = 'https://krishna-ai.uniquecoachingcentrewb.workers.dev/';
   if (typeof PAGE_TITLES === 'object' && PAGE_TITLES) {
     PAGE_TITLES.krishna_ai = 'U.C.C AI • শ্রী কৃষ্ণা';
   }
@@ -11291,35 +11294,56 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function formatAiTextV99(txt) {
-    let t = String(txt || '')
-      .replace(/\$\$/g, '')
-      .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1) ÷ ($2)')
-      .replace(/\\rightarrow/g, '→')
-      .replace(/\\Rightarrow/g, '⇒')
-      .replace(/\\times/g, '×')
-      .replace(/\\div/g, '÷')
-      .replace(/\\text\{([^}]+)\}/g, '$1')
-      .replace(/\\mathrm\{([^}]+)\}/g, '$1')
-      .replace(/\\(sin|cos|tan|cosec|sec|cot|log|ln)\b/gi, '$1')
-      .replace(/\\([a-zA-Z]+)/g, '$1')
-      .replace(/\$/g, '')
-      .replace(/রুট\s*ওভার\s*\(([^)]+)\)/gi, '√($1)')
-      .replace(/রুট\s*ওভার\s*([^\s,)]+)/gi, '√($1)')
-      .replace(/ডিভাইডেড\s*বাই/gi, '÷');
+    let raw = String(txt || '');
+    if (!raw) return '';
 
-    t = escHtmlV99(t);
+    // Protect math blocks before Markdown parsing
+    const mathTokens = [];
+    const renderKatexSafe = (tex, displayMode) => {
+      if (window.katex && typeof window.katex.renderToString === 'function') {
+        try {
+          return window.katex.renderToString(tex.trim(), {
+            displayMode: !!displayMode,
+            throwOnError: false,
+            strict: false
+          });
+        } catch (e) {}
+      }
+      return escHtmlV99(tex);
+    };
 
-    t = t
-      .replace(/^---+\s*$/gm, '<hr class="v101-ai-hr">')
-      .replace(/^#{1,6}\s*(.+)$/gm, '<div class="v101-ai-heading">$1</div>')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\b(sin|cos|tan|cosec|sec|cot|log|ln)\b/gi, '<span class="v101-math-fn">$1</span>')
-      .replace(/^\s*\*\s+/gm, '• ')
-      .replace(/^(.*(?:=|→|⇒|÷|×|√\().*)$/gm, '<div class="v101-math-box">$1</div>')
-      .replace(/\n/g, '<br>');
+    // Display math: $$...$$
+    raw = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+      const idx = mathTokens.length;
+      mathTokens.push('<div class="v102-katex-block">' + renderKatexSafe(tex, true) + '</div>');
+      return '@@MATH_TOKEN_' + idx + '@@';
+    });
 
-    return t;
+    // Inline math: $...$
+    raw = raw.replace(/\$([^\$\n]+?)\$/g, (_, tex) => {
+      const idx = mathTokens.length;
+      mathTokens.push('<span class="v102-katex-inline">' + renderKatexSafe(tex, false) + '</span>');
+      return '@@MATH_TOKEN_' + idx + '@@';
+    });
+
+    let html = '';
+    if (window.marked && typeof window.marked.parse === 'function') {
+      try {
+        html = window.marked.parse(raw, { breaks: true, gfm: true });
+      } catch (e) {
+        html = escHtmlV99(raw).replace(/\n/g, '<br>');
+      }
+    } else {
+      html = escHtmlV99(raw)
+        .replace(/^---+\s*$/gm, '<hr class="v101-ai-hr">')
+        .replace(/^#{1,6}\s*(.+)$/gm, '<div class="v101-ai-heading">$1</div>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+    }
+
+    // Restore rendered KaTeX tokens
+    html = html.replace(/@@MATH_TOKEN_(\d+)@@/g, (_, i) => mathTokens[Number(i)] || '');
+    return html;
   }
 
   window.speakKrishnaTextV99 = function (rawText) {
@@ -11471,7 +11495,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     _v99Recog = new SpeechRec();
     _v99Recog.lang = 'bn-IN';
-    _v99Recog.interimResults = false;
+    _v99Recog.interimResults = true;
     _v99Recog.onstart = () => {
       _v99Listening = true;
       if (micBtn) micBtn.classList.add('listening');
@@ -11513,19 +11537,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const displayUserText = promptText || '📷 এই স্ক্যান করা প্রশ্নটির উত্তর বুঝিয়ে দাও।';
     _v99History.push({ role: 'user', text: displayUserText, imgPreview: imgPrev });
-    _v99History.push({ role: 'model', text: '✨ শ্রী কৃষ্ণা ভাবছে...' });
+    _v99History.push({ role: 'model', text: '✨ ভাবছে...' });
     renderKrishnaChatV99();
 
     _v99Sending = true;
     const sendBtn = document.getElementById('v99SendBtn');
     if (sendBtn) sendBtn.disabled = true;
 
+    const aiIdx = _v99History.length - 1;
+    let streamedText = '';
+
     try {
       const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : {};
-      const histForApi = _v99History.slice(0, -2).slice(-8).map(h => ({ role: h.role, text: h.text }));
+      const histForApi = _v99History.slice(0, -2).slice(-10).map(h => ({ role: h.role, text: h.text }));
       const res = await fetch(KRISHNA_AI_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptText,
           imageBase64: imgB64,
@@ -11535,17 +11562,68 @@ document.addEventListener('DOMContentLoaded', function () {
           history: histForApi
         })
       });
-      const data = await res.json();
-      const reply = (data && data.status === 'ok' && data.reply)
-        ? data.reply
-        : ((data && data.message) ? '⚠️ ' + data.message : '⚠️ উত্তর আনতে সমস্যা হয়েছে, আবার চেষ্টা করো।');
-      _v99History[_v99History.length - 1] = { role: 'model', text: reply };
-      renderKrishnaChatV99();
-      if (_v99AutoSpeak && data && data.status === 'ok' && data.reply) {
-        window.speakKrishnaTextV99(data.reply);
+
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+
+      if (res.ok && ctype.includes('text/event-stream') && res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let lastRenderTs = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const parts = parsed && parsed.candidates && parsed.candidates[0] &&
+                            parsed.candidates[0].content && parsed.candidates[0].content.parts;
+              if (Array.isArray(parts)) {
+                for (const p of parts) {
+                  if (p && p.text) streamedText += p.text;
+                }
+              }
+            } catch (parseErr) {}
+          }
+
+          const now = Date.now();
+          if (streamedText && (now - lastRenderTs > 60)) {
+            _v99History[aiIdx] = { role: 'model', text: streamedText };
+            renderKrishnaChatV99();
+            lastRenderTs = now;
+          }
+        }
+
+        _v99History[aiIdx] = {
+          role: 'model',
+          text: streamedText || '⚠️ উত্তর পাওয়া যায়নি, আবার চেষ্টা করো।'
+        };
+        renderKrishnaChatV99();
+        if (_v99AutoSpeak && streamedText) {
+          window.speakKrishnaTextV99(streamedText);
+        }
+      } else {
+        const data = await res.json().catch(() => ({}));
+        const reply = (data && data.status === 'ok' && data.reply)
+          ? data.reply
+          : ((data && data.message) ? '⚠️ ' + data.message : '⚠️ উত্তর আনতে সমস্যা হয়েছে, আবার চেষ্টা করো।');
+        _v99History[aiIdx] = { role: 'model', text: reply };
+        renderKrishnaChatV99();
+        if (_v99AutoSpeak && data && data.status === 'ok' && data.reply) {
+          window.speakKrishnaTextV99(data.reply);
+        }
       }
     } catch (err) {
-      _v99History[_v99History.length - 1] = { role: 'model', text: '⚠️ নেটওয়ার্ক সমস্যা হয়েছে, একটু পর আবার চেষ্টা করো।' };
+      _v99History[aiIdx] = { role: 'model', text: '⚠️ নেটওয়ার্ক সমস্যা হয়েছে, একটু পর আবার চেষ্টা করো।' };
       renderKrishnaChatV99();
     } finally {
       _v99Sending = false;
@@ -12216,6 +12294,96 @@ document.addEventListener('DOMContentLoaded', function () {
   setTimeout(syncIntroBannerV101, 400);
 })();
 </script>
+
+
+<!-- V102: GEMINI-LIKE LARGE CRISP TYPOGRAPHY + KATEX MATH STYLING -->
+<style>
+  body.v101-ai-fullscreen .v99-chat-body {
+    padding: 18px 14px 24px !important;
+    gap: 16px !important;
+    background: #ffffff !important;
+  }
+  .v99-msg {
+    font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 16.5px !important;
+    line-height: 1.85 !important;
+    letter-spacing: 0.01em !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  .v99-msg.user {
+    max-width: 85% !important;
+    padding: 12px 16px !important;
+    border-radius: 20px 20px 5px 20px !important;
+    background: linear-gradient(135deg, #0f766e, #0d9488) !important;
+    color: #ffffff !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+  }
+  .v99-msg.ai {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 14px 16px !important;
+    border-radius: 18px !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+  }
+  .v99-msg.ai p {
+    margin: 0 0 10px 0;
+  }
+  .v99-msg.ai p:last-child {
+    margin-bottom: 0;
+  }
+  .v99-msg.ai h1, .v99-msg.ai h2, .v99-msg.ai h3, .v99-msg.ai h4 {
+    font-family: 'Baloo Da 2', 'Noto Sans Bengali', sans-serif;
+    color: #0f766e;
+    margin: 12px 0 6px;
+    line-height: 1.35;
+    font-weight: 800;
+  }
+  .v99-msg.ai h1 { font-size: 20px; }
+  .v99-msg.ai h2 { font-size: 18.5px; }
+  .v99-msg.ai h3 { font-size: 17px; }
+  .v99-msg.ai ul, .v99-msg.ai ol {
+    margin: 6px 0 10px 20px;
+    padding: 0;
+  }
+  .v99-msg.ai li {
+    margin-bottom: 6px;
+  }
+  .v99-msg.ai table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 14.5px;
+    overflow-x: auto;
+    display: block;
+  }
+  .v99-msg.ai th, .v99-msg.ai td {
+    border: 1px solid #cbd5e1;
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .v99-msg.ai th {
+    background: #e6f4f1;
+    color: #0f766e;
+    font-weight: 800;
+  }
+  .v102-katex-block {
+    background: #ecfdf5;
+    border-left: 4px solid #0d9488;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin: 10px 0;
+    overflow-x: auto;
+    text-align: center;
+  }
+  .v102-katex-inline .katex {
+    font-size: 1.08em;
+    color: #064e3b;
+  }
+</style>
 
 </body>
 </html>
