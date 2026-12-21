@@ -849,8 +849,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v123)</span>
-      <span class="side-pill">v123</span>
+      <span class="side-left">🔄 Force Refresh App (v124)</span>
+      <span class="side-pill">v124</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1842,7 +1842,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v123_fb_ig_reels_support';
+    const UI_BUILD = 'ucc_teacher_v124_any_link_reels';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -20241,12 +20241,20 @@ window.getRealNoticesList = function () {
     const nameEl = document.getElementById('v119ChName');
     const urlEl = document.getElementById('v119ChUrl');
     const targetClass = (clsEl && clsEl.value) || 'ALL';
-    const url = (urlEl && urlEl.value || '').trim();
-    if (!url || (!url.includes('youtube.com/') && !url.startsWith('UC') && !url.startsWith('@'))) {
-      toast('সঠিক YouTube চ্যানেলের লিংক দিন!');
+    let url = (urlEl && urlEl.value || '').trim();
+    const urlMatch = url.match(/https?:\/\/[^\s]+/i);
+    if (urlMatch) url = urlMatch[0];
+    if (!url || (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('UC') && !url.startsWith('@'))) {
+      toast('যেকোনো সঠিক লিংক দিন (YouTube / Instagram / Facebook / Video URL)!');
       return;
     }
-    const autoName = (url.match(/@([A-Za-z0-9._-]+)/) || [])[1] || 'YouTube Channel';
+    let autoName = 'Study Video / Reel';
+    if (url.includes('instagram.com')) autoName = 'Instagram Reel';
+    else if (url.includes('facebook.com') || url.includes('fb.watch')) autoName = 'Facebook Reel';
+    else if (url.includes('youtube.com/shorts') || url.includes('youtu.be/')) autoName = 'YouTube Short';
+    else if (url.includes('youtube.com/') || url.startsWith('@') || url.startsWith('UC')) {
+      autoName = (url.match(/@([A-Za-z0-9._-]+)/) || [])[1] || 'YouTube Channel';
+    }
     const name = (nameEl && nameEl.value || '').trim() || autoName;
     chList.push({ name, url, targetClass });
     localStorage.setItem(CH_KEY, JSON.stringify(chList));
