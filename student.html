@@ -1084,8 +1084,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v92)</span>
-      <span class="side-pill">v92</span>
+      <span class="side-left">🔄 Force Refresh App (v94)</span>
+      <span class="side-pill">v94</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1554,7 +1554,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v92_adaptive_auto_fb_ig_reels';
+    const UI_BUILD = 'ucc_student_v94_any_link_reels';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -9070,26 +9070,60 @@ document.addEventListener('DOMContentLoaded', function () {
     return '';
   }
 
-  function mountSlidePlayerV83(slideEl, item) {
+  function sendYtCmdV93(stage, func) {
+    if (!stage) return;
+    const ifr = stage.querySelector('iframe[src*="youtube"]');
+    if (ifr && ifr.contentWindow) {
+      try {
+        ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: [] }), '*');
+      } catch (e) {}
+    }
+    const vid = stage.querySelector('video');
+    if (vid) {
+      if (func === 'playVideo') vid.play().catch(() => {});
+      else if (func === 'pauseVideo') vid.pause();
+    }
+  }
+
+  function mountSlidePlayerV83(slideEl, item, isPreload = false) {
     if (!slideEl || !item) return;
     const stage = slideEl.querySelector('.v83-short-stage');
-    if (!stage || stage.dataset.mounted === '1') return;
+    if (!stage) return;
+
+    // If already preloaded and now becoming active -> play INSTANTLY without reloading iframe!
+    if (stage.dataset.mounted === '1') {
+      if (!isPreload) {
+        sendYtCmdV93(stage, 'playVideo');
+        sendYtCmdV93(stage, 'unMute');
+        stage.dataset.preloaded = '0';
+      }
+      return;
+    }
+
     const ytId = extractYtIdV83(item.link);
     const igEmbed = !ytId ? extractIgEmbedV91(item.link) : '';
     const fbEmbed = (!ytId && !igEmbed) ? extractFbEmbedV92(item.link) : '';
     const qMode = (typeof window.getAdaptiveYtQualityParamV92 === 'function') ? window.getAdaptiveYtQualityParamV92() : '';
+    const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+    const posterBg = thumb ? `<img src="${thumb}" class="v83-short-poster" alt="Short" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;">` : '';
+
     if (ytId) {
-      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1${qMode}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      const autoFlag = isPreload ? '0' : '1';
+      stage.innerHTML = `${posterBg}<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${autoFlag}&enablejsapi=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1${qMode}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:relative;z-index:1;width:100%;height:100%;border:0;"></iframe>`;
     } else if (igEmbed) {
+      if (isPreload) return;
       stage.innerHTML = `<iframe src="${igEmbed}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
     } else if (fbEmbed) {
+      if (isPreload) return;
       stage.innerHTML = `<iframe src="${fbEmbed}" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
     } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item.link || ''))) {
-      stage.innerHTML = `<video src="${item.link}" autoplay loop playsinline controls preload="metadata"></video>`;
+      stage.innerHTML = `<video src="${item.link}" ${isPreload ? '' : 'autoplay'} loop playsinline controls preload="auto"></video>`;
     } else {
+      if (isPreload) return;
       stage.innerHTML = `<iframe src="${item.link}" allow="autoplay" allowfullscreen></iframe>`;
     }
     stage.dataset.mounted = '1';
+    stage.dataset.preloaded = isPreload ? '1' : '0';
   }
 
   function unmountSlidePlayerV83(slideEl, item) {
@@ -9102,6 +9136,7 @@ document.addEventListener('DOMContentLoaded', function () {
       ? `<img src="${thumb}" class="v83-short-poster" alt="Short">`
       : '<div style="font-size:44px;">⚡</div>';
     stage.dataset.mounted = '0';
+    stage.dataset.preloaded = '0';
   }
 
   window.toggleLikeShortV83 = function (sid, btn) {
@@ -9240,25 +9275,46 @@ document.addEventListener('DOMContentLoaded', function () {
 
     feed.scrollTop = 0;
 
-    // Lazy-mount ONLY the visible Short for zero-lag playback & watch-time tracking
+    // V93 Instant-Swipe Preload Engine: play active slide + silently preload NEXT slide (idx + 1)
     _v83Observer = new IntersectionObserver((entries) => {
+      const allSlides = Array.from(feed.querySelectorAll('.v83-short-slide'));
       entries.forEach(entry => {
         const slide = entry.target;
         const sid = slide.dataset.sid;
+        const idx = allSlides.indexOf(slide);
         const item = _v83CurrentList.find(x => x.id === sid);
         if (!item) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
           if (_v83ActiveId && _v83ActiveId !== sid && _v83ActiveEnterTs) {
             recordWatchEngagementV83(_v83ActiveId, (Date.now() - _v83ActiveEnterTs) / 1000);
           }
           _v83ActiveId = sid;
           _v83ActiveEnterTs = Date.now();
-          mountSlidePlayerV83(slide, item);
+          mountSlidePlayerV83(slide, item, false);
+
+          // Silently preload the NEXT Short in background so swiping up has ZERO wait/spinner!
+          if (idx >= 0 && idx + 1 < allSlides.length) {
+            const nextSlide = allSlides[idx + 1];
+            const nextItem = _v83CurrentList.find(x => x.id === nextSlide.dataset.sid);
+            if (nextItem) mountSlidePlayerV83(nextSlide, nextItem, true);
+          }
+
+          // Pause previous slide & unmount slides more than 1 away to keep RAM super light
+          allSlides.forEach((otherSl, oIdx) => {
+            if (oIdx === idx) return;
+            const otherItem = _v83CurrentList.find(x => x.id === otherSl.dataset.sid);
+            if (!otherItem) return;
+            if (Math.abs(oIdx - idx) === 1) {
+              sendYtCmdV93(otherSl.querySelector('.v83-short-stage'), 'pauseVideo');
+            } else {
+              unmountSlidePlayerV83(otherSl, otherItem);
+            }
+          });
         } else if (!entry.isIntersecting) {
-          unmountSlidePlayerV83(slide, item);
+          sendYtCmdV93(slide.querySelector('.v83-short-stage'), 'pauseVideo');
         }
       });
-    }, { root: feed, threshold: [0.2, 0.65] });
+    }, { root: feed, threshold: [0.15, 0.6] });
 
     feed.querySelectorAll('.v83-short-slide').forEach(sl => _v83Observer.observe(sl));
     if (showToastMsg && typeof toast === 'function') toast('✨ Smart Feed রিফ্রেশ হয়েছে!');
@@ -9558,13 +9614,24 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const ytId = extractYtIdV86(item.link);
+    const rawLnk = String(item.link || '').trim();
+    const igM = !ytId ? rawLnk.match(/instagram\.com\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i) : null;
+    const isFb = !ytId && !igM && /facebook\.com\/(?:reel|reels|watch|share\/[rv]|[^/]+\/videos)|fb\.watch\//i.test(rawLnk);
+    const qMode = (typeof window.getAdaptiveYtQualityParamV92 === 'function') ? window.getAdaptiveYtQualityParamV92() : '';
     if (ytId) {
       const ap = shouldAutoplay ? '1' : '0';
-      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${ap}&enablejsapi=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-    } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item.link || ''))) {
-      stage.innerHTML = `<video src="${item.link}" ${shouldAutoplay ? 'autoplay' : 'preload="auto"'} loop playsinline controls></video>`;
+      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${ap}&enablejsapi=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1${qMode}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    } else if (igM && igM[1]) {
+      if (!shouldAutoplay) return;
+      stage.innerHTML = `<iframe src="https://www.instagram.com/reel/${igM[1]}/embed/" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
+    } else if (isFb) {
+      if (!shouldAutoplay) return;
+      stage.innerHTML = `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(rawLnk)}&show_text=false&autoplay=true&mute=0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
+    } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(rawLnk)) {
+      stage.innerHTML = `<video src="${rawLnk}" ${shouldAutoplay ? 'autoplay' : 'preload="auto"'} loop playsinline controls></video>`;
     } else {
-      stage.innerHTML = `<iframe src="${item.link}" allow="autoplay" allowfullscreen></iframe>`;
+      if (!shouldAutoplay) return;
+      stage.innerHTML = `<iframe src="${rawLnk}" allow="autoplay" allowfullscreen style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
     }
     stage.dataset.mounted = '1';
   }
@@ -10420,6 +10487,72 @@ document.addEventListener('DOMContentLoaded', function () {
       if (qParam) res.src += qParam;
     }
     return res;
+  };
+})();
+</script>
+
+
+<!-- V94: DIRECT ANY-LINK (INSTAGRAM / FACEBOOK / YOUTUBE / ANY URL) IN STUDY SHORTS -->
+<script>
+(function () {
+  const ADMIN_CH_TAG_V94 = '[SHORTS_CHANNELS_V86]';
+
+  function isChannelOnlyUrlV94(u) {
+    const s = String(u || '').trim();
+    if (!s) return true;
+    if (s.startsWith('UC') || s.startsWith('@')) return true;
+    if (/youtube\.com\/(?:@|channel\/|c\/|user\/)/i.test(s) && !/\/(?:watch|shorts)\b/i.test(s)) return true;
+    return false;
+  }
+
+  function getAdminDirectReelItemsV94() {
+    const noticesArr = (typeof stData !== 'undefined' && stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(ADMIN_CH_TAG_V94));
+    if (!srv.length) return [];
+    let list = [];
+    try {
+      const parsed = JSON.parse(srv[srv.length - 1].message || '[]');
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (e) { return []; }
+
+    const myCls = (typeof stData !== 'undefined' && stData && stData.student && stData.student.studentClass)
+      ? String(stData.student.studentClass).trim().toLowerCase() : '';
+
+    const directItems = [];
+    list.forEach((entry, idx) => {
+      const rawUrl = typeof entry === 'string' ? entry : (entry && entry.url) || '';
+      const url = String(rawUrl).trim();
+      if (!url || isChannelOnlyUrlV94(url)) return;
+      const tCls = (entry && entry.targetClass) ? String(entry.targetClass).trim() : 'ALL';
+      if (tCls.toUpperCase() !== 'ALL' && myCls && tCls.toLowerCase() !== myCls) return;
+
+      let platform = 'Study Reel';
+      if (url.includes('instagram.com')) platform = 'Instagram Reel';
+      else if (url.includes('facebook.com') || url.includes('fb.watch')) platform = 'Facebook Reel';
+      else if (url.includes('youtube.com') || url.includes('youtu.be')) platform = 'YouTube Short';
+
+      directItems.push({
+        id: 'ADM_REEL_' + idx + '_' + url.slice(-8).replace(/[^A-Za-z0-9]/g, ''),
+        title: (entry && entry.name) ? String(entry.name).trim() : platform,
+        subject: platform,
+        chapter: 'U.C.C Curated',
+        targetClass: tCls,
+        date: 'U.C.C • ' + platform,
+        link: url,
+        isAuto: true
+      });
+    });
+    return directItems;
+  }
+
+  const _origGetAutoV94 = window._v84GetAutoShortsCache;
+  window._v84GetAutoShortsCache = function () {
+    const base = (typeof _origGetAutoV94 === 'function') ? _origGetAutoV94() : [];
+    const extras = getAdminDirectReelItemsV94();
+    if (!extras.length) return base;
+    const seen = new Set(base.map(x => String(x && x.link || '').trim()));
+    const freshExtras = extras.filter(e => !seen.has(e.link));
+    return [...freshExtras, ...base];
   };
 })();
 </script>
