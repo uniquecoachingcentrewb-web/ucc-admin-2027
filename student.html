@@ -1084,8 +1084,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v94)</span>
-      <span class="side-pill">v94</span>
+      <span class="side-left">🔄 Force Refresh App (v95)</span>
+      <span class="side-pill">v95</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1554,7 +1554,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v94_any_link_reels';
+    const UI_BUILD = 'ucc_student_v95_zero_lag_strict_channels';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -9292,23 +9292,11 @@ document.addEventListener('DOMContentLoaded', function () {
           _v83ActiveEnterTs = Date.now();
           mountSlidePlayerV83(slide, item, false);
 
-          // Silently preload the NEXT Short in background so swiping up has ZERO wait/spinner!
-          if (idx >= 0 && idx + 1 < allSlides.length) {
-            const nextSlide = allSlides[idx + 1];
-            const nextItem = _v83CurrentList.find(x => x.id === nextSlide.dataset.sid);
-            if (nextItem) mountSlidePlayerV83(nextSlide, nextItem, true);
-          }
-
-          // Pause previous slide & unmount slides more than 1 away to keep RAM super light
+          // V95 Zero-Lag Rule: Strictly keep ONLY 1 active player mounted; unmount all others immediately!
           allSlides.forEach((otherSl, oIdx) => {
             if (oIdx === idx) return;
             const otherItem = _v83CurrentList.find(x => x.id === otherSl.dataset.sid);
-            if (!otherItem) return;
-            if (Math.abs(oIdx - idx) === 1) {
-              sendYtCmdV93(otherSl.querySelector('.v83-short-stage'), 'pauseVideo');
-            } else {
-              unmountSlidePlayerV83(otherSl, otherItem);
-            }
+            if (otherItem) unmountSlidePlayerV83(otherSl, otherItem);
           });
         } else if (!entry.isIntersecting) {
           sendYtCmdV93(slide.querySelector('.v83-short-stage'), 'pauseVideo');
@@ -9546,9 +9534,13 @@ document.addEventListener('DOMContentLoaded', function () {
     _v85Fetching = true;
     try {
       let addedAny = false;
-      for (const ch of TRUSTED_CHANNELS) {
-        const ok = await fetchChannelShortsOnlyV85(ch, store);
-        if (ok) addedAny = true;
+      const hasAdminCfgV95 = (typeof stData !== 'undefined' && stData && Array.isArray(stData.notices) &&
+        stData.notices.some(n => n && String(n.title || '').startsWith('[SHORTS_CHANNELS_V86]')));
+      if (!hasAdminCfgV95) {
+        for (const ch of TRUSTED_CHANNELS) {
+          const ok = await fetchChannelShortsOnlyV85(ch, store);
+          if (ok) addedAny = true;
+        }
       }
       store.rssTs = now;
       saveAutoStoreV85(store);
@@ -9681,19 +9673,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
-    // Immediately pre-mount Slide 0 (autoplay) and Slide 1 (warm standby)
-    activateSlideWindow(0);
-
-    _v86Observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-          const idx = Number(entry.target.dataset.idx);
-          if (!isNaN(idx)) activateSlideWindow(idx);
-        }
-      });
-    }, { root: feed, threshold: [0.6] });
-
-    slides.forEach(sl => _v86Observer.observe(sl));
+    // V95: Disabled duplicate V86 observer & multi-iframe mounting to eliminate mobile Shorts lag!
   };
 
   // Read Admin-Added YouTube Channel Links from [SHORTS_CHANNELS_V86] notice & fetch their Shorts too!
@@ -10553,6 +10533,65 @@ document.addEventListener('DOMContentLoaded', function () {
     const seen = new Set(base.map(x => String(x && x.link || '').trim()));
     const freshExtras = extras.filter(e => !seen.has(e.link));
     return [...freshExtras, ...base];
+  };
+})();
+</script>
+
+
+<!-- V95: ZERO-LAG SINGLE-PLAYER SHORTS + STRICT ADMIN CHANNEL FILTER (DELETED CHANNELS STAY DELETED) -->
+<script>
+(function () {
+  const ADMIN_CH_TAG_V95 = '[SHORTS_CHANNELS_V86]';
+
+  function getAdminChannelsListV95() {
+    const noticesArr = (typeof stData !== 'undefined' && stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(ADMIN_CH_TAG_V95));
+    if (!srv.length) return null; // null = admin hasn't configured channels yet
+    try {
+      const parsed = JSON.parse(srv[srv.length - 1].message || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) { return []; }
+  }
+
+  const _origGetAutoV95 = window._v84GetAutoShortsCache;
+  window._v84GetAutoShortsCache = function () {
+    const base = (typeof _origGetAutoV95 === 'function') ? _origGetAutoV95() : [];
+    const adminList = getAdminChannelsListV95();
+    if (adminList === null) return base; // Admin hasn't set custom list yet
+
+    // Admin HAS configured channels -> strictly show ONLY shorts matching admin's current list!
+    const myCls = (typeof stData !== 'undefined' && stData && stData.student && stData.student.studentClass)
+      ? String(stData.student.studentClass).trim().toLowerCase() : '';
+
+    const activeEntries = adminList.filter(entry => {
+      const tCls = (entry && entry.targetClass) ? String(entry.targetClass).trim() : 'ALL';
+      return tCls.toUpperCase() === 'ALL' || !myCls || tCls.toLowerCase() === myCls;
+    });
+
+    if (!activeEntries.length) return [];
+
+    const allowedTokens = activeEntries.map(entry => {
+      const name = String((entry && entry.name) || '').trim().toLowerCase();
+      const url = String((typeof entry === 'string' ? entry : (entry && entry.url)) || '').trim().toLowerCase();
+      const handle = (url.match(/@([a-z0-9._-]+)/i) || [])[1] || '';
+      return { name, url, handle };
+    });
+
+    return base.filter(item => {
+      if (!item) return false;
+      const chap = String(item.chapter || '').toLowerCase();
+      const dt = String(item.date || '').toLowerCase();
+      const lnk = String(item.link || '').trim().toLowerCase();
+      const id = String(item.id || '');
+      // Always allow direct admin reel items (ADM_REEL_...) that came from activeEntries
+      if (id.startsWith('ADM_REEL_')) return true;
+      // Exclude hardcoded starter shorts unless their channel is still in admin's active list
+      return allowedTokens.some(tok =>
+        (tok.url && lnk && tok.url === lnk) ||
+        (tok.name && tok.name.length > 2 && (chap.includes(tok.name) || dt.includes(tok.name))) ||
+        (tok.handle && tok.handle.length > 2 && (chap.includes(tok.handle) || dt.includes(tok.handle)))
+      );
+    });
   };
 })();
 </script>
