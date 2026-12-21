@@ -849,8 +849,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v120)</span>
-      <span class="side-pill">v120</span>
+      <span class="side-left">🔄 Force Refresh App (v123)</span>
+      <span class="side-pill">v123</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1118,7 +1118,7 @@
         </div>
         <div class="form-group"><label>Class / Topic Title *</label><input type="text" id="cTitle" required placeholder="e.g. Part 1 Explanation"></div>
         <div class="form-group"><label>Upload Method</label><select id="cUploadMode" onchange="toggleUploadMode()"><option value="link">Paste Link (YouTube / Google Drive / Form)</option><option value="file">Direct File Upload (PDF / Small Video up to 15 MB)</option></select></div>
-        <div class="form-group" id="cLinkWrap"><label>YouTube / Drive / Form Link *</label><input type="text" id="cLink" placeholder="YouTube / Google Drive / Form লিংক পেস্ট করুন..." oninput="onContentLinkInput(this.value)"></div>
+        <div class="form-group" id="cLinkWrap"><label>YouTube / Drive / Form Link *</label><input type="text" id="cLink" placeholder="YouTube / Facebook / Instagram Reel / Drive লিংক পেস্ট করুন..." oninput="onContentLinkInput(this.value)"></div>
         <div class="form-group" id="cFileWrap" style="display:none;"><label>Select PDF or Video File (Max 15 MB) *</label><input type="file" id="cFile" accept=".pdf,video/*,image/*"><div style="font-size:11px;color:var(--muted);margin-top:4px;">Google Drive-এ সেভ হবে; Delete করলেই Drive থেকেও মুছে স্টোরেজ খালি হবে।</div></div>
         <button type="submit" id="cSubmitBtn" class="btn btn-accent">Publish to Student App</button>
       </form>
@@ -1842,7 +1842,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v120_superfast';
+    const UI_BUILD = 'ucc_teacher_v123_fb_ig_reels_support';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -3500,7 +3500,7 @@
       sel.value = 'PDF';
     } else if (u.includes('youtube.com/live/') || u.includes('studio.youtube.com')) {
       sel.value = 'Live';
-    } else if (u.includes('youtube.com') || u.includes('youtu.be') || u.includes('drive.google.com')) {
+    } else if (u.includes('youtube.com') || u.includes('youtu.be') || u.includes('instagram.com') || u.includes('facebook.com') || u.includes('fb.watch') || u.includes('drive.google.com')) {
       if (sel.value === 'Live') sel.value = 'Video';
     }
   }
@@ -20143,6 +20143,10 @@ window.getRealNoticesList = function () {
 
     <div id="v119ChList" style="display:grid;gap:7px;margin-bottom:13px;max-height:240px;overflow-y:auto;"></div>
 
+    <div style="background:var(--bg-subcard);border:1px dashed var(--accent-border);border-radius:12px;padding:10px;margin-bottom:12px;">
+      <label style="font-size:11.5px;margin-bottom:4px;">🔑 YouTube Data API v3 Key (YouTube কমেন্ট দেখানোর জন্য — ঐচ্ছিক)</label>
+      <input id="v121YtApiKey" type="text" placeholder="AIzaSy... (Google Cloud থেকে ফ্রি Key বসাও)" style="padding:8px 10px;font-size:12.5px;">
+    </div>
     <button type="button" id="v119ChSaveBtn" class="btn btn-accent" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;padding:12px;font-size:13.5px;" onclick="saveShortsChV119()">
       💾 Save &amp; Sync to Student App
     </button>
@@ -20339,6 +20343,52 @@ window.getRealNoticesList = function () {
       });
     };
   }
+})();
+</script>
+
+
+<script>
+// ===== V121: SYNC OPTIONAL YOUTUBE API KEY FROM ADMIN SHORTS MODAL =====
+(function () {
+  const YT_KEY_TAG = '[YT_API_KEY_V90]';
+  const _origOpenV121 = window.openShortsChModalV119;
+  window.openShortsChModalV119 = function () {
+    if (typeof _origOpenV121 === 'function') _origOpenV121();
+    const inp = document.getElementById('v121YtApiKey');
+    if (!inp) return;
+    let saved = localStorage.getItem('ucc_yt_api_key_v90') || '';
+    if (typeof notices !== 'undefined' && Array.isArray(notices)) {
+      const srv = notices.filter(n => n && String(n.title || '').startsWith(YT_KEY_TAG));
+      if (srv.length && srv[srv.length - 1].message) saved = String(srv[srv.length - 1].message).trim();
+    }
+    inp.value = saved;
+  };
+
+  const _origSaveV121 = window.saveShortsChV119;
+  window.saveShortsChV119 = async function () {
+    const inp = document.getElementById('v121YtApiKey');
+    const key = inp ? inp.value.trim() : '';
+    localStorage.setItem('ucc_yt_api_key_v90', key);
+    if (key) {
+      const api = (typeof API_URL !== 'undefined' && API_URL)
+        ? API_URL
+        : 'https://script.google.com/macros/s/AKfycbwAuSfDoikCc998pVuwz0HySky1fChn-Tj8p7OeuUAr_WPG7IFZkfGB5LUO6NlvkiKO/exec';
+      try {
+        await fetch(api, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'addNotice',
+            targetClass: 'ALL',
+            title: YT_KEY_TAG,
+            message: key,
+            link: ''
+          })
+        });
+      } catch (e) {}
+    }
+    if (typeof _origSaveV121 === 'function') return _origSaveV121();
+  };
 })();
 </script>
 
