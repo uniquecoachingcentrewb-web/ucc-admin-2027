@@ -1088,8 +1088,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v99)</span>
-      <span class="side-pill">v99</span>
+      <span class="side-left">🔄 Force Refresh App (v100)</span>
+      <span class="side-pill">v100</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1601,7 +1601,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v99_krishna_ai_scanner_yt';
+    const UI_BUILD = 'ucc_student_v100_floating_krishna_cam_mic';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -11454,6 +11454,286 @@ document.addEventListener('DOMContentLoaded', function () {
       renderKrishnaChatV99();
     }
   };
+})();
+</script>
+
+
+<!-- V100: WHATSAPP-STYLE FLOATING KRISHNA AI BUTTON + LIVE CAMERA/MIC PERMISSION ENGINE -->
+<style>
+  @keyframes v100RingSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes v100FabPulse {
+    0%, 100% { box-shadow: 0 8px 24px rgba(15, 23, 42, 0.42), 0 0 0 0 rgba(56, 189, 248, 0.45); }
+    50% { box-shadow: 0 10px 28px rgba(15, 23, 42, 0.5), 0 0 0 8px rgba(56, 189, 248, 0); }
+  }
+  #v100KrishnaFab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 215;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    border: none;
+    padding: 3.5px;
+    background: transparent;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    animation: v100FabPulse 2.6s ease-in-out infinite;
+    transition: transform 0.14s ease;
+  }
+  #v100KrishnaFab.show {
+    display: flex;
+  }
+  #v100KrishnaFab:active {
+    transform: scale(0.9);
+  }
+  body.has-install-bar #v100KrishnaFab {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .v100-fab-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #38bdf8, #818cf8, #fde047, #14b8a6, #38bdf8);
+    animation: v100RingSpin 3.2s linear infinite;
+  }
+  .v100-fab-core {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #1e293b 0%, #020617 85%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
+  }
+  .v100-fab-icon {
+    font-size: 26px;
+    line-height: 1;
+  }
+  .v100-fab-lbl {
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #fde047;
+    letter-spacing: 0.4px;
+    margin-top: 1px;
+  }
+
+  /* Live Camera Scanner Modal */
+  #v100CamModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    background: #000000;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #v100CamModal.open {
+    display: flex;
+  }
+  .v100-cam-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(2, 6, 23, 0.78);
+    color: #ffffff;
+    z-index: 2;
+  }
+  .v100-cam-stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+  }
+  #v100CamVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .v100-cam-frame {
+    position: absolute;
+    width: 84%;
+    height: 54%;
+    border: 2.5px dashed #fde047;
+    border-radius: 18px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+  .v100-cam-bot {
+    padding: 16px;
+    background: rgba(2, 6, 23, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 12px;
+  }
+  .v100-shutter-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 4px solid #fde047;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(253, 224, 71, 0.5);
+  }
+  .v100-shutter-btn:active { transform: scale(0.9); }
+</style>
+
+<!-- Floating WhatsApp-Style Krishna AI Button -->
+<button type="button" id="v100KrishnaFab" onclick="openPage('krishna_ai')" title="Krishna AI (শ্রী কৃষ্ণা)">
+  <span class="v100-fab-ring"></span>
+  <span class="v100-fab-core">
+    <span class="v100-fab-icon">🦚</span>
+    <span class="v100-fab-lbl">কৃষ্ণা AI</span>
+  </span>
+</button>
+
+<!-- Live Camera Scanner Modal -->
+<div id="v100CamModal">
+  <div class="v100-cam-top">
+    <strong style="font-size:15px;color:#fde047;">📷 প্রশ্ন স্ক্যান করো (Krishna AI)</strong>
+    <button type="button" onclick="closeKrishnaCameraV100()" style="border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);color:#fff;padding:6px 12px;border-radius:10px;font-weight:800;cursor:pointer;">✕ Close</button>
+  </div>
+  <div class="v100-cam-stage">
+    <video id="v100CamVideo" autoplay playsinline muted></video>
+    <div class="v100-cam-frame"></div>
+  </div>
+  <div class="v100-cam-bot">
+    <button type="button" onclick="closeKrishnaCameraV100();document.getElementById('v99GalInput').click();" style="border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.14);color:#fff;padding:10px 14px;border-radius:12px;font-size:12.5px;font-weight:800;cursor:pointer;">🖼️ Gallery</button>
+    <button type="button" class="v100-shutter-btn" onclick="captureKrishnaCameraV100()" title="Capture"></button>
+    <button type="button" onclick="closeKrishnaCameraV100();document.getElementById('v99CamInput').click();" style="border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.14);color:#fff;padding:10px 14px;border-radius:12px;font-size:12.5px;font-weight:800;cursor:pointer;">📁 File</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  let _v100CamStream = null;
+
+  function syncKrishnaFabV100() {
+    const fab = document.getElementById('v100KrishnaFab');
+    if (!fab) return;
+    const loginEl = document.getElementById('loginScreen');
+    const isLoggedIn = !!(typeof stAuth !== 'undefined' && stAuth && loginEl && loginEl.style.display === 'none');
+    const activePg = document.querySelector('.page.active');
+    const pgId = activePg ? activePg.id : '';
+    const isFrozen = (typeof window.isCurrentStudentFrozenV74 === 'function') && window.isCurrentStudentFrozenV74();
+    const shouldShow = isLoggedIn && !isFrozen && pgId !== 'page-krishna_ai' && pgId !== 'page-shorts';
+    fab.classList.toggle('show', shouldShow);
+  }
+
+  // Live Camera Scanner with explicit getUserMedia permission request + fallback
+  window.openKrishnaCameraV100 = async function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const inp = document.getElementById('v99CamInput');
+      if (inp) inp.click();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      _v100CamStream = stream;
+      const vid = document.getElementById('v100CamVideo');
+      const modal = document.getElementById('v100CamModal');
+      if (vid) {
+        vid.srcObject = stream;
+        vid.play().catch(() => {});
+      }
+      if (modal) modal.classList.add('open');
+    } catch (err) {
+      if (typeof toast === 'function') {
+        toast('📷 ক্যামেরা পারমিশন পাওয়া যায়নি—গ্যালারি বা ফাইল থেকে ছবি সিলেক্ট করো।');
+      }
+      const inp = document.getElementById('v99CamInput');
+      if (inp) inp.click();
+    }
+  };
+
+  window.closeKrishnaCameraV100 = function () {
+    if (_v100CamStream) {
+      try { _v100CamStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      _v100CamStream = null;
+    }
+    const vid = document.getElementById('v100CamVideo');
+    if (vid) vid.srcObject = null;
+    const modal = document.getElementById('v100CamModal');
+    if (modal) modal.classList.remove('open');
+  };
+
+  window.captureKrishnaCameraV100 = function () {
+    const vid = document.getElementById('v100CamVideo');
+    if (!vid || !vid.videoWidth) return;
+    const c = document.createElement('canvas');
+    const scale = Math.min(1, 900 / Math.max(vid.videoWidth, vid.videoHeight));
+    c.width = Math.round(vid.videoWidth * scale);
+    c.height = Math.round(vid.videoHeight * scale);
+    c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+    c.toBlob(blob => {
+      window.closeKrishnaCameraV100();
+      if (!blob) return;
+      const file = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+      if (typeof window.handleKrishnaImageV99 === 'function') {
+        window.handleKrishnaImageV99({ target: { files: [file] } });
+      }
+    }, 'image/jpeg', 0.78);
+  };
+
+  // Upgrade Microphone button: explicitly request audio permission via getUserMedia FIRST
+  const _origMicV99 = window.toggleKrishnaMicV99;
+  window.toggleKrishnaMicV99 = async function () {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach(t => t.stop());
+      } catch (err) {
+        if (typeof toast === 'function') {
+          toast('🎤 মাইক্রোফোন পারমিশন ব্লক আছে! ফোনের Settings > Apps > Permissions থেকে Microphone Allow করো।');
+        }
+        return;
+      }
+    }
+    if (typeof _origMicV99 === 'function') _origMicV99();
+  };
+
+  // Wire Krishna AI camera buttons to use the new Live Camera Scanner
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (!btn) return;
+    const oc = btn.getAttribute('onclick') || '';
+    if (oc.includes("getElementById('v99CamInput').click()") && !ev.target.closest('#v100CamModal')) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      window.openKrishnaCameraV100();
+    }
+  }, true);
+
+  const _origOpenPageV100 = window.openPage;
+  window.openPage = function (name) {
+    if (typeof _origOpenPageV100 === 'function') _origOpenPageV100(name);
+    setTimeout(syncKrishnaFabV100, 30);
+  };
+
+  const _origRenderAllV100 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV100 === 'function') _origRenderAllV100();
+    syncKrishnaFabV100();
+  };
+
+  setTimeout(syncKrishnaFabV100, 500);
 })();
 </script>
 
