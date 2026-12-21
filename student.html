@@ -1084,8 +1084,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v95)</span>
-      <span class="side-pill">v95</span>
+      <span class="side-left">🔄 Force Refresh App (v96)</span>
+      <span class="side-pill">v96</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1554,7 +1554,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v95_zero_lag_strict_channels';
+    const UI_BUILD = 'ucc_student_v96_multi_engine_shorts';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -10593,6 +10593,274 @@ document.addEventListener('DOMContentLoaded', function () {
       );
     });
   };
+})();
+</script>
+
+
+<!-- V96: MULTI-ENGINE YOUTUBE CHANNEL & PLAYLIST SHORTS PULLER (ZERO-LAG) -->
+<script>
+(function () {
+  const ADMIN_CH_TAG_V96 = '[SHORTS_CHANNELS_V86]';
+  const V96_STORE_KEY = 'ucc_v96_multi_shorts_v1';
+  let _v96Running = false;
+
+  function loadStoreV96() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(V96_STORE_KEY) || '{}');
+      return {
+        resolvedIds: raw.resolvedIds || {},
+        items: Array.isArray(raw.items) ? raw.items : [],
+        lastSync: Number(raw.lastSync) || 0
+      };
+    } catch (e) {
+      return { resolvedIds: {}, items: [], lastSync: 0 };
+    }
+  }
+
+  function saveStoreV96(st) {
+    try {
+      if (st.items.length > 160) st.items = st.items.slice(0, 160);
+      localStorage.setItem(V96_STORE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  async function fetchWithTimeoutV96(url, ms = 5500) {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(tm);
+      return res;
+    } catch (e) {
+      clearTimeout(tm);
+      return null;
+    }
+  }
+
+  // 4-Engine Handle -> Channel ID Resolver (cached permanently in localStorage)
+  async function resolveHandleMultiEngineV96(handle, store) {
+    const h = String(handle || '').replace(/^@/, '').trim();
+    if (!h) return '';
+    if (store.resolvedIds[h]) return store.resolvedIds[h];
+
+    const ytUrl = `https://www.youtube.com/@${encodeURIComponent(h)}`;
+    const engines = [
+      () => `https://api.allorigins.win/raw?url=${encodeURIComponent(ytUrl)}`,
+      () => `https://corsproxy.io/?${encodeURIComponent(ytUrl)}`,
+      () => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(ytUrl)}`,
+      () => `https://api.allorigins.win/get?url=${encodeURIComponent(ytUrl)}`
+    ];
+
+    for (let i = 0; i < engines.length; i++) {
+      const res = await fetchWithTimeoutV96(engines[i](), 5500);
+      if (!res || !res.ok) continue;
+      try {
+        let html = '';
+        if (i === 3) {
+          const j = await res.json();
+          html = (j && j.contents) || '';
+        } else {
+          html = await res.text();
+        }
+        const m = html.match(/"externalId":"(UC[A-Za-z0-9_-]{22})"/) ||
+                  html.match(/"channelId":"(UC[A-Za-z0-9_-]{22})"/) ||
+                  html.match(/youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})/);
+        if (m && m[1]) {
+          store.resolvedIds[h] = m[1];
+          saveStoreV96(store);
+          return m[1];
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  // Parse YouTube XML Feed directly using native DOMParser
+  function parseYoutubeXmlEntriesV96(xmlText) {
+    const out = [];
+    try {
+      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const entries = Array.from(doc.querySelectorAll('entry'));
+      entries.forEach(en => {
+        const vidEl = en.getElementsByTagName('yt:videoId')[0] || en.querySelector('videoId');
+        const titleEl = en.querySelector('title');
+        const linkEl = en.querySelector('link');
+        const href = (linkEl && linkEl.getAttribute('href')) || '';
+        let vid = vidEl ? vidEl.textContent.trim() : '';
+        if (!vid && href) {
+          const m = href.match(/(?:v=|\/shorts\/)([A-Za-z0-9_-]{11})/);
+          if (m) vid = m[1];
+        }
+        if (vid) {
+          out.push({
+            vid,
+            title: titleEl ? titleEl.textContent.trim() : 'Study Short',
+            link: href || `https://www.youtube.com/shorts/${vid}`
+          });
+        }
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  // 3-Engine RSS Feed Fetcher (rss2json + allorigins XML + corsproxy XML)
+  async function fetchFeedMultiEngineV96(feedUrl) {
+    // Engine 1: rss2json
+    const r1 = await fetchWithTimeoutV96(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`, 5000);
+    if (r1 && r1.ok) {
+      try {
+        const d = await r1.json();
+        if (d && Array.isArray(d.items) && d.items.length) {
+          return d.items.map(it => {
+            const lnk = String(it.link || '');
+            const m = lnk.match(/(?:v=|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+            return m ? { vid: m[1], title: String(it.title || 'Study Short').trim(), link: lnk } : null;
+          }).filter(Boolean);
+        }
+      } catch (e) {}
+    }
+
+    // Engine 2: allorigins raw XML
+    const r2 = await fetchWithTimeoutV96(`https://api.allorigins.win/raw?url=${encodeURIComponent(feedUrl)}`, 5500);
+    if (r2 && r2.ok) {
+      try {
+        const xml = await r2.text();
+        const parsed = parseYoutubeXmlEntriesV96(xml);
+        if (parsed.length) return parsed;
+      } catch (e) {}
+    }
+
+    // Engine 3: corsproxy raw XML
+    const r3 = await fetchWithTimeoutV96(`https://corsproxy.io/?${encodeURIComponent(feedUrl)}`, 5500);
+    if (r3 && r3.ok) {
+      try {
+        const xml = await r3.text();
+        const parsed = parseYoutubeXmlEntriesV96(xml);
+        if (parsed.length) return parsed;
+      } catch (e) {}
+    }
+
+    return [];
+  }
+
+  async function syncAdminChannelsMultiEngineV96(force) {
+    if (_v96Running || !navigator.onLine) return;
+    const noticesArr = (typeof stData !== 'undefined' && stData && Array.isArray(stData.notices)) ? stData.notices : [];
+    const srv = noticesArr.filter(n => n && String(n.title || '').startsWith(ADMIN_CH_TAG_V96));
+    if (!srv.length) return;
+
+    let adminList = [];
+    try {
+      const p = JSON.parse(srv[srv.length - 1].message || '[]');
+      if (Array.isArray(p)) adminList = p;
+    } catch (e) { return; }
+    if (!adminList.length) return;
+
+    const store = loadStoreV96();
+    const now = Date.now();
+    if (!force && (now - store.lastSync) < 12 * 60 * 1000 && store.items.length > 0) return;
+
+    _v96Running = true;
+    try {
+      const existingVids = new Set(store.items.map(x => x.vid));
+      let addedAny = false;
+
+      for (const entry of adminList) {
+        const rawUrl = String(typeof entry === 'string' ? entry : (entry && entry.url) || '').trim();
+        const chName = String((entry && entry.name) || 'Study Channel').trim();
+        const tCls = String((entry && entry.targetClass) || 'ALL').trim();
+        if (!rawUrl) continue;
+
+        // Case 1: YouTube Playlist link (?list=PL... or UUSH...)
+        const plM = rawUrl.match(/[?&]list=([A-Za-z0-9_-]+)/);
+        if (plM && plM[1]) {
+          const entries = await fetchFeedMultiEngineV96(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(plM[1])}`);
+          entries.forEach(e => {
+            if (existingVids.has(e.vid)) return;
+            existingVids.add(e.vid);
+            store.items.unshift({
+              id: 'V96_PL_' + e.vid,
+              vid: e.vid,
+              title: e.title,
+              subject: chName,
+              chapter: chName + ' Playlist',
+              targetClass: tCls,
+              date: chName + ' • Short',
+              link: `https://www.youtube.com/shorts/${e.vid}`,
+              isAuto: true
+            });
+            addedAny = true;
+          });
+          continue;
+        }
+
+        // Case 2: YouTube Channel link (/channel/UC... or /@handle)
+        let chId = '';
+        const chM = rawUrl.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || rawUrl.match(/^(UC[A-Za-z0-9_-]{22})$/);
+        if (chM) chId = chM[1];
+        else {
+          const hM = rawUrl.match(/@([A-Za-z0-9._-]+)/);
+          if (hM && hM[1]) chId = await resolveHandleMultiEngineV96(hM[1], store);
+        }
+        if (!chId || !chId.startsWith('UC')) continue;
+
+        // First try official Shorts-only playlist (UUSH...), fallback to channel uploads
+        const uushId = 'UUSH' + chId.slice(2);
+        let entries = await fetchFeedMultiEngineV96(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(uushId)}`);
+        let isUush = true;
+        if (!entries.length) {
+          entries = await fetchFeedMultiEngineV96(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(chId)}`);
+          isUush = false;
+        }
+        entries.forEach(e => {
+          if (!isUush && !String(e.link || '').includes('/shorts/')) return;
+          if (existingVids.has(e.vid)) return;
+          existingVids.add(e.vid);
+          store.items.unshift({
+            id: 'V96_CH_' + e.vid,
+            vid: e.vid,
+            title: e.title,
+            subject: chName,
+            chapter: chName + ' Shorts',
+            targetClass: tCls,
+            date: chName + ' • Short',
+            link: `https://www.youtube.com/shorts/${e.vid}`,
+            isAuto: true
+          });
+          addedAny = true;
+        });
+      }
+
+      store.lastSync = now;
+      saveStoreV96(store);
+      if (addedAny && document.body.classList.contains('v83-shorts-mode') && typeof window.rebuildShortsFeedV83 === 'function') {
+        window.rebuildShortsFeedV83(false);
+      }
+    } finally {
+      _v96Running = false;
+    }
+  }
+
+  // Merge V96 multi-engine fetched items into the Shorts feed
+  const _origGetAutoV96 = window._v84GetAutoShortsCache;
+  window._v84GetAutoShortsCache = function () {
+    const base = (typeof _origGetAutoV96 === 'function') ? _origGetAutoV96() : [];
+    const store = loadStoreV96();
+    if (!store.items.length) return base;
+    const seen = new Set(base.map(x => String(x && x.link || '').trim()));
+    const fresh = store.items.filter(x => x && !seen.has(x.link));
+    return [...fresh, ...base];
+  };
+
+  const _origRebuildV96 = window.rebuildShortsFeedV83;
+  window.rebuildShortsFeedV83 = function (showToastMsg) {
+    if (typeof _origRebuildV96 === 'function') _origRebuildV96(showToastMsg);
+    syncAdminChannelsMultiEngineV96(Boolean(showToastMsg));
+  };
+
+  setTimeout(() => {
+    if (navigator.onLine) syncAdminChannelsMultiEngineV96(false);
+  }, 2200);
 })();
 </script>
 
