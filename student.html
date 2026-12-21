@@ -16,6 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+  <link rel="preconnect" href="https://www.instagram.com" crossorigin>
+  <link rel="preconnect" href="https://www.facebook.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -1082,8 +1084,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v89)</span>
-      <span class="side-pill">v89</span>
+      <span class="side-left">🔄 Force Refresh App (v92)</span>
+      <span class="side-pill">v92</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1552,7 +1554,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v89_superfast';
+    const UI_BUILD = 'ucc_student_v92_adaptive_auto_fb_ig_reels';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -9055,15 +9057,35 @@ document.addEventListener('DOMContentLoaded', function () {
     saveAlgoProfileV83(profile);
   }
 
+  function extractIgEmbedV91(rawUrl) {
+    const m = String(rawUrl || '').trim().match(/instagram\.com\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+    return m && m[1] ? `https://www.instagram.com/reel/${m[1]}/embed/` : '';
+  }
+
+  function extractFbEmbedV92(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (/facebook\.com\/(?:reel|reels|watch|share\/[rv]|[^/]+\/videos)|fb\.watch\//i.test(u)) {
+      return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true&mute=0`;
+    }
+    return '';
+  }
+
   function mountSlidePlayerV83(slideEl, item) {
     if (!slideEl || !item) return;
     const stage = slideEl.querySelector('.v83-short-stage');
     if (!stage || stage.dataset.mounted === '1') return;
     const ytId = extractYtIdV83(item.link);
+    const igEmbed = !ytId ? extractIgEmbedV91(item.link) : '';
+    const fbEmbed = (!ytId && !igEmbed) ? extractFbEmbedV92(item.link) : '';
+    const qMode = (typeof window.getAdaptiveYtQualityParamV92 === 'function') ? window.getAdaptiveYtQualityParamV92() : '';
     if (ytId) {
-      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&controls=1${qMode}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    } else if (igEmbed) {
+      stage.innerHTML = `<iframe src="${igEmbed}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
+    } else if (fbEmbed) {
+      stage.innerHTML = `<iframe src="${fbEmbed}" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen scrolling="no" style="width:100%;height:100%;border:0;background:#000;"></iframe>`;
     } else if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item.link || ''))) {
-      stage.innerHTML = `<video src="${item.link}" autoplay loop playsinline controls></video>`;
+      stage.innerHTML = `<video src="${item.link}" autoplay loop playsinline controls preload="metadata"></video>`;
     } else {
       stage.innerHTML = `<iframe src="${item.link}" allow="autoplay" allowfullscreen></iframe>`;
     }
@@ -10103,6 +10125,302 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     };
   }
+})();
+</script>
+
+
+<!-- V90: HYBRID COMMENTS (OUR U.C.C COMMENT SYSTEM + YOUTUBE'S OWN COMMENTS VIA DATA API V3) -->
+<script>
+(function () {
+  const YT_KEY_TAG = '[YT_API_KEY_V90]';
+  let _v90YtCache = {};
+  let _v90ActiveYtId = '';
+  let _v90ActiveSid = '';
+
+  function getYtApiKeyV90() {
+    if (typeof stData !== 'undefined' && stData && Array.isArray(stData.notices)) {
+      const srv = stData.notices.filter(n => n && String(n.title || '').startsWith(YT_KEY_TAG));
+      if (srv.length) {
+        const k = String(srv[srv.length - 1].message || '').trim();
+        if (k) return k;
+      }
+    }
+    return localStorage.getItem('ucc_yt_api_key_v90') || '';
+  }
+
+  function extractYtIdFromSidV90(sid) {
+    // Check if sid itself ends with 11-char YouTube ID (e.g. AUTO_CLS_xxxxxxxxxxx)
+    const m = String(sid || '').match(/([A-Za-z0-9_-]{11})$/);
+    if (m && String(sid || '').startsWith('AUTO_')) return m[1];
+    // Otherwise look up in classesContent or auto cache
+    const allAuto = (typeof window._v84GetAutoShortsCache === 'function') ? window._v84GetAutoShortsCache() : [];
+    const allClass = (typeof stData !== 'undefined' && stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const found = [...allClass, ...allAuto].find(x => x && String(x.id) === String(sid));
+    if (found && found.link) {
+      const lm = String(found.link).match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      if (lm) return lm[1];
+    }
+    return '';
+  }
+
+  function escV90(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderYtCommentsSectionV90(ytId) {
+    const listEl = document.getElementById('v88CmtList');
+    if (!listEl || _v90ActiveYtId !== ytId) return;
+
+    let ytWrap = document.getElementById('v90YtCmtSection');
+    if (!ytWrap) {
+      ytWrap = document.createElement('div');
+      ytWrap.id = 'v90YtCmtSection';
+      ytWrap.style.marginTop = '12px';
+      listEl.appendChild(ytWrap);
+    }
+
+    const entry = _v90YtCache[ytId];
+    if (!entry) return;
+
+    if (entry.status === 'loading') {
+      ytWrap.innerHTML = `<div style="font-size:11.5px;font-weight:800;color:var(--muted);padding:6px 2px;">▶️ YouTube কমেন্ট লোড হচ্ছে...</div>`;
+      return;
+    }
+    if (entry.status === 'nokey') {
+      ytWrap.innerHTML = '';
+      return;
+    }
+    if (entry.status === 'error' || !entry.items || !entry.items.length) {
+      ytWrap.innerHTML = '';
+      return;
+    }
+
+    const ytHtml = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 8px;padding-top:10px;border-top:1.5px dashed var(--border);">
+        <span style="font-size:12px;font-weight:800;color:#dc2626;">▶️ YouTube Comments (${entry.items.length})</span>
+        <span style="font-size:10px;color:var(--muted);font-weight:700;">Read-only</span>
+      </div>
+      ${entry.items.map(c => `
+        <div class="v88-cmt-item" style="border-left:3px solid #dc2626;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+            <strong style="font-size:12px;color:var(--text);">${escV90(c.author)}</strong>
+            <span style="font-size:10px;color:var(--muted);">👍 ${c.likes || 0}</span>
+          </div>
+          <div style="color:var(--text-2);font-size:12.5px;word-break:break-word;">${escV90(c.text)}</div>
+        </div>
+      `).join('')}
+    `;
+    ytWrap.innerHTML = ytHtml;
+  }
+
+  async function fetchYtCommentsV90(ytId) {
+    if (!ytId) return;
+    const apiKey = getYtApiKeyV90();
+    if (!apiKey) {
+      _v90YtCache[ytId] = { status: 'nokey', items: [] };
+      renderYtCommentsSectionV90(ytId);
+      return;
+    }
+    if (_v90YtCache[ytId] && _v90YtCache[ytId].status === 'ok') {
+      renderYtCommentsSectionV90(ytId);
+      return;
+    }
+    _v90YtCache[ytId] = { status: 'loading', items: [] };
+    renderYtCommentsSectionV90(ytId);
+
+    try {
+      const url = `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${encodeURIComponent(ytId)}&maxResults=20&order=relevance&textFormat=plainText&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('YT API Error');
+      const data = await res.json();
+      const items = (Array.isArray(data.items) ? data.items : []).map(it => {
+        const sn = it && it.snippet && it.snippet.topLevelComment && it.snippet.topLevelComment.snippet;
+        if (!sn) return null;
+        return {
+          author: sn.authorDisplayName || 'YouTube User',
+          text: sn.textDisplay || sn.textOriginal || '',
+          likes: sn.likeCount || 0
+        };
+      }).filter(Boolean);
+      _v90YtCache[ytId] = { status: 'ok', items };
+      renderYtCommentsSectionV90(ytId);
+    } catch (e) {
+      _v90YtCache[ytId] = { status: 'error', items: [] };
+      renderYtCommentsSectionV90(ytId);
+    }
+  }
+
+  // Hook openShortCommentsV88 & loadShortCommentsV88 so YouTube comments append cleanly below U.C.C comments
+  const _origOpenCmtV90 = window.openShortCommentsV88;
+  window.openShortCommentsV88 = function (sid, btnEl) {
+    _v90ActiveSid = String(sid || '');
+    _v90ActiveYtId = extractYtIdFromSidV90(sid);
+    if (typeof _origOpenCmtV90 === 'function') _origOpenCmtV90(sid, btnEl);
+    if (_v90ActiveYtId) {
+      setTimeout(() => fetchYtCommentsV90(_v90ActiveYtId), 120);
+    }
+  };
+
+  const _origLoadCmtV90 = window.loadShortCommentsV88;
+  window.loadShortCommentsV88 = async function (silent) {
+    if (typeof _origLoadCmtV90 === 'function') await _origLoadCmtV90(silent);
+    if (_v90ActiveYtId) renderYtCommentsSectionV90(_v90ActiveYtId);
+  };
+})();
+</script>
+
+
+<!-- V91: SLOW-INTERNET VIDEO BOOSTER (DATA SAVER 360p FAST START) + INSTAGRAM REELS SUPPORT -->
+<script>
+(function () {
+  function detectSlowNetV91() {
+    try {
+      const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!c) return false;
+      if (c.saveData) return true;
+      return ['slow-2g', '2g', '3g'].includes(String(c.effectiveType || '').toLowerCase());
+    } catch (e) { return false; }
+  }
+
+  window.isVideoDataSaverOnV91 = function () {
+    const pref = localStorage.getItem('ucc_vid_datasaver_v91');
+    if (pref === 'ON') return true;
+    if (pref === 'OFF') return false;
+    return detectSlowNetV91();
+  };
+
+  window.toggleVideoDataSaverV91 = function () {
+    const next = window.isVideoDataSaverOnV91() ? 'OFF' : 'ON';
+    localStorage.setItem('ucc_vid_datasaver_v91', next);
+    updateDataSaverPillV91();
+    toast(next === 'ON' ? '⚡ Fast Video / Data Saver ON (স্লো নেটে দ্রুত চলবে)' : '🎬 HD Video Mode ON');
+  };
+
+  function updateDataSaverPillV91() {
+    const on = window.isVideoDataSaverOnV91();
+    const btn = document.getElementById('v91DataSaverBtn');
+    if (btn) {
+      btn.textContent = on ? '⚡ Fast: ON' : '🎬 HD';
+      btn.style.background = on ? '#059669' : 'rgba(255,255,255,0.16)';
+    }
+  }
+
+  // Add 1-tap Fast/Data Saver pill inside Study Shorts topbar
+  const topbar = document.querySelector('#page-shorts .v83-shorts-topbar');
+  if (topbar && !document.getElementById('v91DataSaverBtn')) {
+    const refBtn = topbar.querySelector('.v83-top-refresh');
+    const dsBtn = document.createElement('button');
+    dsBtn.type = 'button';
+    dsBtn.id = 'v91DataSaverBtn';
+    dsBtn.className = 'v83-tab-pill';
+    dsBtn.style.cssText = 'font-size:11px;padding:5px 9px;color:#fff;border:1px solid rgba(255,255,255,0.28);';
+    dsBtn.onclick = window.toggleVideoDataSaverV91;
+    if (refBtn) topbar.insertBefore(dsBtn, refBtn);
+    else topbar.appendChild(dsBtn);
+    updateDataSaverPillV91();
+  }
+
+  // Support Instagram Reels inside main In-App Video Player + Fast Quality for YouTube
+  const _origParseV91 = window.parseInAppVideoSource;
+  window.parseInAppVideoSource = function (rawUrl, driveFileId) {
+    const url = String(rawUrl || '').trim();
+    const igMatch = url.match(/instagram\.com\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+    if (igMatch && igMatch[1]) {
+      return {
+        kind: 'instagram',
+        src: `https://www.instagram.com/reel/${igMatch[1]}/embed/`
+      };
+    }
+    const res = (typeof _origParseV91 === 'function') ? _origParseV91(rawUrl, driveFileId) : { kind: 'iframe', src: url };
+    if (res && res.src && res.src.includes('youtube') && window.isVideoDataSaverOnV91() && !res.src.includes('vq=')) {
+      res.src += (res.src.includes('?') ? '&' : '?') + 'vq=small&cc_load_policy=0';
+    }
+    return res;
+  };
+})();
+</script>
+
+
+<!-- V92: YOUTUBE-LIKE ADAPTIVE AUTO QUALITY (FAST NET = HD, SLOW NET = ZERO BUFFER) + FACEBOOK & IG REELS -->
+<script>
+(function () {
+  function isSlowConnectionV92() {
+    try {
+      const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!c) return false;
+      if (c.saveData) return true;
+      const eff = String(c.effectiveType || '').toLowerCase();
+      if (eff === 'slow-2g' || eff === '2g' || eff === '3g') return true;
+      if (typeof c.downlink === 'number' && c.downlink > 0 && c.downlink < 1.5) return true;
+      return false;
+    } catch (e) { return false; }
+  }
+
+  window.getVideoQualityModeV92 = function () {
+    const m = localStorage.getItem('ucc_vid_qmode_v92');
+    return (m === 'SAVER' || m === 'HD') ? m : 'AUTO';
+  };
+
+  window.getAdaptiveYtQualityParamV92 = function () {
+    const mode = window.getVideoQualityModeV92();
+    if (mode === 'SAVER') return '&vq=small&cc_load_policy=0';
+    if (mode === 'HD') return '&vq=hd720';
+    // AUTO: fast net -> YouTube native adaptive HD (no cap); slow net -> smooth 360p (zero buffer)
+    return isSlowConnectionV92() ? '&vq=small&cc_load_policy=0' : '';
+  };
+
+  function updateV92QualityPill() {
+    const btn = document.getElementById('v91DataSaverBtn');
+    if (!btn) return;
+    const mode = window.getVideoQualityModeV92();
+    if (mode === 'AUTO') {
+      const slow = isSlowConnectionV92();
+      btn.textContent = slow ? '⚡ Auto (Fast)' : '⚡ Auto (HD)';
+      btn.style.background = '#0d9488';
+    } else if (mode === 'SAVER') {
+      btn.textContent = '📶 Saver';
+      btn.style.background = '#d97706';
+    } else {
+      btn.textContent = '🎬 HD';
+      btn.style.background = '#2563eb';
+    }
+  }
+
+  window.toggleVideoDataSaverV91 = function () {
+    const cur = window.getVideoQualityModeV92();
+    const next = cur === 'AUTO' ? 'SAVER' : (cur === 'SAVER' ? 'HD' : 'AUTO');
+    localStorage.setItem('ucc_vid_qmode_v92', next);
+    updateV92QualityPill();
+    if (next === 'AUTO') toast('⚡ Auto Mode: ভালো নেটে HD, স্লো নেটে স্মুথ চলবে');
+    else if (next === 'SAVER') toast('📶 Data Saver: সবসময় লো-ডেটায় ফাস্ট চলবে');
+    else toast('🎬 HD Mode: হাই কোয়ালিটি চালু');
+  };
+
+  // Live update badge if network speed changes
+  try {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (c && c.addEventListener) c.addEventListener('change', updateV92QualityPill);
+  } catch (e) {}
+  setTimeout(updateV92QualityPill, 80);
+
+  // Upgrade main In-App Video Player for Facebook Reels/Videos + Instagram Reels + Adaptive Auto Quality
+  const _origParseV92 = window.parseInAppVideoSource;
+  window.parseInAppVideoSource = function (rawUrl, driveFileId) {
+    const url = String(rawUrl || '').trim();
+    if (/facebook\.com\/(?:reel|reels|watch|share\/[rv]|[^/]+\/videos)|fb\.watch\//i.test(url)) {
+      return {
+        kind: 'facebook',
+        src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&autoplay=true&mute=0`
+      };
+    }
+    const res = (typeof _origParseV92 === 'function') ? _origParseV92(rawUrl, driveFileId) : { kind: 'iframe', src: url };
+    if (res && res.src && res.src.includes('youtube')) {
+      res.src = res.src.replace(/&vq=[^&]+/g, '');
+      const qParam = window.getAdaptiveYtQualityParamV92();
+      if (qParam) res.src += qParam;
+    }
+    return res;
+  };
 })();
 </script>
 
