@@ -1059,6 +1059,10 @@
       <span class="side-left">⚡ Study Shorts (Smart Feed)</span>
       <span id="sideShortsPill" class="side-pill">Auto</span>
     </button>
+    <button class="side-item" style="border-color:#7c3aed;background:rgba(124,58,237,0.1);" onclick="openPage('krishna_ai')">
+      <span class="side-left">✨ Krishna AI (শ্রী কৃষ্ণা)</span>
+      <span class="side-pill" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;">AI</span>
+    </button>
     <button class="side-item" onclick="openPage('pdfs')">
       <span class="side-left">📄 Smart PDF Notes</span>
       <span>→</span>
@@ -1084,8 +1088,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v97)</span>
-      <span class="side-pill">v97</span>
+      <span class="side-left">🔄 Force Refresh App (v99)</span>
+      <span class="side-pill">v99</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1379,6 +1383,49 @@
     <div id="v83ShortsFeed" class="v83-shorts-feed"></div>
   </div>
 
+  <!-- PAGE: KRISHNA AI (U.C.C INSTITUTE AI • শ্রী কৃষ্ণা) -->
+  <div id="page-krishna_ai" class="page">
+    <div class="v99-ai-shell">
+      <div class="v99-ai-header">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="v99-ai-avatar">🦚</div>
+          <div style="min-width:0;">
+            <div style="font-size:15px;font-weight:800;color:#fde047;line-height:1.2;">U.C.C Institute AI • শ্রী কৃষ্ণা</div>
+            <div style="font-size:11px;color:#e2e8f0;opacity:0.9;">Krishna AI • প্রশ্ন করো বা ছবি স্ক্যান করো</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" id="v99AutoSpeakBtn" class="v99-hdr-btn" title="Auto Voice Reply" onclick="toggleKrishnaAutoSpeakV99()">🔊</button>
+          <button type="button" class="v99-hdr-btn" title="New Chat" onclick="clearKrishnaChatV99()">🗑️</button>
+        </div>
+      </div>
+
+      <div id="v99ChatBody" class="v99-chat-body"></div>
+
+      <!-- Pending Scanned Image Preview -->
+      <div id="v99ImgPreviewBar" class="v99-img-prev-bar" style="display:none;">
+        <img id="v99ImgPrevThumb" src="" alt="Scanned">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12px;font-weight:800;color:var(--accent-light);">📷 প্রশ্ন স্ক্যান করা হয়েছে</div>
+          <div style="font-size:10.5px;color:var(--muted);">Send চাপলেই উত্তর পেয়ে যাবে</div>
+        </div>
+        <button type="button" class="v99-img-rm" onclick="clearKrishnaImageV99()">✕</button>
+      </div>
+
+      <!-- Hidden Camera & Gallery Inputs -->
+      <input type="file" id="v99CamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleKrishnaImageV99(event)">
+      <input type="file" id="v99GalInput" accept="image/*" style="display:none;" onchange="handleKrishnaImageV99(event)">
+
+      <form class="v99-input-bar" onsubmit="sendKrishnaPromptV99(event)">
+        <button type="button" class="v99-tool-btn" title="ক্যামেরা দিয়ে স্ক্যান করো" onclick="document.getElementById('v99CamInput').click()">📷</button>
+        <button type="button" class="v99-tool-btn" title="গ্যালারি থেকে ছবি নাও" onclick="document.getElementById('v99GalInput').click()">🖼️</button>
+        <button type="button" id="v99MicBtn" class="v99-tool-btn" title="মুখে বলো (Mic)" onclick="toggleKrishnaMicV99()">🎤</button>
+        <input type="text" id="v99PromptInput" placeholder="কিছু জানতে চাও? এখানে লেখো..." autocomplete="off">
+        <button type="submit" id="v99SendBtn" class="v99-send-btn">➤</button>
+      </form>
+    </div>
+  </div>
+
   <!-- PAGE: NOTICES -->
   <div id="page-notices" class="page">
     <div class="card">
@@ -1554,7 +1601,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v97_instant_channel_shorts';
+    const UI_BUILD = 'ucc_student_v99_krishna_ai_scanner_yt';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -7622,7 +7669,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // ===== V74: PAUSED / COMPLETED STUDENT ACCOUNT (ONLY FEES & RECEIPTS VISIBLE, ALL CLASSES/NOTES/UPDATES LOCKED) =====
 (function () {
   const FROZEN_TAG_V74 = '[ST_FROZEN_V74]';
-  const BLOCKED_PAGES_WHEN_FROZEN = ['videos', 'shorts', 'pdfs', 'tests', 'routine', 'notices', 'comp_hub', 'comp_batch', 'comp_test', 'primary_hub'];
+  const BLOCKED_PAGES_WHEN_FROZEN = ['videos', 'shorts', 'krishna_ai', 'pdfs', 'tests', 'routine', 'notices', 'comp_hub', 'comp_batch', 'comp_test', 'primary_hub'];
 
   window.isCurrentStudentFrozenV74 = function () {
     if (typeof stData === 'undefined' || !stData || !stData.student) return false;
@@ -10817,26 +10864,37 @@ document.addEventListener('DOMContentLoaded', function () {
         if (/youtube\.com\/(?:watch|shorts)\b|youtu\.be\//i.test(rawUrl) && !/[?&]list=/i.test(rawUrl)) continue;
 
         let entries = [];
-        // Case 1: YouTube Playlist link (?list=PL...)
-        const plM = rawUrl.match(/[?&]list=([A-Za-z0-9_-]+)/);
-        if (plM && plM[1]) {
-          entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(plM[1])}`);
-        } else {
-          // Case 2: YouTube Channel link (/channel/UC... or /@handle)
-          let chId = '';
-          const chM = rawUrl.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || rawUrl.match(/^(UC[A-Za-z0-9_-]{22})$/);
-          if (chM) chId = chM[1];
-          else {
-            const hM = rawUrl.match(/@([A-Za-z0-9._-]+)/);
-            if (hM && hM[1]) chId = await resolveHandleFastV97(hM[1], store);
+        // V98 PRIMARY ENGINE: Fetch directly via own Google Apps Script server (100% bypasses YouTube CORS & proxy blocks!)
+        try {
+          const gasRes = await fetchTimeoutV97(`https://script.google.com/macros/s/AKfycbym9dIQK5rRXqsKxre9_nrDLGV5Ni8L-xF38TXq8IRtamqhb10nx0kMQLoqdxye3rZ5tQ/exec?url=${encodeURIComponent(rawUrl)}`, 9000);
+          if (gasRes && gasRes.ok) {
+            const gasData = await gasRes.json();
+            if (gasData && gasData.status === 'ok' && Array.isArray(gasData.items) && gasData.items.length) {
+              entries = gasData.items;
+            }
           }
-          if (!chId || !chId.startsWith('UC')) continue;
+        } catch (e) {}
 
-          // Try official Shorts-only playlist (UUSH...) first; if empty, pull channel uploads RSS (keep all videos, don't drop /watch?v=!)
-          const uushId = 'UUSH' + chId.slice(2);
-          entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(uushId)}`);
-          if (!entries.length) {
-            entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(chId)}`);
+        // Fallback to browser engines only if Apps Script endpoint isn't deployed yet
+        if (!entries.length) {
+          const plM = rawUrl.match(/[?&]list=([A-Za-z0-9_-]+)/);
+          if (plM && plM[1]) {
+            entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(plM[1])}`);
+          } else {
+            let chId = '';
+            const chM = rawUrl.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || rawUrl.match(/^(UC[A-Za-z0-9_-]{22})$/);
+            if (chM) chId = chM[1];
+            else {
+              const hM = rawUrl.match(/@([A-Za-z0-9._-]+)/);
+              if (hM && hM[1]) chId = await resolveHandleFastV97(hM[1], store);
+            }
+            if (chId && chId.startsWith('UC')) {
+              const uushId = 'UUSH' + chId.slice(2);
+              entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(uushId)}`);
+              if (!entries.length) {
+                entries = await fetchFeedFastV97(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(chId)}`);
+              }
+            }
           }
         }
 
@@ -10898,6 +10956,504 @@ document.addEventListener('DOMContentLoaded', function () {
   setTimeout(() => {
     if (navigator.onLine) syncAdminChannelsV97(false);
   }, 1500);
+})();
+</script>
+
+
+<!-- V99: KRISHNA AI (U.C.C INSTITUTE AI • শ্রী কৃষ্ণা) — TEXT + MIC + VOICE + CAMERA SCANNER -->
+<style>
+  .v99-ai-shell {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 128px);
+    height: calc(100dvh - 128px);
+    min-height: 460px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .v99-ai-header {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0f766e 100%);
+    color: #ffffff;
+    padding: 12px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .v99-ai-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(253, 224, 71, 0.2);
+    border: 2px solid #fde047;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    flex-shrink: 0;
+  }
+  .v99-hdr-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v99-hdr-btn.muted { opacity: 0.55; }
+  .v99-chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 13px 12px;
+    background: var(--bg-subcard);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    user-select: text;
+  }
+  .v99-welcome-box {
+    background: var(--bg-card);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 18px;
+    padding: 16px 14px;
+    text-align: center;
+    margin: auto 0;
+    box-shadow: var(--shadow-card);
+  }
+  .v99-quick-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    margin-top: 13px;
+  }
+  .v99-quick-btn {
+    border: 1.5px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-light);
+    border-radius: 14px;
+    padding: 12px 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .v99-quick-btn:active { transform: scale(0.96); }
+  .v99-msg {
+    max-width: 88%;
+    padding: 10px 12px;
+    border-radius: 16px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+  }
+  .v99-msg.user {
+    align-self: flex-end;
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    border-bottom-right-radius: 4px;
+    font-weight: 600;
+  }
+  .v99-msg.ai {
+    align-self: flex-start;
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+  }
+  .v99-msg-img {
+    max-width: 190px;
+    max-height: 160px;
+    border-radius: 10px;
+    display: block;
+    margin-bottom: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .v99-ai-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--border);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .v99-speak-pill {
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-light);
+    border-radius: 99px;
+    padding: 2px 9px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v99-img-prev-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+  }
+  .v99-img-prev-bar img {
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+    object-fit: cover;
+    border: 1.5px solid var(--accent);
+  }
+  .v99-img-rm {
+    border: none;
+    background: var(--danger-soft);
+    color: var(--danger);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .v99-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 10px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .v99-tool-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--bg-subcard);
+    font-size: 16px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .v99-tool-btn.listening {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+    animation: pulseDot 1s infinite;
+  }
+  .v99-input-bar input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 11px;
+    font-size: 13.5px;
+    border-radius: 12px;
+  }
+  .v99-send-btn {
+    width: 40px;
+    height: 38px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent-grad);
+    color: var(--accent-text);
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .v99-send-btn:disabled { opacity: 0.55; }
+</style>
+
+<script>
+(function () {
+  const KRISHNA_AI_URL = 'https://script.google.com/macros/s/AKfycbym9dIQK5rRXqsKxre9_nrDLGV5Ni8L-xF38TXq8IRtamqhb10nx0kMQLoqdxye3rZ5tQ/exec';
+  if (typeof PAGE_TITLES === 'object' && PAGE_TITLES) {
+    PAGE_TITLES.krishna_ai = 'U.C.C AI • শ্রী কৃষ্ণা';
+  }
+
+  let _v99History = [];
+  let _v99PendingImgB64 = '';
+  let _v99PendingImgPreview = '';
+  let _v99AutoSpeak = false;
+  let _v99Sending = false;
+  let _v99Recog = null;
+  let _v99Listening = false;
+
+  function escHtmlV99(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function formatAiTextV99(txt) {
+    return escHtmlV99(txt)
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+
+  window.speakKrishnaTextV99 = function (rawText) {
+    if (!('speechSynthesis' in window)) {
+      if (typeof toast === 'function') toast('এই ফোনে ভয়েস সাপোর্ট নেই।');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const clean = String(rawText || '').replace(/[*#_`]/g, '').trim();
+      if (!clean) return;
+      const utt = new SpeechSynthesisUtterance(clean);
+      const isBn = /[\u0980-\u09FF]/.test(clean);
+      utt.lang = isBn ? 'bn-IN' : 'en-IN';
+      utt.rate = 1.02;
+      window.speechSynthesis.speak(utt);
+    } catch (e) {}
+  };
+
+  window.toggleKrishnaAutoSpeakV99 = function () {
+    _v99AutoSpeak = !_v99AutoSpeak;
+    const btn = document.getElementById('v99AutoSpeakBtn');
+    if (btn) {
+      btn.textContent = _v99AutoSpeak ? '🔊' : '🔇';
+      btn.classList.toggle('muted', !_v99AutoSpeak);
+    }
+    if (!_v99AutoSpeak && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (typeof toast === 'function') toast(_v99AutoSpeak ? '🔊 অটো ভয়েস রিপ্লাই চালু হয়েছে' : '🔇 অটো ভয়েস রিপ্লাই বন্ধ');
+  };
+
+  function renderKrishnaChatV99() {
+    const box = document.getElementById('v99ChatBody');
+    if (!box) return;
+    if (!_v99History.length) {
+      const sName = (typeof stData !== 'undefined' && stData && stData.student && stData.student.name) ? stData.student.name : 'বন্ধু';
+      box.innerHTML = `
+        <div class="v99-welcome-box">
+          <div style="font-size:40px;line-height:1;">🦚✨</div>
+          <div style="font-size:15.5px;font-weight:800;color:var(--accent-light);margin-top:6px;">U.C.C Institute AI • শ্রী কৃষ্ণা</div>
+          <div style="font-size:13px;color:var(--text-2);margin-top:6px;line-height:1.5;">
+            হ্যালো <strong>${escHtmlV99(sName)}</strong>! কিছু জানতে চাও নাকি স্ক্যান করে কিছু দেখাতে চাও যেটা তুমি জানো না?
+          </div>
+          <div class="v99-quick-grid">
+            <button type="button" class="v99-quick-btn" onclick="document.getElementById('v99PromptInput').focus()">
+              <span style="font-size:22px;">💬</span>
+              <span>কিছু জানতে চাও?</span>
+            </button>
+            <button type="button" class="v99-quick-btn" onclick="document.getElementById('v99CamInput').click()">
+              <span style="font-size:22px;">📷</span>
+              <span>স্ক্যান করে দেখাও</span>
+            </button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    box.innerHTML = _v99History.map((m, idx) => {
+      if (m.role === 'user') {
+        return `<div class="v99-msg user">
+          ${m.imgPreview ? `<img src="${m.imgPreview}" class="v99-msg-img" alt="Question">` : ''}
+          <div>${escHtmlV99(m.text)}</div>
+        </div>`;
+      }
+      return `<div class="v99-msg ai">
+        <div>${formatAiTextV99(m.text)}</div>
+        <div class="v99-ai-foot">
+          <span>🦚 Krishna AI</span>
+          <button type="button" class="v99-speak-pill" onclick="speakKrishnaHistoryV99(${idx})">🔊 শোনো</button>
+        </div>
+      </div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  window.speakKrishnaHistoryV99 = function (idx) {
+    const m = _v99History[idx];
+    if (m && m.text) window.speakKrishnaTextV99(m.text);
+  };
+
+  window.clearKrishnaChatV99 = function () {
+    _v99History = [];
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    renderKrishnaChatV99();
+    if (typeof toast === 'function') toast('নতুন চ্যাট শুরু হয়েছে ✨');
+  };
+
+  window.clearKrishnaImageV99 = function () {
+    _v99PendingImgB64 = '';
+    _v99PendingImgPreview = '';
+    const bar = document.getElementById('v99ImgPreviewBar');
+    if (bar) bar.style.display = 'none';
+    const c1 = document.getElementById('v99CamInput');
+    const c2 = document.getElementById('v99GalInput');
+    if (c1) c1.value = '';
+    if (c2) c2.value = '';
+  };
+
+  // Compress scanned photo on phone (max 900px, JPEG 0.72) for super-fast upload!
+  window.handleKrishnaImageV99 = function (e) {
+    const file = e.target && e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL('image/jpeg', 0.72);
+        _v99PendingImgPreview = dataUrl;
+        _v99PendingImgB64 = dataUrl.split(',')[1] || '';
+        const thumb = document.getElementById('v99ImgPrevThumb');
+        const bar = document.getElementById('v99ImgPreviewBar');
+        if (thumb) thumb.src = dataUrl;
+        if (bar) bar.style.display = 'flex';
+        const inp = document.getElementById('v99PromptInput');
+        if (inp) inp.focus();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.toggleKrishnaMicV99 = function () {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      if (typeof toast === 'function') toast('এই ব্রাউজারে মাইক সাপোর্ট করছে না, লিখে প্রশ্ন করো।');
+      return;
+    }
+    const micBtn = document.getElementById('v99MicBtn');
+    if (_v99Listening && _v99Recog) {
+      try { _v99Recog.stop(); } catch (e) {}
+      return;
+    }
+    _v99Recog = new SpeechRec();
+    _v99Recog.lang = 'bn-IN';
+    _v99Recog.interimResults = false;
+    _v99Recog.onstart = () => {
+      _v99Listening = true;
+      if (micBtn) micBtn.classList.add('listening');
+      if (typeof toast === 'function') toast('🎤 বলো, আমি শুনছি...');
+    };
+    _v99Recog.onresult = (ev) => {
+      const txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      const inp = document.getElementById('v99PromptInput');
+      if (inp && txt) {
+        inp.value = (inp.value ? inp.value + ' ' : '') + txt;
+        inp.focus();
+      }
+    };
+    _v99Recog.onerror = () => {
+      if (typeof toast === 'function') toast('মাইক শুনতে পায়নি, আবার চেষ্টা করো।');
+    };
+    _v99Recog.onend = () => {
+      _v99Listening = false;
+      if (micBtn) micBtn.classList.remove('listening');
+    };
+    try { _v99Recog.start(); } catch (e) {}
+  };
+
+  window.sendKrishnaPromptV99 = async function (e) {
+    e.preventDefault();
+    if (_v99Sending) return;
+    if (!navigator.onLine) {
+      if (typeof toast === 'function') toast('Krishna AI ব্যবহার করতে ইন্টারনেট চালু রাখো।');
+      return;
+    }
+    const inp = document.getElementById('v99PromptInput');
+    const promptText = (inp ? inp.value.trim() : '');
+    if (!promptText && !_v99PendingImgB64) return;
+
+    const imgB64 = _v99PendingImgB64;
+    const imgPrev = _v99PendingImgPreview;
+    if (inp) inp.value = '';
+    window.clearKrishnaImageV99();
+
+    const displayUserText = promptText || '📷 এই স্ক্যান করা প্রশ্নটির উত্তর বুঝিয়ে দাও।';
+    _v99History.push({ role: 'user', text: displayUserText, imgPreview: imgPrev });
+    _v99History.push({ role: 'model', text: '✨ শ্রী কৃষ্ণা ভাবছে...' });
+    renderKrishnaChatV99();
+
+    _v99Sending = true;
+    const sendBtn = document.getElementById('v99SendBtn');
+    if (sendBtn) sendBtn.disabled = true;
+
+    try {
+      const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : {};
+      const histForApi = _v99History.slice(0, -2).slice(-8).map(h => ({ role: h.role, text: h.text }));
+      const res = await fetch(KRISHNA_AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          prompt: promptText,
+          imageBase64: imgB64,
+          imageMime: 'image/jpeg',
+          studentName: s.name || 'Student',
+          studentClass: s.studentClass || '',
+          history: histForApi
+        })
+      });
+      const data = await res.json();
+      const reply = (data && data.status === 'ok' && data.reply)
+        ? data.reply
+        : ((data && data.message) ? '⚠️ ' + data.message : '⚠️ উত্তর আনতে সমস্যা হয়েছে, আবার চেষ্টা করো।');
+      _v99History[_v99History.length - 1] = { role: 'model', text: reply };
+      renderKrishnaChatV99();
+      if (_v99AutoSpeak && data && data.status === 'ok' && data.reply) {
+        window.speakKrishnaTextV99(data.reply);
+      }
+    } catch (err) {
+      _v99History[_v99History.length - 1] = { role: 'model', text: '⚠️ নেটওয়ার্ক সমস্যা হয়েছে, একটু পর আবার চেষ্টা করো।' };
+      renderKrishnaChatV99();
+    } finally {
+      _v99Sending = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  };
+
+  // Add Krishna AI Hero Tile on Home Dashboard + render welcome screen when opened
+  const _origRenderAllV99 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV99 === 'function') _origRenderAllV99();
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid && !grid.querySelector('[data-tile="krishna_ai"]')) {
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="dash-tile" data-tile="krishna_ai" onclick="openPage('krishna_ai')">
+          <span class="dash-tile-badge ok" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);">AI</span>
+          <div class="dash-tile-circle" style="background:rgba(124,58,237,0.14);color:#7c3aed;font-size:32px;">🦚</div>
+          <div class="dash-tile-label">Krishna AI</div>
+          <div class="dash-tile-sub">Ask &amp; Scan Q&amp;A</div>
+        </div>
+      `);
+    }
+    const aiPg = document.getElementById('page-krishna_ai');
+    if (aiPg && aiPg.classList.contains('active')) {
+      renderKrishnaChatV99();
+    }
+  };
+
+  const _origOpenPageV99 = window.openPage;
+  window.openPage = function (name) {
+    if (name !== 'krishna_ai' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    if (typeof _origOpenPageV99 === 'function') _origOpenPageV99(name);
+    if (name === 'krishna_ai') {
+      renderKrishnaChatV99();
+    }
+  };
 })();
 </script>
 
