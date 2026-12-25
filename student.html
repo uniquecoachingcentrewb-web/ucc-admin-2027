@@ -1070,9 +1070,9 @@
       <span class="side-left">📄 Smart PDF Notes</span>
       <span>→</span>
     </button>
-    <button class="side-item" onclick="openPage('tests')">
-      <span class="side-left">📝 Online Mock Tests</span>
-      <span>→</span>
+    <button class="side-item" style="border-color:#0d9488;background:var(--accent-soft);" onclick="openPage('performance')">
+      <span class="side-left">📈 পারফরম্যান্স (Performance)</span>
+      <span id="sidePerfPill" class="side-pill">0%</span>
     </button>
     <button class="side-item" onclick="openPage('routine')">
       <span class="side-left">📅 Class &amp; Exam Routine</span>
@@ -1091,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v105)</span>
-      <span class="side-pill">v105</span>
+      <span class="side-left">🔄 Force Refresh App (v108)</span>
+      <span class="side-pill">v108</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1520,7 +1520,94 @@
     </div>
   </div>
 
-  <!-- PAGE: NOTICES -->
+
+  <!-- PAGE: PERFORMANCE (CLASS & SUBJECT-WISE TABLE + AUTO GRAPH + TEACHER/ADMIN EDITOR) -->
+  <div id="page-performance" class="page">
+    <div class="card" style="background:linear-gradient(135deg,#0f766e 0%,#0f172a 100%);color:#ffffff;border:1.5px solid #fde047;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:10.5px;font-weight:800;letter-spacing:1px;color:#fde047;">U.C.C INSTITUTE • LIVE TRACKER</div>
+          <div style="font-size:18px;font-weight:800;margin-top:2px;">দেখে নাও তোমার ক্লাসের পারফরম্যান্স</div>
+          <div id="perfStudentMeta" style="font-size:12px;color:#cbd5e1;margin-top:2px;">Class • Subject-wise Graph</div>
+        </div>
+        <div style="text-align:right;">
+          <div id="perfOverallPct" style="font-size:26px;font-weight:800;color:#fde047;line-height:1;">0%</div>
+          <div style="font-size:10.5px;color:#ccfbf1;font-weight:700;">Overall Score</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auto Graph Card -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div class="card-title" style="margin-bottom:0;">📊 সাবজেক্ট অনুযায়ী পারফরম্যান্স গ্রাফ</div>
+        <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:6px 11px;" onclick="togglePerfEditorV106()">✏️ Teacher / Admin Edit</button>
+      </div>
+      <div id="perfGraphContainer" style="width:100%;overflow-x:auto;"></div>
+    </div>
+
+    <!-- Performance Table Card -->
+    <div class="card">
+      <div class="card-title">📋 Subject-wise Performance Table (আউট অফ 10)</div>
+      <div style="overflow-x:auto;">
+        <table id="perfTableEl" style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:440px;">
+          <thead>
+            <tr style="background:var(--accent-grad);color:var(--accent-text);">
+              <th style="padding:9px 8px;border:1px solid var(--border);text-align:left;">Subject</th>
+              <th style="padding:9px 6px;border:1px solid var(--border);text-align:center;">মুখস্ত (10)</th>
+              <th style="padding:9px 6px;border:1px solid var(--border);text-align:center;">প্র্যাকটিস (10)</th>
+              <th style="padding:9px 6px;border:1px solid var(--border);text-align:center;">বোঝা (10)</th>
+              <th style="padding:9px 8px;border:1px solid var(--border);text-align:center;">%</th>
+            </tr>
+          </thead>
+          <tbody id="perfTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Teacher / Admin Performance & Custom Subject Creator Panel -->
+    <div id="perfEditorPanel" class="card" style="display:none;border:2px solid var(--accent);background:var(--bg-subcard);">
+      <div class="card-title">👩‍🏫 Teacher / Admin Performance Update &amp; Add Subject</div>
+      <form onsubmit="addOrUpdatePerfSubjectV106(event)">
+        <div class="row-2" style="margin-bottom:10px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Subject Name (নতুন বা পুরোনো) *</label>
+            <input type="text" id="perfSubInput" required list="perfSubSuggestions" placeholder="যেমন: গণিত, জীবন বিজ্ঞান, ভূগোল">
+            <datalist id="perfSubSuggestions">
+              <option value="গণিত">
+              <option value="জীবন বিজ্ঞান">
+              <option value="ভৌত বিজ্ঞান">
+              <option value="ইতিহাস">
+              <option value="ভূগোল">
+              <option value="বাংলা">
+              <option value="ইংরেজি">
+            </datalist>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Teacher Name</label>
+            <input type="text" id="perfTeacherInput" placeholder="শিক্ষকের নাম">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>মুখস্ত (0–10)</label>
+            <input type="number" id="perfMemInput" min="0" max="10" step="0.5" value="8" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>প্র্যাকটিস (0–10)</label>
+            <input type="number" id="perfPracInput" min="0" max="10" step="0.5" value="8" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>বোঝা (0–10)</label>
+            <input type="number" id="perfUndInput" min="0" max="10" step="0.5" value="8" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-accent" style="padding:11px;">💾 Save &amp; Sync Performance</button>
+      </form>
+    </div>
+  </div>
+
+    <!-- PAGE: NOTICES -->
   <div id="page-notices" class="page">
     <div class="card">
       <div class="card-title">📢 Institute Notices &amp; Updates</div>
@@ -1695,7 +1782,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v105_zero_lag_krishna_touch';
+    const UI_BUILD = 'ucc_student_v108_jan2027_attendance_gate';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -2129,7 +2216,8 @@
     tests: 'Online Mock Tests',
     fees: 'Fees, Receipts & Pay',
     idcard: 'Smart QR ID Card',
-    notices: 'Institute Notices'
+    notices: 'Institute Notices',
+    performance: 'দেখে নাও তোমার ক্লাসের পারফরম্যান্স'
   };
 
   function openPage(name) {
@@ -12948,6 +13036,486 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('load', () => {
     setTimeout(() => window.triggerDivineWaveV105(900), 150);
   });
+})();
+</script>
+
+
+<!-- V106: PERFORMANCE TABLE, AUTO GRAPH, TEACHER/ADMIN SUBJECT CREATOR & MOCK TEST REMOVAL -->
+<script>
+(function () {
+  const DEFAULT_PERF_SUBJECTS = [
+    { subject: 'গণিত', teacher: 'প্রলয় স্যার', memory: 8, practice: 9, understand: 8.5 },
+    { subject: 'জীবন বিজ্ঞান', teacher: 'সঞ্চিতা ম্যাম', memory: 8.5, practice: 7.5, understand: 8 },
+    { subject: 'ভৌত বিজ্ঞান', teacher: 'সৈকত স্যার', memory: 7.5, practice: 8, understand: 8 },
+    { subject: 'ভূগোল', teacher: 'চিরঞ্জিত স্যার', memory: 8.5, practice: 8, understand: 8.5 }
+  ];
+
+  function getPerfStorageKeyV106() {
+    const sid = (typeof stData !== 'undefined' && stData && stData.student && stData.student.id)
+      ? String(stData.student.id).toUpperCase()
+      : 'GUEST';
+    const cls = (typeof stData !== 'undefined' && stData && stData.student && stData.student.studentClass)
+      ? String(stData.student.studentClass)
+      : 'General';
+    return 'ucc_perf_v106_' + sid + '_' + cls;
+  }
+
+  function loadPerfRecordsV106() {
+    const key = getPerfStorageKeyV106();
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || 'null');
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (e) {}
+    if (typeof stData !== 'undefined' && stData && Array.isArray(stData.performance) && stData.performance.length) {
+      return stData.performance;
+    }
+    return DEFAULT_PERF_SUBJECTS.slice();
+  }
+
+  function savePerfRecordsV106(list) {
+    const key = getPerfStorageKeyV106();
+    localStorage.setItem(key, JSON.stringify(list));
+    if (typeof stData !== 'undefined' && stData) {
+      stData.performance = list;
+      try { localStorage.setItem('ucc_st_cache_v2', JSON.stringify(stData)); } catch (e) {}
+    }
+    if (typeof API_URL !== 'undefined' && navigator.onLine && typeof stData !== 'undefined' && stData && stData.student) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveStudentPerformance',
+          studentId: stData.student.id,
+          studentClass: stData.student.studentClass,
+          records: list
+        })
+      }).catch(() => {});
+    }
+  }
+
+  window.togglePerfEditorV106 = function () {
+    const el = document.getElementById('perfEditorPanel');
+    if (!el) return;
+    el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
+  };
+
+  window.addOrUpdatePerfSubjectV106 = function (e) {
+    e.preventDefault();
+    const subj = (document.getElementById('perfSubInput').value || '').trim();
+    const teacher = (document.getElementById('perfTeacherInput').value || 'Teacher').trim();
+    const clamp10 = (v) => Math.max(0, Math.min(10, Number(v) || 0));
+    const memory = clamp10(document.getElementById('perfMemInput').value);
+    const practice = clamp10(document.getElementById('perfPracInput').value);
+    const understand = clamp10(document.getElementById('perfUndInput').value);
+    if (!subj) return;
+
+    const list = loadPerfRecordsV106();
+    const idx = list.findIndex(x => String(x.subject || '').toLowerCase() === subj.toLowerCase());
+    const entry = { subject: subj, teacher, memory, practice, understand };
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
+
+    savePerfRecordsV106(list);
+    renderPerformancePageV106();
+    if (typeof toast === 'function') toast(`✅ ${subj}-এর পারফরম্যান্স আপডেট হয়েছে!`);
+  };
+
+  window.renderPerformancePageV106 = function () {
+    const list = loadPerfRecordsV106();
+    const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : { name: 'Student', studentClass: 'Class 5', id: 'UCC001' };
+
+    const metaEl = document.getElementById('perfStudentMeta');
+    if (metaEl) metaEl.textContent = `${s.name} • ${s.studentClass} (${s.id})`;
+
+    const computed = list.map(r => {
+      const avg30 = (Number(r.memory) || 0) + (Number(r.practice) || 0) + (Number(r.understand) || 0);
+      const pct = Math.round((avg30 / 30) * 100);
+      return { ...r, pct };
+    });
+
+    const overallPct = computed.length
+      ? Math.round(computed.reduce((acc, x) => acc + x.pct, 0) / computed.length)
+      : 0;
+
+    const ovEl = document.getElementById('perfOverallPct');
+    if (ovEl) ovEl.textContent = overallPct + '%';
+    const sidePill = document.getElementById('sidePerfPill');
+    if (sidePill) sidePill.textContent = overallPct + '%';
+
+    // Update Home banner headline to "দেখে নাও তোমার ক্লাসের পারফরম্যান্স"
+    const dhbTitle = document.querySelector('#dashBottomBannerWrap .dhb-title');
+    const dhbSub = document.querySelector('#dashBottomBannerWrap .dhb-sub');
+    const dhbWrap = document.querySelector('#dashBottomBannerWrap .dash-highlight-banner');
+    if (dhbTitle) dhbTitle.textContent = 'দেখে নাও তোমার ক্লাসের পারফরম্যান্স';
+    if (dhbSub) dhbSub.textContent = `মোট গড় ${overallPct}% • ট্যাপ করে গ্রাফ ও টেবিল দেখো`;
+    if (dhbWrap) dhbWrap.setAttribute('onclick', "openPage('performance')");
+
+    // Render SVG Graph
+    const graphBox = document.getElementById('perfGraphContainer');
+    if (graphBox) {
+      const barW = Math.max(64, Math.min(92, Math.floor(520 / Math.max(1, computed.length))));
+      const svgW = Math.max(320, computed.length * (barW + 18) + 24);
+      const svgH = 190;
+      const barsSvg = computed.map((item, i) => {
+        const x = 16 + i * (barW + 18);
+        const h = Math.round((item.pct / 100) * 120);
+        const y = 148 - h;
+        const col = item.pct >= 75 ? '#059669' : (item.pct >= 50 ? '#0d9488' : '#d97706');
+        return `
+          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="10" fill="${col}"/>
+          <text x="${x + barW / 2}" y="${Math.max(16, y - 6)}" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">${item.pct}%</text>
+          <text x="${x + barW / 2}" y="170" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">${String(item.subject).slice(0, 10)}</text>
+        `;
+      }).join('');
+      graphBox.innerHTML = `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="display:block;max-width:100%;">${barsSvg}</svg>`;
+    }
+
+    // Render Table
+    const tbody = document.getElementById('perfTableBody');
+    if (tbody) {
+      tbody.innerHTML = computed.map((item, i) => `
+        <tr style="background:${i % 2 === 0 ? 'var(--bg-card)' : 'var(--bg-subcard)'};">
+          <td style="padding:9px 8px;border:1px solid var(--border);font-weight:800;color:var(--text);">
+            ${item.subject}
+            <div style="font-size:10.5px;color:var(--muted);font-weight:600;">${item.teacher || ''}</div>
+          </td>
+          <td style="padding:9px 6px;border:1px solid var(--border);text-align:center;font-weight:700;">${item.memory}/10</td>
+          <td style="padding:9px 6px;border:1px solid var(--border);text-align:center;font-weight:700;">${item.practice}/10</td>
+          <td style="padding:9px 6px;border:1px solid var(--border);text-align:center;font-weight:700;">${item.understand}/10</td>
+          <td style="padding:9px 8px;border:1px solid var(--border);text-align:center;">
+            <span class="badge-ok">${item.pct}%</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+  };
+
+  // Replace Mock Test tile on Home with Performance tile & hook renderAllStudentUI
+  const _origRenderAllV106 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof _origRenderAllV106 === 'function') _origRenderAllV106();
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid) {
+      grid.querySelectorAll('.dash-tile').forEach(tile => {
+        const oc = tile.getAttribute('onclick') || '';
+        const lbl = tile.querySelector('.dash-tile-label');
+        if (oc.includes("'tests'") || (lbl && lbl.textContent.trim().toLowerCase().includes('mock test'))) {
+          tile.setAttribute('onclick', "openPage('performance')");
+          const sub = tile.querySelector('.dash-tile-sub');
+          if (lbl) lbl.textContent = 'পারফরম্যান্স';
+          if (sub) sub.textContent = 'গ্রাফ ও টেবিল';
+        }
+      });
+    }
+    window.renderPerformancePageV106();
+  };
+
+  setTimeout(() => {
+    if (typeof window.renderPerformancePageV106 === 'function') window.renderPerformancePageV106();
+  }, 400);
+})();
+</script>
+
+
+<!-- V107: SMART UNREAD BADGES (CLEAR ON VIEW, RE-APPEAR ON NEW ITEM, KEEP FEE DUE) + LATEST-FIRST ORDERING -->
+<script>
+(function () {
+  function getStScopeV107() {
+    const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : null;
+    const id = s && s.id ? String(s.id).trim().toUpperCase() : 'GUEST';
+    const cls = s && s.studentClass ? String(s.studentClass).trim() : 'ALL';
+    return `${id}__${cls}`;
+  }
+
+  function loadSeenMapV107() {
+    try {
+      return JSON.parse(localStorage.getItem('ucc_st_seen_v107_' + getStScopeV107()) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSeenMapV107(map) {
+    try {
+      localStorage.setItem('ucc_st_seen_v107_' + getStScopeV107(), JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function itemSigV107(item, idxFallback) {
+    if (!item) return String(idxFallback);
+    return String(item.id || '') + '|' + String(item.date || '') + '|' + String(item.title || '') + '|' + String(item.link || '');
+  }
+
+  function getCleanNoticesSortedV107() {
+    const list = (typeof window.getCleanStudentNoticesV60 === 'function')
+      ? window.getCleanStudentNoticesV60()
+      : ((typeof stData !== 'undefined' && stData && Array.isArray(stData.notices))
+          ? stData.notices.filter(n => n && String(n.title || '').trim() && !String(n.title || '').trim().startsWith('['))
+          : []);
+    // Reverse so newest notices are ALWAYS on top
+    return list.slice().reverse();
+  }
+
+  function getSortedVideosV107() {
+    const content = (typeof stData !== 'undefined' && stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const vids = content.filter(c => c && (c.type === 'Live' || c.type === 'Video'));
+    return vids.slice().reverse();
+  }
+
+  function getSortedPdfsV107() {
+    const content = (typeof stData !== 'undefined' && stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const pdfs = content.filter(c => c && c.type === 'PDF');
+    return pdfs.slice().reverse();
+  }
+
+  function getUnreadCountsV107() {
+    const seen = loadSeenMapV107();
+    const notices = getCleanNoticesSortedV107();
+    const videos = getSortedVideosV107();
+    const pdfs = getSortedPdfsV107();
+
+    const seenNotices = new Set(Array.isArray(seen.notices) ? seen.notices : []);
+    const seenVideos = new Set(Array.isArray(seen.videos) ? seen.videos : []);
+    const seenPdfs = new Set(Array.isArray(seen.pdfs) ? seen.pdfs : []);
+
+    const unreadNotices = notices.filter((n, i) => !seenNotices.has(itemSigV107(n, i))).length;
+    const unreadVideos = videos.filter((v, i) => !seenVideos.has(itemSigV107(v, i))).length;
+    const unreadPdfs = pdfs.filter((p, i) => !seenPdfs.has(itemSigV107(p, i))).length;
+
+    return {
+      notices: unreadNotices,
+      videos: unreadVideos,
+      pdfs: unreadPdfs,
+      totalNotices: notices.length,
+      totalVideos: videos.length,
+      totalPdfs: pdfs.length
+    };
+  }
+
+  function markCategorySeenV107(cat) {
+    const seen = loadSeenMapV107();
+    if (cat === 'notices') {
+      const notices = getCleanNoticesSortedV107();
+      seen.notices = notices.map((n, i) => itemSigV107(n, i));
+    } else if (cat === 'videos') {
+      const videos = getSortedVideosV107();
+      seen.videos = videos.map((v, i) => itemSigV107(v, i));
+    } else if (cat === 'pdfs') {
+      const pdfs = getSortedPdfsV107();
+      seen.pdfs = pdfs.map((p, i) => itemSigV107(p, i));
+    }
+    saveSeenMapV107(seen);
+  }
+
+  function applyUnreadUiV107() {
+    if (typeof stData === 'undefined' || !stData || !stData.student) return;
+    const s = stData.student;
+    const due = (typeof calcStudentDueLocal === 'function') ? calcStudentDueLocal(s) : (Number(s.totalDue) || 0);
+    const counts = getUnreadCountsV107();
+
+    // 1. Sidebar pills (unread counts only; 0 hides badge)
+    const sideNot = document.getElementById('sideNotPill');
+    if (sideNot) {
+      sideNot.textContent = String(counts.notices);
+      sideNot.style.display = counts.notices > 0 ? 'inline-block' : 'none';
+    }
+
+    // 2. Home summary strip (Notices shows unread count; Fee Due stays until cleared)
+    const statsRow = document.getElementById('dashStatsRow');
+    if (statsRow) {
+      statsRow.querySelectorAll('.dsc-line').forEach(line => {
+        if (line.textContent.includes('Notices')) {
+          const pill = line.querySelector('.dsc-pill');
+          if (pill) pill.textContent = counts.notices > 0 ? `${counts.notices} New` : '0';
+        }
+        if (line.textContent.includes('Fee Due')) {
+          const pill = line.querySelector('.dsc-pill');
+          if (pill) {
+            pill.textContent = due > 0 ? '₹' + due : 'Clear ✓';
+            pill.className = 'dsc-pill ' + (due > 0 ? 'due' : 'ok');
+          }
+        }
+      });
+    }
+
+    // 3. Home tiles badges (clear when seen, re-appear on new items; Fees & Pay stays DUE while due > 0)
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid) {
+      grid.querySelectorAll('.dash-tile').forEach(tile => {
+        const oc = tile.getAttribute('onclick') || '';
+        let badge = tile.querySelector('.dash-tile-badge');
+        const ensureBadge = () => {
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'dash-tile-badge';
+            tile.appendChild(badge);
+          }
+          return badge;
+        };
+
+        if (oc.includes("'notices'")) {
+          const sub = tile.querySelector('.dash-tile-sub');
+          if (sub) sub.textContent = counts.notices > 0 ? `${counts.notices} New Notice` : 'All Seen ✓';
+          if (counts.notices > 0) {
+            const b = ensureBadge();
+            b.className = 'dash-tile-badge';
+            b.textContent = String(counts.notices);
+            b.style.display = 'inline-block';
+          } else if (badge) {
+            badge.style.display = 'none';
+          }
+        } else if (oc.includes("'videos'")) {
+          const sub = tile.querySelector('.dash-tile-sub');
+          if (sub) sub.textContent = counts.videos > 0 ? `${counts.videos} New Class` : `${counts.totalVideos} Classes`;
+          if (counts.videos > 0) {
+            const b = ensureBadge();
+            b.className = 'dash-tile-badge';
+            b.textContent = String(counts.videos);
+            b.style.display = 'inline-block';
+          } else if (badge) {
+            badge.style.display = 'none';
+          }
+        } else if (oc.includes("'pdfs'")) {
+          const sub = tile.querySelector('.dash-tile-sub');
+          if (sub) sub.textContent = counts.pdfs > 0 ? `${counts.pdfs} New PDF` : `${counts.totalPdfs} Study PDFs`;
+          if (counts.pdfs > 0) {
+            const b = ensureBadge();
+            b.className = 'dash-tile-badge';
+            b.textContent = String(counts.pdfs);
+            b.style.display = 'inline-block';
+          } else if (badge) {
+            badge.style.display = 'none';
+          }
+        } else if (oc.includes("'fees'")) {
+          const b = ensureBadge();
+          if (due > 0) {
+            b.className = 'dash-tile-badge';
+            b.textContent = 'DUE';
+            b.style.display = 'inline-block';
+          } else {
+            b.className = 'dash-tile-badge ok';
+            b.textContent = '✓';
+            b.style.display = 'inline-block';
+          }
+        }
+      });
+    }
+
+    // 4. Notices page always latest-first
+    const nList = document.getElementById('stNoticesList');
+    if (nList) {
+      const notices = getCleanNoticesSortedV107();
+      nList.innerHTML = notices.length
+        ? notices.map(n => `<div class="req-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:14px;color:var(--accent-light);">${n.title}</strong>
+              <span style="font-size:11px;color:var(--muted);">${n.date}</span>
+            </div>
+            <div style="font-size:13px;color:var(--text-2);margin-top:5px;line-height:1.45;white-space:pre-line;">${n.message}</div>
+            ${n.link ? `<a href="${n.link}" target="_blank" class="btn-sm" style="margin-top:8px;background:var(--accent-grad);color:var(--accent-text);">Open Link →</a>` : ''}
+          </div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:12px 0;">বর্তমানে কোনো নতুন নোটিশ নেই।</div>';
+    }
+  }
+
+  // Mark category seen when student opens the page
+  const _origOpenPageV107 = window.openPage;
+  window.openPage = function (name) {
+    if (name === 'notices' || name === 'videos' || name === 'pdfs') {
+      markCategorySeenV107(name);
+    }
+    const res = (typeof _origOpenPageV107 === 'function') ? _origOpenPageV107.apply(this, arguments) : undefined;
+    applyUnreadUiV107();
+    return res;
+  };
+
+  // Re-apply unread badge logic after every render
+  const _origRenderAllV107 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    const res = (typeof _origRenderAllV107 === 'function') ? _origRenderAllV107.apply(this, arguments) : undefined;
+    applyUnreadUiV107();
+    return res;
+  };
+
+  setTimeout(applyUnreadUiV107, 450);
+})();
+</script>
+
+
+<!-- V108: ATTENDANCE STARTS FROM JAN 2027 + ZERO STALE PRESENT/ABSENT BEFORE SCANNING -->
+<script>
+(function () {
+  const SESSION_START_ISO = '2027-01-01';
+
+  function normalizeAttendanceV108(data) {
+    if (!data || !data.student) return data;
+    const now = new Date();
+    const todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+    // Before Jan 2027 session starts, no attendance has happened yet
+    if (todayIso < SESSION_START_ISO) {
+      data.presentDays = 0;
+      data.absentDays = 0;
+      return data;
+    }
+
+    // If actual attendance records exist from server, count strictly from SESSION_START_ISO onward
+    if (Array.isArray(data.attendance)) {
+      const adm = String(data.student.admissionDate || SESSION_START_ISO).trim();
+      const cutoff = adm.length >= 10 && adm > SESSION_START_ISO ? adm : SESSION_START_ISO;
+      const validDates = new Set(
+        data.attendance
+          .filter(a => a && String(a.date || '').slice(0, 10) >= cutoff)
+          .map(a => String(a.date || '').slice(0, 10))
+      );
+      const pres = validDates.size;
+      const workingDays = (typeof window.countWorkingDaysExclThuV75 === 'function')
+        ? window.countWorkingDaysExclThuV75(cutoff)
+        : 0;
+      data.presentDays = pres;
+      data.absentDays = pres > 0 ? Math.max(0, workingDays - pres) : 0;
+      return data;
+    }
+
+    // Without an attendance array (e.g., before QR scanner is active), never fabricate 5 days
+    const rawPres = Number(data.presentDays) || 0;
+    if (rawPres <= 0) {
+      data.presentDays = 0;
+      data.absentDays = 0;
+    }
+    return data;
+  }
+
+  if (typeof stData !== 'undefined' && stData && stData.student) {
+    normalizeAttendanceV108(stData);
+  }
+
+  const _origRenderAllV108 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    if (typeof stData !== 'undefined' && stData && stData.student) {
+      normalizeAttendanceV108(stData);
+    }
+    return _origRenderAllV108.apply(this, arguments);
+  };
+
+  setTimeout(() => {
+    if (typeof stData !== 'undefined' && stData && stData.student && typeof renderAllStudentUI === 'function') {
+      normalizeAttendanceV108(stData);
+      const statsRow = document.getElementById('dashStatsRow');
+      if (statsRow) {
+        statsRow.querySelectorAll('.dsc-line').forEach(line => {
+          if (line.textContent.includes('Present')) {
+            const p = line.querySelector('.dsc-pill');
+            if (p) p.textContent = `${stData.presentDays || 0} Days`;
+          }
+          if (line.textContent.includes('Absent')) {
+            const p = line.querySelector('.dsc-pill');
+            if (p) p.textContent = `${stData.absentDays || 0} Days`;
+          }
+        });
+      }
+    }
+  }, 500);
 })();
 </script>
 
