@@ -1041,6 +1041,10 @@
     <button id="sideCompBatchBtn" class="side-item" style="display:none;" onclick="openPage('home')">
       <span class="side-left">🏫 School Classes</span>
     </button>
+    <button class="side-item" onclick="openPage('fees')">
+      <span class="side-left">💳 Fees, Receipts &amp; Online Pay</span>
+      <span id="sideFeePill" class="side-pill">2027</span>
+    </button>
     
     <button class="side-item" style="border-color:var(--accent);background:var(--accent-soft);" onclick="openStudentMyProfileV79()">
       <span class="side-left">👤 My Profile (মাই প্রোফাইল)</span>
@@ -1049,10 +1053,6 @@
     <button class="side-item" onclick="openPage('idcard')">
       <span class="side-left">🪪 Smart QR ID Card</span>
       <span>→</span>
-    </button>
-    <button class="side-item" onclick="openPage('fees')">
-      <span class="side-left">💳 Fees, Receipts &amp; Online Pay</span>
-      <span id="sideFeePill" class="side-pill">2027</span>
     </button>
     <button class="side-item" onclick="openPage('videos')">
       <span class="side-left">🎬 Live &amp; Recorded Classes</span>
@@ -1091,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v109)</span>
-      <span class="side-pill">v109</span>
+      <span class="side-left">🔄 Force Refresh App (v111)</span>
+      <span class="side-pill">v111</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1541,7 +1541,7 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
         <div class="card-title" style="margin-bottom:0;">📊 সাবজেক্ট অনুযায়ী পারফরম্যান্স গ্রাফ</div>
-        <button type="button" class="btn-sm" style="background:var(--accent-grad);color:var(--accent-text);padding:6px 11px;" onclick="togglePerfEditorV106()">✏️ Teacher / Admin Edit</button>
+        <span class="badge-ok" style="font-size:11px;">🔒 Teacher Updated</span>
       </div>
       <div id="perfGraphContainer" style="width:100%;overflow-x:auto;"></div>
     </div>
@@ -1565,46 +1565,6 @@
       </div>
     </div>
 
-    <!-- Teacher / Admin Performance & Custom Subject Creator Panel -->
-    <div id="perfEditorPanel" class="card" style="display:none;border:2px solid var(--accent);background:var(--bg-subcard);">
-      <div class="card-title">👩‍🏫 Teacher / Admin Performance Update &amp; Add Subject</div>
-      <form onsubmit="addOrUpdatePerfSubjectV106(event)">
-        <div class="row-2" style="margin-bottom:10px;">
-          <div class="form-group" style="margin-bottom:0;">
-            <label>Subject Name (নতুন বা পুরোনো) *</label>
-            <input type="text" id="perfSubInput" required list="perfSubSuggestions" placeholder="যেমন: গণিত, জীবন বিজ্ঞান, ভূগোল">
-            <datalist id="perfSubSuggestions">
-              <option value="গণিত">
-              <option value="জীবন বিজ্ঞান">
-              <option value="ভৌত বিজ্ঞান">
-              <option value="ইতিহাস">
-              <option value="ভূগোল">
-              <option value="বাংলা">
-              <option value="ইংরেজি">
-            </datalist>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label>Teacher Name</label>
-            <input type="text" id="perfTeacherInput" placeholder="শিক্ষকের নাম">
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
-          <div class="form-group" style="margin-bottom:0;">
-            <label>মুখস্ত (0–10)</label>
-            <input type="number" id="perfMemInput" min="0" max="10" step="0.5" value="8" required>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label>প্র্যাকটিস (0–10)</label>
-            <input type="number" id="perfPracInput" min="0" max="10" step="0.5" value="8" required>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label>বোঝা (0–10)</label>
-            <input type="number" id="perfUndInput" min="0" max="10" step="0.5" value="8" required>
-          </div>
-        </div>
-        <button type="submit" class="btn btn-accent" style="padding:11px;">💾 Save &amp; Sync Performance</button>
-      </form>
-    </div>
   </div>
 
     <!-- PAGE: NOTICES -->
@@ -1782,7 +1742,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v109_all_badges_clear_on_view';
+    const UI_BUILD = 'ucc_student_v111_fees_first_readonly_perf_banner_restore';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -10398,6 +10358,7 @@ document.addEventListener('DOMContentLoaded', function () {
       _rafId = requestAnimationFrame(() => {
         _rafId = 0;
         _rawRenderAllV89();
+        if (typeof window.__uccPostRenderV110 === 'function') window.__uccPostRenderV110();
       });
     };
   }
@@ -13142,13 +13103,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const sidePill = document.getElementById('sidePerfPill');
     if (sidePill) sidePill.textContent = overallPct + '%';
 
-    // Update Home banner headline to "দেখে নাও তোমার ক্লাসের পারফরম্যান্স"
-    const dhbTitle = document.querySelector('#dashBottomBannerWrap .dhb-title');
-    const dhbSub = document.querySelector('#dashBottomBannerWrap .dhb-sub');
-    const dhbWrap = document.querySelector('#dashBottomBannerWrap .dash-highlight-banner');
-    if (dhbTitle) dhbTitle.textContent = 'দেখে নাও তোমার ক্লাসের পারফরম্যান্স';
-    if (dhbSub) dhbSub.textContent = `মোট গড় ${overallPct}% • ট্যাপ করে গ্রাফ ও টেবিল দেখো`;
-    if (dhbWrap) dhbWrap.setAttribute('onclick', "openPage('performance')");
+    // Keep original bottom banner untouched (v111)
 
     // Render SVG Graph
     const graphBox = document.getElementById('perfGraphContainer');
@@ -13742,7 +13697,52 @@ document.addEventListener('DOMContentLoaded', function () {
     return res;
   };
 
+  window.__uccApplyBadgesV109 = applyV109Badges;
   setTimeout(applyV109Badges, 550);
+})();
+</script>
+
+
+<!-- V110: POST-rAF UNIFIED RUNNER (FIXES HOME TILES, MOCK TEST -> PERFORMANCE, BANNER & UNREAD BADGES AFTER ASYNC RENDER) -->
+<script>
+(function () {
+  window.__uccPostRenderV110 = function () {
+    // 1. Move Fees & Pay tile FIRST, and replace Mock Test tile on Home with Performance tile
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid) {
+      const feeTile = Array.from(grid.querySelectorAll('.dash-tile')).find(t => (t.getAttribute('onclick') || '').includes("'fees'"));
+      if (feeTile && grid.firstElementChild !== feeTile) {
+        grid.insertBefore(feeTile, grid.firstElementChild);
+      }
+      grid.querySelectorAll('.dash-tile').forEach(tile => {
+        const oc = tile.getAttribute('onclick') || '';
+        const lbl = tile.querySelector('.dash-tile-label');
+        if (oc.includes("'tests'") || (lbl && lbl.textContent.trim().toLowerCase().includes('mock test'))) {
+          tile.setAttribute('onclick', "openPage('performance')");
+          const sub = tile.querySelector('.dash-tile-sub');
+          if (lbl) lbl.textContent = 'পারফরম্যান্স';
+          if (sub) sub.textContent = 'গ্রাফ ও টেবিল';
+        }
+      });
+    }
+
+    // 2. Update Performance table, graph & bottom headline banner
+    if (typeof window.renderPerformancePageV106 === 'function') {
+      window.renderPerformancePageV106();
+    }
+
+    // 3. Enforce V109 seen/unread badges AFTER DOM rebuild (only Fee Due persists)
+    if (typeof window.__uccApplyBadgesV109 === 'function') {
+      window.__uccApplyBadgesV109();
+    }
+  };
+
+  // Run once on load after initial rAF
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      if (typeof window.__uccPostRenderV110 === 'function') window.__uccPostRenderV110();
+    }, 80);
+  });
 })();
 </script>
 
