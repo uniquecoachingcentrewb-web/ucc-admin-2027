@@ -1091,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v108)</span>
-      <span class="side-pill">v108</span>
+      <span class="side-left">🔄 Force Refresh App (v109)</span>
+      <span class="side-pill">v109</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1782,7 +1782,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v108_jan2027_attendance_gate';
+    const UI_BUILD = 'ucc_student_v109_all_badges_clear_on_view';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -13516,6 +13516,233 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
   }, 500);
+})();
+</script>
+
+
+<!-- V109: UNIFIED SEEN/UNREAD ENGINE (NOTICES, RESULTS, VIDEOS, PDFS, ROUTINE CLEAR ON VIEW; ONLY FEE DUE PERSISTS) -->
+<script>
+(function () {
+  function getScopeV109() {
+    const s = (typeof stData !== 'undefined' && stData && stData.student) ? stData.student : null;
+    const id = s && s.id ? String(s.id).trim().toUpperCase() : 'GUEST';
+    return 'ucc_seen_v109_' + id;
+  }
+
+  function loadSeenV109() {
+    try {
+      return JSON.parse(localStorage.getItem(getScopeV109()) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSeenV109(obj) {
+    try {
+      localStorage.setItem(getScopeV109(), JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function sigNoticeV109(n) {
+    return [n && n.title, n && n.date, String((n && n.message) || '').slice(0, 80)].join('||');
+  }
+  function sigResultV109(r) {
+    return [r && r.examName, r && r.date, JSON.stringify((r && r.subjects) || [])].join('||');
+  }
+  function sigContentV109(c) {
+    return [c && c.type, c && c.title, c && c.date, c && c.link].join('||');
+  }
+  function sigRoutineV109(r) {
+    return r ? [r.targetClass || '', r.title || '', JSON.stringify(r.days || {})].join('||') : '';
+  }
+
+  function getListsV109() {
+    const notices = (typeof window.getCleanStudentNoticesV60 === 'function')
+      ? window.getCleanStudentNoticesV60().slice().reverse()
+      : ((typeof stData !== 'undefined' && stData && Array.isArray(stData.notices))
+          ? stData.notices.filter(n => n && String(n.title || '').trim() && !String(n.title || '').trim().startsWith('[')).slice().reverse()
+          : []);
+
+    const results = (typeof getMyStudentResultsV34 === 'function')
+      ? getMyStudentResultsV34().slice().reverse()
+      : [];
+
+    const content = (typeof stData !== 'undefined' && stData && Array.isArray(stData.classesContent)) ? stData.classesContent : [];
+    const videos = content.filter(c => c && (c.type === 'Live' || c.type === 'Video')).slice().reverse();
+    const pdfs = content.filter(c => c && c.type === 'PDF').slice().reverse();
+    const routine = (typeof getMyWeeklyRoutine === 'function') ? getMyWeeklyRoutine() : null;
+
+    return { notices, results, videos, pdfs, routine };
+  }
+
+  function getUnreadV109() {
+    const seen = loadSeenV109();
+    const lists = getListsV109();
+
+    const sNot = new Set(Array.isArray(seen.notices) ? seen.notices : []);
+    const sRes = new Set(Array.isArray(seen.results) ? seen.results : []);
+    const sVid = new Set(Array.isArray(seen.videos) ? seen.videos : []);
+    const sPdf = new Set(Array.isArray(seen.pdfs) ? seen.pdfs : []);
+    const sRou = String(seen.routine || '');
+
+    const uNotices = lists.notices.filter(n => !sNot.has(sigNoticeV109(n))).length;
+    const uResults = lists.results.filter(r => !sRes.has(sigResultV109(r))).length;
+    const uVideos = lists.videos.filter(v => !sVid.has(sigContentV109(v))).length;
+    const uPdfs = lists.pdfs.filter(p => !sPdf.has(sigContentV109(p))).length;
+    const rSig = sigRoutineV109(lists.routine);
+    const uRoutine = (rSig && rSig !== sRou) ? 1 : 0;
+
+    return {
+      notices: uNotices,
+      results: uResults,
+      videos: uVideos,
+      pdfs: uPdfs,
+      routine: uRoutine,
+      lists
+    };
+  }
+
+  function markSeenV109(pageName) {
+    const seen = loadSeenV109();
+    const lists = getListsV109();
+    if (pageName === 'notices') {
+      seen.notices = lists.notices.map(sigNoticeV109);
+    } else if (pageName === 'results') {
+      seen.results = lists.results.map(sigResultV109);
+    } else if (pageName === 'videos') {
+      seen.videos = lists.videos.map(sigContentV109);
+    } else if (pageName === 'pdfs') {
+      seen.pdfs = lists.pdfs.map(sigContentV109);
+    } else if (pageName === 'routine') {
+      seen.routine = sigRoutineV109(lists.routine);
+    }
+    saveSeenV109(seen);
+  }
+
+  function setTileBadgeV109(tile, count, isFeeTile, dueAmt) {
+    let badge = tile.querySelector('.dash-tile-badge');
+    if (isFeeTile) {
+      if (!badge) {
+        badge = document.createElement('span');
+        tile.appendChild(badge);
+      }
+      if (dueAmt > 0) {
+        badge.className = 'dash-tile-badge';
+        badge.textContent = 'DUE';
+        badge.style.display = 'inline-block';
+      } else {
+        badge.className = 'dash-tile-badge ok';
+        badge.textContent = '✓';
+        badge.style.display = 'inline-block';
+      }
+      return;
+    }
+
+    // All non-fee tiles: show red badge ONLY when unread count > 0, completely hide when 0
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        tile.appendChild(badge);
+      }
+      badge.className = 'dash-tile-badge';
+      badge.textContent = String(count);
+      badge.style.display = 'inline-block';
+    } else if (badge) {
+      badge.style.display = 'none';
+    }
+  }
+
+  function applyV109Badges() {
+    if (typeof stData === 'undefined' || !stData || !stData.student) return;
+    const s = stData.student;
+    const due = (typeof calcStudentDueLocal === 'function') ? calcStudentDueLocal(s) : (Number(s.totalDue) || 0);
+    const u = getUnreadV109();
+
+    // 1. Sidebar pills (hide when 0)
+    const setPill = (id, cnt) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (cnt > 0) {
+        el.textContent = String(cnt);
+        el.style.display = 'inline-block';
+      } else {
+        el.style.display = 'none';
+      }
+    };
+    setPill('sideNotPill', u.notices);
+    setPill('sideResultsPill', u.results);
+    setPill('sideRoutinePill', u.routine);
+
+    // 2. Home summary strip: Notices shows only unread (0 when seen); Fee Due stays until cleared
+    const statsRow = document.getElementById('dashStatsRow');
+    if (statsRow) {
+      statsRow.querySelectorAll('.dsc-line').forEach(line => {
+        if (line.textContent.includes('Notices')) {
+          const pill = line.querySelector('.dsc-pill');
+          if (pill) {
+            pill.textContent = u.notices > 0 ? `${u.notices} New` : '0';
+            pill.className = 'dsc-pill' + (u.notices > 0 ? ' due' : '');
+          }
+        }
+        if (line.textContent.includes('Fee Due')) {
+          const pill = line.querySelector('.dsc-pill');
+          if (pill) {
+            pill.textContent = due > 0 ? '₹' + due : 'Clear ✓';
+            pill.className = 'dsc-pill ' + (due > 0 ? 'due' : 'ok');
+          }
+        }
+      });
+    }
+
+    // 3. Home Tiles: ONLY Fees & Pay keeps DUE badge; Notices, Results, Videos, PDFs, Routine clear immediately once viewed!
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid) {
+      grid.querySelectorAll('.dash-tile').forEach(tile => {
+        const oc = tile.getAttribute('onclick') || '';
+        const dt = tile.getAttribute('data-tile') || '';
+        const sub = tile.querySelector('.dash-tile-sub');
+
+        if (oc.includes("'fees'")) {
+          setTileBadgeV109(tile, 0, true, due);
+        } else if (oc.includes("'notices'")) {
+          setTileBadgeV109(tile, u.notices, false, 0);
+          if (sub) sub.textContent = u.notices > 0 ? `${u.notices} New Notice` : 'Notices';
+        } else if (oc.includes("'results'") || dt === 'results') {
+          setTileBadgeV109(tile, u.results, false, 0);
+          if (sub) sub.textContent = u.results > 0 ? `${u.results} New Result` : 'U.C.C vs School';
+        } else if (oc.includes("'videos'")) {
+          setTileBadgeV109(tile, u.videos, false, 0);
+          if (sub) sub.textContent = u.videos > 0 ? `${u.videos} New Class` : `${u.lists.videos.length} Classes`;
+        } else if (oc.includes("'pdfs'")) {
+          setTileBadgeV109(tile, u.pdfs, false, 0);
+          if (sub) sub.textContent = u.pdfs > 0 ? `${u.pdfs} New PDF` : `${u.lists.pdfs.length} Study PDFs`;
+        } else if (oc.includes("'routine'") || dt === 'routine') {
+          setTileBadgeV109(tile, u.routine, false, 0);
+        }
+      });
+    }
+  }
+
+  // Wrap openPage so viewing ANY of these pages immediately marks them seen & clears badges
+  const _origOpenPageV109 = window.openPage;
+  window.openPage = function (name) {
+    if (['notices', 'results', 'videos', 'pdfs', 'routine'].includes(name)) {
+      markSeenV109(name);
+    }
+    const res = (typeof _origOpenPageV109 === 'function') ? _origOpenPageV109.apply(this, arguments) : undefined;
+    applyV109Badges();
+    return res;
+  };
+
+  // Wrap renderAllStudentUI so V109 always runs LAST and enforces the exact rule
+  const _origRenderAllV109 = window.renderAllStudentUI;
+  window.renderAllStudentUI = function () {
+    const res = (typeof _origRenderAllV109 === 'function') ? _origRenderAllV109.apply(this, arguments) : undefined;
+    applyV109Badges();
+    return res;
+  };
+
+  setTimeout(applyV109Badges, 550);
 })();
 </script>
 
