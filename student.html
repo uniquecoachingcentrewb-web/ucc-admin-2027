@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" media="print" onload="this.media='all'">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script>
@@ -1091,8 +1091,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v111)</span>
-      <span class="side-pill">v111</span>
+      <span class="side-left">🔄 Force Refresh App (v113)</span>
+      <span class="side-pill">v113</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1742,7 +1742,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v111_fees_first_readonly_perf_banner_restore';
+    const UI_BUILD = 'ucc_student_v113_superfast_engine';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -13022,6 +13022,21 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function loadPerfRecordsV106() {
+    // First check live Admin/Teacher synced [PERF_V125] records from notices
+    if (typeof stData !== 'undefined' && stData && stData.student && Array.isArray(stData.notices)) {
+      const myIdU = String(stData.student.id || '').trim().toUpperCase();
+      let latestRecs = null;
+      stData.notices.forEach(n => {
+        if (!n || !String(n.title || '').startsWith('[PERF_V125]')) return;
+        try {
+          const obj = JSON.parse(n.message || '{}');
+          if (obj && String(obj.studentId || '').trim().toUpperCase() === myIdU && Array.isArray(obj.records)) {
+            latestRecs = obj.records;
+          }
+        } catch (e) {}
+      });
+      if (latestRecs && latestRecs.length) return latestRecs;
+    }
     const key = getPerfStorageKeyV106();
     try {
       const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -13743,6 +13758,32 @@ document.addEventListener('DOMContentLoaded', function () {
       if (typeof window.__uccPostRenderV110 === 'function') window.__uccPostRenderV110();
     }, 80);
   });
+})();
+</script>
+
+
+<style>
+  /* V113: SUPERFAST 60FPS MOBILE ENGINE */
+  .brand-logo-pulse, .track3-icon, .folder-thumb-wrap, #splashScreen .splash-ring, #splashScreen .splash-ring img, #splashScreen .splash-title, #loginScreen .login-logo, #loginBrandTitle, .dash-tile, .dash-stat-card, .dash-hero, .dash-highlight-banner, .page.active {
+    animation: none !important;
+  }
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .req-card, .v63-poster-card, .v72-vid-card, .v72-pdf-card, .card, .info-item {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 110px;
+  }
+  #splashScreen {
+    display: none !important;
+  }
+</style>
+<script>
+// ===== V113: INSTANT BOOT & ZERO-LAG INTERACTIONS =====
+(function () {
+  const sp = document.getElementById('splashScreen');
+  if (sp) sp.style.display = 'none';
 })();
 </script>
 
