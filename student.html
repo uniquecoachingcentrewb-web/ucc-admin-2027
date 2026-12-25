@@ -1089,8 +1089,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v115)</span>
-      <span class="side-pill">v115</span>
+      <span class="side-left">🔄 Force Refresh App (v116)</span>
+      <span class="side-pill">v116</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1487,8 +1487,9 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" class="v99-hdr-btn" title="Chat History" onclick="v116OpenHistoryDrawer()">☰</button>
+          <button type="button" class="v99-hdr-btn" title="New Chat" onclick="v116StartNewChat()">＋</button>
           <button type="button" id="v99AutoSpeakBtn" class="v99-hdr-btn" title="Auto Voice Reply" onclick="toggleKrishnaAutoSpeakV99()">🔊</button>
-          <button type="button" class="v99-hdr-btn" title="New Chat" onclick="clearKrishnaChatV99()">🗑️</button>
         </div>
       </div>
 
@@ -1740,7 +1741,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v115_krishna_ai_font_perf';
+    const UI_BUILD = 'ucc_student_v116_gemini_ui_history';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -11325,7 +11326,7 @@ document.addEventListener('DOMContentLoaded', function () {
     PAGE_TITLES.krishna_ai = 'U.C.C AI • শ্রী কৃষ্ণা';
   }
 
-  let _v99History = [];
+  let _v99History = []; window._getV99Hist = () => _v99History; window._setV99Hist = (arr) => { _v99History = Array.isArray(arr) ? arr : []; renderKrishnaChatV99(); };
   let _v99PendingImgB64 = '';
   let _v99PendingImgPreview = '';
   let _v99AutoSpeak = false;
@@ -11483,6 +11484,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   };
 
+  window._syncV116History = function() {
+    if (typeof window.v116SaveCurrentSession === 'function') window.v116SaveCurrentSession();
+  };
   window.clearKrishnaChatV99 = function () {
     _v99History = [];
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -13860,6 +13864,301 @@ window.getPerfSummaryForAiV115 = function () {
     return '';
   }
 };
+</script>
+
+
+<style>
+  /* ===== V116: GEMINI-STYLE CLEAN DESIGN, CRISP FONT & CHAT HISTORY DRAWER ===== */
+  #page-krishna_ai .v99-ai-shell {
+    background: #ffffff !important;
+  }
+  #page-krishna_ai .v99-ai-header {
+    background: #ffffff !important;
+    color: #1f1f1f !important;
+    border-bottom: 1px solid #e3e8ee !important;
+    box-shadow: none !important;
+  }
+  #page-krishna_ai .v101-ai-hdr-title {
+    color: #1f1f1f !important;
+    font-weight: 700 !important;
+    font-size: 16px !important;
+  }
+  #page-krishna_ai .v101-ai-hdr-sub {
+    color: #5f6368 !important;
+    font-size: 11px !important;
+  }
+  #page-krishna_ai .v101-ai-back,
+  #page-krishna_ai .v99-hdr-btn {
+    background: #f0f4f9 !important;
+    color: #1f1f1f !important;
+    border: 1px solid #dde3ea !important;
+  }
+  #page-krishna_ai .v99-chat-body {
+    background: #ffffff !important;
+    padding: 16px 14px 20px !important;
+  }
+  #page-krishna_ai .v99-msg.user {
+    background: #f0f4f9 !important;
+    color: #1f1f1f !important;
+    border: none !important;
+    border-radius: 22px 22px 6px 22px !important;
+    padding: 11px 16px !important;
+    font-size: 15px !important;
+    box-shadow: none !important;
+  }
+  #page-krishna_ai .v99-msg.model {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 2px 10px !important;
+    color: #1f1f1f !important;
+    font-size: 15.5px !important;
+    line-height: 1.72 !important;
+  }
+  #page-krishna_ai .v99-input-bar {
+    background: #f0f4f9 !important;
+    border: 1px solid #dde3ea !important;
+    border-radius: 28px !important;
+    margin: 8px 12px 12px !important;
+    padding: 6px 8px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06) !important;
+  }
+  #page-krishna_ai #v99PromptInput {
+    background: transparent !important;
+    border: none !important;
+    color: #1f1f1f !important;
+    font-size: 15px !important;
+  }
+  #page-krishna_ai .v99-send-btn {
+    background: #0b57d0 !important;
+    color: #ffffff !important;
+  }
+
+  /* Gemini-Style Slide-Over Chat History Drawer */
+  #v116HistBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 410;
+  }
+  #v116HistBackdrop.open { display: block; }
+  #v116HistDrawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: -305px;
+    width: 292px;
+    background: #f0f4f9;
+    color: #1f1f1f;
+    z-index: 420;
+    transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 8px 0 30px rgba(0, 0, 0, 0.22);
+  }
+  #v116HistDrawer.open { left: 0; }
+  .v116-hd-top {
+    padding: 16px 14px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #dde3ea;
+  }
+  .v116-new-btn {
+    margin: 12px 14px 8px;
+    padding: 11px 14px;
+    border-radius: 99px;
+    border: none;
+    background: #d3e3fd;
+    color: #041e49;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .v116-hist-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 10px 20px;
+  }
+  .v116-hist-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    margin-bottom: 5px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #1f1f1f;
+    background: transparent;
+  }
+  .v116-hist-item.active {
+    background: #d3e3fd;
+    font-weight: 700;
+    color: #041e49;
+  }
+  .v116-hist-title {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .v116-hist-del {
+    border: none;
+    background: transparent;
+    color: #5f6368;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 8px;
+  }
+</style>
+
+<!-- V116: GEMINI-STYLE CHAT HISTORY DRAWER -->
+<div id="v116HistBackdrop" onclick="v116CloseHistoryDrawer()"></div>
+<div id="v116HistDrawer">
+  <div class="v116-hd-top">
+    <strong style="font-size:15px;color:#1f1f1f;">💬 চ্যাট হিস্ট্রি (Krishna AI)</strong>
+    <button type="button" onclick="v116CloseHistoryDrawer()" style="border:none;background:#dde3ea;color:#1f1f1f;width:30px;height:30px;border-radius:50%;font-weight:800;cursor:pointer;">✕</button>
+  </div>
+  <button type="button" class="v116-new-btn" onclick="v116StartNewChat()">
+    <span style="font-size:17px;">＋</span> <span>New Chat (নতুন চ্যাট)</span>
+  </button>
+  <div style="font-size:11px;font-weight:700;color:#5f6368;padding:4px 16px 6px;">Recent Chats</div>
+  <div id="v116HistList" class="v116-hist-list"></div>
+</div>
+
+<script>
+// ===== V116: GEMINI-STYLE PERSISTENT CHAT HISTORY ENGINE =====
+(function () {
+  let _v116ActiveSessionId = null;
+
+  function getStoreKeyV116() {
+    const sid = (typeof stData !== 'undefined' && stData && stData.student && stData.student.id)
+      ? String(stData.student.id).toUpperCase()
+      : 'GUEST';
+    return 'ucc_krishna_sessions_v116_' + sid;
+  }
+
+  function loadSessionsV116() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(getStoreKeyV116()) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function saveSessionsV116(arr) {
+    try {
+      localStorage.setItem(getStoreKeyV116(), JSON.stringify(arr.slice(0, 30)));
+    } catch (e) {}
+  }
+
+  window.v116SaveCurrentSession = function () {
+    if (typeof window._getV99Hist !== 'function') return;
+    const hist = window._getV99Hist();
+    if (!hist || !hist.length) return;
+    // Strip heavy base64 images from saved history to keep localStorage fast
+    const cleanHist = hist.map(m => ({ role: m.role, text: m.text }));
+    const firstUser = cleanHist.find(m => m.role === 'user' && m.text);
+    const title = firstUser ? String(firstUser.text).slice(0, 36) : 'নতুন চ্যাট';
+
+    const sessions = loadSessionsV116();
+    if (!_v116ActiveSessionId) _v116ActiveSessionId = 'chat_' + Date.now();
+    const idx = sessions.findIndex(s => s.id === _v116ActiveSessionId);
+    const entry = { id: _v116ActiveSessionId, title, updatedAt: Date.now(), messages: cleanHist };
+    if (idx >= 0) sessions.splice(idx, 1);
+    sessions.unshift(entry);
+    saveSessionsV116(sessions);
+  };
+
+  function renderHistoryListV116() {
+    const listEl = document.getElementById('v116HistList');
+    if (!listEl) return;
+    const sessions = loadSessionsV116();
+    if (!sessions.length) {
+      listEl.innerHTML = '<div style="font-size:12.5px;color:#5f6368;text-align:center;padding:24px 10px;">এখনো কোনো পুরোনো চ্যাট নেই।</div>';
+      return;
+    }
+    listEl.innerHTML = sessions.map(s => `
+      <div class="v116-hist-item ${s.id === _v116ActiveSessionId ? 'active' : ''}" onclick="v116LoadSession('${s.id}')">
+        <span style="font-size:14px;">💬</span>
+        <span class="v116-hist-title">${String(s.title || 'Chat').replace(/</g, '&lt;')}</span>
+        <button type="button" class="v116-hist-del" title="Delete" onclick="event.stopPropagation();v116DeleteSession('${s.id}')">🗑️</button>
+      </div>
+    `).join('');
+  }
+
+  window.v116OpenHistoryDrawer = function () {
+    window.v116SaveCurrentSession();
+    renderHistoryListV116();
+    document.getElementById('v116HistDrawer').classList.add('open');
+    document.getElementById('v116HistBackdrop').classList.add('open');
+  };
+
+  window.v116CloseHistoryDrawer = function () {
+    document.getElementById('v116HistDrawer').classList.remove('open');
+    document.getElementById('v116HistBackdrop').classList.remove('open');
+  };
+
+  window.v116StartNewChat = function () {
+    window.v116SaveCurrentSession();
+    _v116ActiveSessionId = 'chat_' + Date.now();
+    if (typeof window._setV99Hist === 'function') window._setV99Hist([]);
+    window.v116CloseHistoryDrawer();
+    if (typeof toast === 'function') toast('✨ নতুন চ্যাট শুরু হয়েছে');
+  };
+
+  window.v116LoadSession = function (sid) {
+    window.v116SaveCurrentSession();
+    const sessions = loadSessionsV116();
+    const found = sessions.find(s => s.id === sid);
+    if (!found) return;
+    _v116ActiveSessionId = found.id;
+    if (typeof window._setV99Hist === 'function') window._setV99Hist(found.messages || []);
+    window.v116CloseHistoryDrawer();
+  };
+
+  window.v116DeleteSession = function (sid) {
+    const sessions = loadSessionsV116().filter(s => s.id !== sid);
+    saveSessionsV116(sessions);
+    if (_v116ActiveSessionId === sid) {
+      _v116ActiveSessionId = null;
+      if (typeof window._setV99Hist === 'function') window._setV99Hist([]);
+    }
+    renderHistoryListV116();
+  };
+
+  // Auto-save after every sendKrishnaPromptV99 call
+  const _origSendV116 = window.sendKrishnaPromptV99;
+  if (typeof _origSendV116 === 'function') {
+    window.sendKrishnaPromptV99 = async function (e) {
+      const r = await _origSendV116.apply(this, arguments);
+      window.v116SaveCurrentSession();
+      return r;
+    };
+  }
+
+  // Auto-load the most recent chat when opening Krishna AI page
+  const _origOpenPgV116 = window.openPage;
+  if (typeof _origOpenPgV116 === 'function') {
+    window.openPage = function (name) {
+      const r = _origOpenPgV116.apply(this, arguments);
+      if (name === 'krishna_ai' && typeof window._getV99Hist === 'function' && window._getV99Hist().length === 0) {
+        const sessions = loadSessionsV116();
+        if (sessions.length) {
+          _v116ActiveSessionId = sessions[0].id;
+          window._setV99Hist(sessions[0].messages || []);
+        }
+      }
+      return r;
+    };
+  }
+})();
 </script>
 
 </body>
