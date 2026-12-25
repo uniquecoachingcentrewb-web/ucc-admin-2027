@@ -12,7 +12,7 @@
   <script>
     window.UCC_ONESIGNAL_APP_ID = '5034c47d-9135-426f-a1fb-f60b3511f3b3';
   </script>
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>window.addEventListener("load",function(){setTimeout(function(){var s=document.createElement("script");s.src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";s.async=true;document.head.appendChild(s);},3000);});</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -811,6 +811,10 @@
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Class &amp; Exam Routine</span>
       <span id="sideRoutinePill" class="side-pill">0</span>
     </button>
+    <button id="sidePerfBtnV125" class="side-item" style="border-color:#0d9488;background:var(--accent-soft);" onclick="openSidePage('performance')">
+      <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Student Performance (পারফরম্যান্স)</span>
+      <span id="sidePerfPillV125" class="side-pill">0</span>
+    </button>
     <button id="sideResultsBtn" class="side-item" onclick="openSidePage('results')">
       <span class="side-left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>Exam Results (UCC vs School)</span>
       <span id="sideResultsPill" class="side-pill">0</span>
@@ -849,8 +853,8 @@
     </button>
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v124)</span>
-      <span class="side-pill">v124</span>
+      <span class="side-left">🔄 Force Refresh App (v126)</span>
+      <span class="side-pill">v126</span>
     </button>
 
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="lockApp()">
@@ -1223,6 +1227,68 @@
         <button type="button" class="btn" style="padding:9.5px;font-size:12px;" onclick="downloadAdminRoutinePng()">🖼️ Save PNG</button>
       </div>
       <div id="adminRoutineList" style="overflow-x:auto;"></div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR PAGE PERF: STUDENT PERFORMANCE (ALL TEACHERS & ADMINS) -->
+  <div id="page-performance" class="page">
+    <div class="card" style="border:1.5px solid var(--accent);">
+      <div class="card-title">📈 Student Performance Update (সব শিক্ষক ও অ্যাডমিন)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">ক্লাস ও স্টুডেন্ট বেছে নিয়ে সাবজেক্ট অনুযায়ী নম্বর (আউট অফ 10) সেভ করলেই স্টুডেন্ট অ্যাপের গ্রাফ ও টেবিলে সরাসরি আপডেট হয়ে যাবে।</div>
+      <form id="admPerfFormV125" onsubmit="saveAdminPerfV125(event)">
+        <div class="row-2">
+          <div class="form-group">
+            <label>Select Class (ক্লাস) *</label>
+            <select id="admPerfClassV125" required onchange="populateAdmPerfStudentsV125()"></select>
+          </div>
+          <div class="form-group">
+            <label>Select Student (স্টুডেন্ট) *</label>
+            <select id="admPerfStudentV125" required onchange="renderAdmPerfSelectedStudentV125()"></select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="form-group">
+            <label>Subject Name (সাবজেক্ট) *</label>
+            <input type="text" id="admPerfSubV125" required list="admPerfSubListV125" placeholder="যেমন: গণিত, ভৌত বিজ্ঞান, বাংলা">
+            <datalist id="admPerfSubListV125">
+              <option value="গণিত"></option>
+              <option value="ভৌত বিজ্ঞান"></option>
+              <option value="জীবন বিজ্ঞান"></option>
+              <option value="ইতিহাস"></option>
+              <option value="ভূগোল"></option>
+              <option value="বাংলা"></option>
+              <option value="ইংরেজি"></option>
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label>Teacher Name</label>
+            <input type="text" id="admPerfTchV125" placeholder="শিক্ষকের নাম">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>মুখস্ত (0–10)</label>
+            <input type="number" id="admPerfMemV125" min="0" max="10" step="0.5" value="8" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>প্র্যাকটিস (0–10)</label>
+            <input type="number" id="admPerfPracV125" min="0" max="10" step="0.5" value="8" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>বোঝা (0–10)</label>
+            <input type="number" id="admPerfUndV125" min="0" max="10" step="0.5" value="8" required>
+          </div>
+        </div>
+        <button type="submit" id="admPerfSaveBtnV125" class="btn btn-accent">💾 Save &amp; Publish Performance</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div class="card-title" style="margin-bottom:0;">📋 Selected Student Performance</div>
+        <span id="admPerfOverallV125" class="badge-ok">0%</span>
+      </div>
+      <div id="admPerfTableWrapV125"></div>
     </div>
   </div>
 
@@ -1842,7 +1908,7 @@
 <script>
   // Silent background cache cleanup — NEVER forces page reload!
   (function() {
-    const UI_BUILD = 'ucc_teacher_v124_any_link_reels';
+    const UI_BUILD = 'ucc_teacher_v126_superfast_engine';
     try {
       if (localStorage.getItem('ucc_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_ui_build', UI_BUILD);
@@ -20397,6 +20463,279 @@ window.getRealNoticesList = function () {
     }
     if (typeof _origSaveV121 === 'function') return _origSaveV121();
   };
+})();
+</script>
+
+
+<!-- V125: ADMIN & TEACHER STUDENT PERFORMANCE MODULE (SYNCED TO STUDENT APP VIA [PERF_V125]) -->
+<script>
+(function () {
+  const PERF_TAG = '[PERF_V125]';
+  if (typeof PAGE_TITLES !== 'undefined') PAGE_TITLES.performance = 'Student Performance';
+
+  function getPerfMapV125() {
+    const map = {};
+    try {
+      const loc = JSON.parse(localStorage.getItem('ucc_adm_perf_v125') || '{}');
+      Object.assign(map, loc);
+    } catch (e) {}
+    (notices || []).forEach(n => {
+      if (!n || !String(n.title || '').startsWith(PERF_TAG)) return;
+      try {
+        const obj = JSON.parse(n.message || '{}');
+        if (obj && obj.studentId && Array.isArray(obj.records)) {
+          const sidU = String(obj.studentId).trim().toUpperCase();
+          map[sidU] = { ...obj, studentId: sidU, noticeId: n.id, date: n.date || obj.date || '' };
+        }
+      } catch (e) {}
+    });
+    return map;
+  }
+
+  window.initAdmPerfPageV125 = function () {
+    const clsSel = document.getElementById('admPerfClassV125');
+    if (clsSel && !clsSel.options.length) {
+      clsSel.innerHTML = CLASSES.map(c => `<option value="${c}">${c}</option>`).join('');
+      clsSel.value = 'Class 10';
+    }
+    const tchInp = document.getElementById('admPerfTchV125');
+    if (tchInp && !tchInp.value) {
+      tchInp.value = (typeof getCurrentAdmin === 'function' ? getCurrentAdmin() : '') || 'Teacher';
+    }
+    window.populateAdmPerfStudentsV125();
+  };
+
+  window.populateAdmPerfStudentsV125 = function () {
+    const cls = (document.getElementById('admPerfClassV125') && document.getElementById('admPerfClassV125').value) || '';
+    const stSel = document.getElementById('admPerfStudentV125');
+    if (!stSel) return;
+    const list = (students || []).filter(s => s.studentClass === cls);
+    stSel.innerHTML = list.length
+      ? list.map(s => `<option value="${s.id}">${s.name} (${s.id})</option>`).join('')
+      : '<option value="">এই ক্লাসে কোনো স্টুডেন্ট নেই</option>';
+    window.renderAdmPerfSelectedStudentV125();
+  };
+
+  window.renderAdmPerfSelectedStudentV125 = function () {
+    const map = getPerfMapV125();
+    const pill = document.getElementById('sidePerfPillV125');
+    if (pill) pill.textContent = Object.keys(map).length;
+
+    const sid = (document.getElementById('admPerfStudentV125') && document.getElementById('admPerfStudentV125').value || '').toUpperCase();
+    const box = document.getElementById('admPerfTableWrapV125');
+    const ov = document.getElementById('admPerfOverallV125');
+    if (!box) return;
+    if (!sid) {
+      if (ov) ov.textContent = '0%';
+      box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:12px 0;">স্টুডেন্ট সিলেক্ট করুন।</div>';
+      return;
+    }
+    const entry = map[sid];
+    const recs = (entry && Array.isArray(entry.records)) ? entry.records : [];
+    if (!recs.length) {
+      if (ov) ov.textContent = '0%';
+      box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:12px 0;">এই স্টুডেন্টের জন্য এখনো কোনো সাবজেক্টের পারফরম্যান্স দেওয়া হয়নি।</div>';
+      return;
+    }
+
+    let sumPct = 0;
+    const rowsHtml = recs.map((r, idx) => {
+      const m = Number(r.memory) || 0, p = Number(r.practice) || 0, u = Number(r.understand) || 0;
+      const pct = Math.round(((m + p + u) / 30) * 100);
+      sumPct += pct;
+      const safeSub = String(r.subject || '').replace(/'/g, "\'");
+      return `<div class="info-item" style="font-size:12.5px;">
+        <div>
+          <strong style="color:var(--accent-light);">${r.subject}</strong> <span style="font-size:11px;color:var(--muted);">(${r.teacher || 'Teacher'})</span><br>
+          <span style="font-size:11.5px;color:var(--text-2);">মুখস্ত: <strong>${m}</strong> • প্র্যাকটিস: <strong>${p}</strong> • বোঝা: <strong>${u}</strong></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="badge-ok">${pct}%</span>
+          <button type="button" class="btn-sm" style="background:var(--accent-soft);color:var(--accent-light);" onclick="fillAdmPerfEditV125('${safeSub}', ${m}, ${p}, ${u})">✏️</button>
+          <button type="button" class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteAdmPerfSubV125('${sid}', ${idx})">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+    if (ov) ov.textContent = Math.round(sumPct / recs.length) + '%';
+    box.innerHTML = rowsHtml;
+  };
+
+  window.fillAdmPerfEditV125 = function (sub, m, p, u) {
+    document.getElementById('admPerfSubV125').value = sub;
+    document.getElementById('admPerfMemV125').value = m;
+    document.getElementById('admPerfPracV125').value = p;
+    document.getElementById('admPerfUndV125').value = u;
+    document.getElementById('admPerfFormV125').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  async function publishPerfToServerV125(sidU, cls, sName, recs) {
+    const payloadObj = {
+      studentId: sidU,
+      studentName: sName,
+      targetClass: cls,
+      records: recs,
+      updatedBy: (typeof getCurrentAdmin === 'function' ? getCurrentAdmin() : '') || 'Teacher',
+      date: todayStr()
+    };
+    const loc = JSON.parse(localStorage.getItem('ucc_adm_perf_v125') || '{}');
+    loc[sidU] = payloadObj;
+    localStorage.setItem('ucc_adm_perf_v125', JSON.stringify(loc));
+
+    if (navigator.onLine) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNotice',
+          targetClass: cls,
+          title: `${PERF_TAG} ${sidU}`,
+          message: JSON.stringify(payloadObj),
+          link: ''
+        })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok') applyServerPayload(data);
+    }
+  }
+
+  window.saveAdminPerfV125 = async function (e) {
+    e.preventDefault();
+    const cls = document.getElementById('admPerfClassV125').value;
+    const sid = (document.getElementById('admPerfStudentV125').value || '').toUpperCase();
+    const subj = (document.getElementById('admPerfSubV125').value || '').trim();
+    const teacher = (document.getElementById('admPerfTchV125').value || getCurrentAdmin() || 'Teacher').trim();
+    const clamp10 = (v) => Math.max(0, Math.min(10, Number(v) || 0));
+    const memory = clamp10(document.getElementById('admPerfMemV125').value);
+    const practice = clamp10(document.getElementById('admPerfPracV125').value);
+    const understand = clamp10(document.getElementById('admPerfUndV125').value);
+
+    if (!sid || !subj) { toast('স্টুডেন্ট এবং সাবজেক্টের নাম দিন!'); return; }
+    const sObj = (students || []).find(x => String(x.id).toUpperCase() === sid) || { id: sid, name: sid, studentClass: cls };
+    const map = getPerfMapV125();
+    const recs = (map[sid] && Array.isArray(map[sid].records)) ? map[sid].records.slice() : [];
+    const idx = recs.findIndex(x => String(x.subject || '').toLowerCase() === subj.toLowerCase());
+    const item = { subject: subj, teacher, memory, practice, understand };
+    if (idx >= 0) recs[idx] = item;
+    else recs.push(item);
+
+    const btn = document.getElementById('admPerfSaveBtnV125');
+    btn.disabled = true; btn.textContent = 'Syncing...';
+    try {
+      await publishPerfToServerV125(sid, cls, sObj.name, recs);
+      document.getElementById('admPerfSubV125').value = '';
+      window.renderAdmPerfSelectedStudentV125();
+      toast(`✅ ${sObj.name}-এর "${subj}" পারফরম্যান্স সেভ ও সিঙ্ক হয়েছে!`);
+    } catch (err) {
+      toast('Locally saved! ইন্টারনেট এলে Sync হবে।');
+    } finally {
+      btn.disabled = false; btn.textContent = '💾 Save & Publish Performance';
+    }
+  };
+
+  window.deleteAdmPerfSubV125 = async function (sidU, idx) {
+    if (!confirm('এই সাবজেক্টের পারফরম্যান্স মুছে ফেলবেন?')) return;
+    const map = getPerfMapV125();
+    const entry = map[sidU];
+    if (!entry || !Array.isArray(entry.records)) return;
+    const recs = entry.records.slice();
+    recs.splice(idx, 1);
+    await publishPerfToServerV125(sidU, entry.targetClass || 'ALL', entry.studentName || sidU, recs);
+    window.renderAdmPerfSelectedStudentV125();
+    toast('Deleted & Synced!');
+  };
+
+  // Allow ALL logged-in Teachers & Admins to access Performance page
+  const _origCanAccessV125 = window.canAccessPage;
+  window.canAccessPage = function (name) {
+    if (name === 'performance') return true;
+    return (typeof _origCanAccessV125 === 'function') ? _origCanAccessV125(name) : false;
+  };
+
+  const _origOpenPageV125 = window.openPage;
+  window.openPage = function (name, btn) {
+    if (typeof _origOpenPageV125 === 'function') _origOpenPageV125(name, btn);
+    if (name === 'performance') window.initAdmPerfPageV125();
+  };
+
+  // Add a Performance tile directly on Home Dashboard for ALL Teachers & Admins
+  const _origRenderHomeV125 = window.renderHomeDashboard;
+  window.renderHomeDashboard = function () {
+    if (typeof _origRenderHomeV125 === 'function') _origRenderHomeV125();
+    const grid = document.getElementById('dashTilesGrid');
+    if (grid && !grid.querySelector('[data-tile="performance-v125"]')) {
+      const cnt = Object.keys(getPerfMapV125()).length;
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="dash-tile" data-tile="performance-v125" onclick="openPage('performance', null)">
+          ${cnt > 0 ? `<span class="dash-tile-badge ok">${cnt}</span>` : ''}
+          <div class="dash-tile-circle" style="background:rgba(13,148,136,0.14);color:#0d9488;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div class="dash-tile-label">Performance</div>
+          <div class="dash-tile-sub">পারফরম্যান্স আপডেট</div>
+        </div>
+      `);
+    }
+  };
+
+  // Filter [PERF_V125] out of regular Admin Notices list
+  const _origRenderContentV125 = window.renderContentTab;
+  window.renderContentTab = function () {
+    if (typeof _origRenderContentV125 === 'function') _origRenderContentV125();
+    const pill = document.getElementById('sidePerfPillV125');
+    if (pill) pill.textContent = Object.keys(getPerfMapV125()).length;
+    const nBox = document.getElementById('adminNoticesList');
+    if (nBox) {
+      const normalN = (notices || []).filter(n => !String(n && n.title || '').trim().startsWith('['));
+      const nCnt = document.getElementById('notCount');
+      if (nCnt) nCnt.textContent = normalN.length;
+      nBox.innerHTML = normalN.length
+        ? normalN.slice().reverse().map(n => `<div class="info-item"><div style="font-size:12.5px;"><strong>${n.title}</strong> <span style="color:var(--accent-light);font-weight:700;">[${n.targetClass}]</span><br><span style="color:var(--text-2);white-space:pre-line;">${n.message}</span><br><span style="color:var(--muted);font-size:11px;">${n.date}</span></div>${isSuperAdmin() ? `<button class="btn-sm" style="background:var(--danger-soft);color:var(--danger);" onclick="deleteNotice('${n.id}')">Delete</button>` : ''}</div>`).join('')
+        : '<div style="font-size:12.5px;color:var(--muted);">No notices posted yet.</div>';
+    }
+  };
+})();
+</script>
+
+
+<style>
+  /* V126: SUPERFAST 60FPS MOBILE ENGINE */
+  .brand-logo-pulse, .dash-hero, .dash-tile, .dash-stat-card, .dash-highlight-banner, .page.active, .login-card, .modal-sheet, .rcpt-card {
+    animation: none !important;
+  }
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .student-row, .req-card, .info-item, .class-card, .card {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 110px;
+  }
+  #splashScreen {
+    transition: opacity 0.08s ease-out !important;
+  }
+</style>
+<script>
+// ===== V126: SUPERFAST RENDER COALESCING & INSTANT BOOT =====
+(function () {
+  const sp = document.getElementById('splashScreen');
+  if (sp) sp.style.display = 'none';
+
+  // Coalesce rapid renderAll() calls into a single animation frame
+  const _origRenderAllV126 = window.renderAll;
+  if (typeof _origRenderAllV126 === 'function') {
+    let _rafAdm = 0;
+    let _keepR = false;
+    window.renderAll = function (keepReceipt = false) {
+      if (keepReceipt) _keepR = true;
+      if (_rafAdm) return;
+      _rafAdm = requestAnimationFrame(() => {
+        _rafAdm = 0;
+        const kr = _keepR;
+        _keepR = false;
+        _origRenderAllV126(kr);
+      });
+    };
+  }
 })();
 </script>
 
