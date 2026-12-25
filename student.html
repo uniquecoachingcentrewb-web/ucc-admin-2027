@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" media="print" onload="this.media='all'">
   <script>
   async function forceClearAppCache() {
@@ -1089,8 +1089,8 @@
     
 
     <button class="side-item" onclick="forceClearAppCache()">
-      <span class="side-left">🔄 Force Refresh App (v114)</span>
-      <span class="side-pill">v114</span>
+      <span class="side-left">🔄 Force Refresh App (v115)</span>
+      <span class="side-pill">v115</span>
     </button>
     <button class="side-item" style="background:var(--danger-soft);color:var(--danger);border-color:var(--danger);" onclick="logoutStudent()">
       <span class="side-left">🔒 Logout Student App</span>
@@ -1740,7 +1740,7 @@
 <script>
   // Register Service Worker & update cache cleanly so direct PWA Install works 100%
   (function() {
-    const UI_BUILD = 'ucc_student_v114_instant_boot';
+    const UI_BUILD = 'ucc_student_v115_krishna_ai_font_perf';
     try {
       if (localStorage.getItem('ucc_st_ui_build') !== UI_BUILD) {
         localStorage.setItem('ucc_st_ui_build', UI_BUILD);
@@ -11606,6 +11606,7 @@ document.addEventListener('DOMContentLoaded', function () {
           imageMime: 'image/jpeg',
           studentName: s.name || 'Student',
           studentClass: s.studentClass || '',
+          perfSummary: (typeof window.getPerfSummaryForAiV115 === 'function') ? window.getPerfSummaryForAiV115() : '',
           history: histForApi
         })
       });
@@ -13819,6 +13820,46 @@ document.addEventListener('DOMContentLoaded', function () {
   // Run IMMEDIATELY right now (DOM is already parsed at bottom of body!)
   bootStudentInstantV114();
 })();
+</script>
+
+
+<style>
+  /* V115: CRISP BENGALI FONT FIX (NO BROKEN '১' OR HALF-CLIPPED TEXT) */
+  #page-krishna_ai, #page-krishna_ai *, .v99-chat-body, .v99-chat-body *, .v99-msg-text, .v99-msg-text * {
+    font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+    font-feature-settings: normal !important;
+    letter-spacing: 0 !important;
+    line-height: 1.65 !important;
+  }
+</style>
+<script>
+// ===== V115: LIVE STUDENT PERFORMANCE CONTEXT FOR KRISHNA AI =====
+window.getPerfSummaryForAiV115 = function () {
+  try {
+    if (typeof stData === 'undefined' || !stData || !stData.student) return '';
+    const myIdU = String(stData.student.id || '').trim().toUpperCase();
+    let recs = null;
+    if (Array.isArray(stData.notices)) {
+      stData.notices.forEach(n => {
+        if (!n || !String(n.title || '').startsWith('[PERF_V125]')) return;
+        try {
+          const obj = JSON.parse(n.message || '{}');
+          if (obj && String(obj.studentId || '').trim().toUpperCase() === myIdU && Array.isArray(obj.records)) {
+            recs = obj.records;
+          }
+        } catch (e) {}
+      });
+    }
+    if (!recs || !recs.length) return '';
+    return recs.map(r => {
+      const m = Number(r.memory) || 0, p = Number(r.practice) || 0, u = Number(r.understand) || 0;
+      const pct = Math.round(((m + p + u) / 30) * 100);
+      return `${r.subject}: ${pct}% (মুখস্ত ${m}/10, প্র্যাকটিস ${p}/10, বোঝা ${u}/10)`;
+    }).join('; ');
+  } catch (e) {
+    return '';
+  }
+};
 </script>
 
 </body>
